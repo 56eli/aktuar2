@@ -322,6 +322,14 @@ test_that("M2: sicr_scenarios(), sicr_tornado() und sicr_scenario_grid()", {
    expect_equal(real$baseline$seed, c(11L, 12L))
    expect_equal(real$M_low$seed, c(11L, 12L))
    expect_equal(attr(res, "overrides")$G_high$threshold, 500000)
+   expect_false(isTRUE(all.equal(real$G_high$gross, real$baseline$gross)))
+
+   run_override <- sicr_scenario_run(base, list(threshold = 500000),
+                                     n = 1L, seed = 11L)
+   run_base1 <- sicr_scenario_run(base, list(), n = 1L, seed = 11L)
+   expect_equal(run_override$config$threshold, 500000)
+   expect_false(isTRUE(all.equal(run_override$realisations$gross,
+                                 run_base1$realisations$gross)))
 
    tor <- sicr_tornado(res, metric = "gross_mean")
    expect_equal(nrow(tor), 2L)
@@ -329,6 +337,9 @@ test_that("M2: sicr_scenarios(), sicr_tornado() und sicr_scenario_grid()", {
    expect_equal(tor$value, res$gross_mean[match(tor$scenario, res$scenario)])
    expect_equal(tor$delta,
                 tor$value - res$gross_mean[res$scenario == "baseline"])
+   expect_equal(tor$delta_pct,
+                100 * tor$delta / abs(res$gross_mean[res$scenario == "baseline"]))
+   expect_true(all(tor$delta_pct != 0))
    expect_equal(abs(tor$delta), sort(abs(tor$delta), decreasing = TRUE))
    expect_equal(attr(tor, "baseline_value"),
                 res$gross_mean[res$scenario == "baseline"])

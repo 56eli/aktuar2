@@ -385,8 +385,11 @@ pool_composition <- function(pools,
          add("annuities", "share_dynamic", mean(as.numeric(ann$Dynamic) != 0))
       }
    }
-   add("payment_types", "claim_payment_columns", 1)
-   add("payment_types", "new_annuity_slots", 5)
+   alle_spalten <- unique(unlist(lapply(cells, function(z) names(z$df))))
+   add("payment_types", "claim_payment_columns",
+       sum(grepl("^Ind_.*payment", alle_spalten)))
+   add("payment_types", "new_annuity_slots",
+       sum(grepl("^New_annuity_", alle_spalten)))
 
    if (!is.null(large_claims_list) && is.data.frame(large_claims_list)) {
       add("large_claims", "n", NROW(large_claims_list))
