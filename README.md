@@ -78,6 +78,13 @@ D-F03/E-F02 hängen von der Zeilenreihenfolge ab und illustrieren den Mechanismu
   [`verbesserungen/README.md`](verbesserungen/README.md). Der Handoff für den Paketautor steht in
   [`gegenpruefung/upstream.md`](gegenpruefung/upstream.md).
 
+### Für die Weiterentwicklung der Methode
+
+Eine priorisierte Liste methodischer Verbesserungen (Best Value zuerst) steht in
+[`analyse/empfehlungen_methode.md`](analyse/empfehlungen_methode.md): Verteilung und Risikomaße,
+Pool- und Parameterdiagnostik, Backtesting, Poolstabilität mit gekürzten Historien, Nachlauf und
+Renten, stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsame Kalenderschocks.
+
 ## Paperkonformität
 
 Die eigene Checkliste D.1–D.11 umfasst 46 Punkte aus Kapitel 2 des DAV-Ergebnisberichts; das Paper selbst hat
@@ -102,7 +109,7 @@ jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 |---|---|
 | [`bericht/bericht.md`](bericht/bericht.md) | Konsolidierter Prüfbericht mit Grafiken, gerendert aus `bericht.Rmd` |
 | [`artefakt/sicr_methode.html`](artefakt/sicr_methode.html) | Selbstenthaltene HTML-Präsentation: Methode, Befunde, Wirkung, Empfehlungen |
-| [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, dazu die [Paperabgleich-Matrix](analyse/paper_abgleich.md) |
+| [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, die [Paperabgleich-Matrix](analyse/paper_abgleich.md) und die [Empfehlungen zur Methode](analyse/empfehlungen_methode.md) |
 | [`befunde/`](befunde/) | `test-<ID>.R`: ein Test je Fehler; grün heißt, der Fehler besteht in sicr 1.1.1 |
 | [`verbesserungen/`](verbesserungen/) | `<ID>.R`: Korrekturen und Verbesserungen als Funktionen `<name>_v()`; gemeinsame Fassung je Funktion, Laden über `laden.R`, Übersicht in [`README.md`](verbesserungen/README.md) |
 | [`tests/verbesserungen/`](tests/verbesserungen/) | Gleichheits-, Kombinations- und Validierungstests gegen das Original |
