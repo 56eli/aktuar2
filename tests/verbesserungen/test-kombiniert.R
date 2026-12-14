@@ -143,6 +143,21 @@ test_that("Kombiniert: D-F06 und D-F07 wirken gemeinsam", {
                       mean_small_claims_annuity = c(100, rep(0, 129)))
    expect_error(do.call(future, list(parameters, small_claims_reserved, indices)),
                 "mindestens zwei Anfall- und Abwicklungsjahre")
+
+   # D-F07: zwei Indexjahre muessen dasselbe Ergebnis liefern
+   reserved2 <- matrix(c(10000, 0, 0, 10000), 2, 2,
+                       dimnames = list(c("2020", "2021"),
+                                       c("2020", "2021")))
+   parameters2 <- list(factors_additive_method = c(0, 1),
+                       mean_small_claims_annuity = c(100, rep(0, 129)))
+   basis <- data.frame(Calendar_year = 2015:2275,
+                       Index_gross = 0.02, Index_re = 0)
+   idx_2020 <- add_transition_factor(basis, 2020L)
+   idx_2021 <- add_transition_factor(basis, 2021L)
+   res_2020 <- future(parameters2, reserved2, idx_2020)
+   res_2021 <- future(parameters2, reserved2, idx_2021)
+   expect_true(sum(abs(res_2020)) > 0)
+   expect_equal(res_2020, res_2021, tolerance = 1e-8)
 })
 
 test_that("Kombiniert: E-F04, E-F05 und E-V01 wirken gemeinsam", {
@@ -218,4 +233,10 @@ test_that("Validierung: reinsurance_ok_v weist AAD/AAL-Spalten ab", {
    mit_aal <- reinsurance_xmpl
    mit_aal$Annual_aggregate_limit <- 1e9
    expect_false(reinsurance_ok_v(mit_aal, indices_xmpl, 1989, 2023))
+   mit_aad_amount <- reinsurance_xmpl
+   mit_aad_amount$AAD_amount <- 0
+   expect_false(reinsurance_ok_v(mit_aad_amount, indices_xmpl, 1989, 2023))
+   mit_aal_amount <- reinsurance_xmpl
+   mit_aal_amount$AAL_amount <- 0
+   expect_false(reinsurance_ok_v(mit_aal_amount, indices_xmpl, 1989, 2023))
 })

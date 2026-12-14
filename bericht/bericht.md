@@ -411,10 +411,11 @@ abfragt und das Ergebnis schönen würde.
   Beispieldaten für einige schwere Befunde beziffert (E-F01, F-F01,
   A-F01, D-F01, D-F07). Die Permutationszahlen zu B-F01, C-F03 und
   D-F03/E-F02 hängen vom Seed ab; E-F01 ist mit n = 1 gemessen.
-- Die Verbesserungen sind Einzelfunktionen und kein gepflegter Fork.
-  Mehrere Korrekturen derselben Funktion (z. B. drei Fassungen von
-  `indices_ok_v()` in E-F04, E-F05 und E-V01) zeigen jeweils nur ihren
-  eigenen Punkt.
+- Die Korrekturen und Verbesserungen sind Einzelfunktionen und kein
+  gepflegter Fork. Mehrere Korrekturen derselben Funktion sind je
+  Funktion in einer gemeinsamen Fassung zusammengeführt (z. B.
+  `indices_ok_v()` in `E-F04.R` für E-F04, E-F05 und E-V01); die übrigen
+  Dateien verweisen darauf.
 - Die Gleichheitstests der Verbesserungen zeigen nur, dass das Ergebnis
   gleich bleibt. Den Nutzen belegen bei Effizienzvorschlägen die
   Benchmarks; bei Lesbarkeitsvorschlägen ist er eine Wertung.

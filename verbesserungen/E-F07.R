@@ -42,7 +42,7 @@ reinsurance_ok_v <- function(reinsurance, indices, first_orig_year, last_orig_ye
 
    # AAD/AAL sind in sicr 1.1.1 nicht implementiert; entsprechende Spalten
    # duerfen nicht stillschweigend ignoriert werden (Paper 2.6.3, S. 19).
-   aad_aal_spalten <- grep("^(AAD|AAL)$|aggregate.*(deduct|limit)|annual.*(deduct|limit)",
+   aad_aal_spalten <- grep("^(AAD|AAL)([_. -]|$)|aggregate.*(deduct|limit)|annual.*(deduct|limit)",
                            colnames(df), ignore.case = TRUE, value = TRUE)
    if (length(aad_aal_spalten) > 0) {
       cat("AAD/AAL are not implemented in sicr 1.1.1; columns ",
