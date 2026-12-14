@@ -71,4 +71,16 @@ test_that("D-F03: Korrektur ordnet die Quote dem richtigen Anfalljahr zu", {
    expect_equal(result$small_ceded_quota_payments,
                 gross * c(0.1, 0.2, 0.3),
                 tolerance = 1e-12)
+
+   # Positionsbasierter Aufruf mit RV-Datensatz (inkl. reinsurance benannt)
+   result_positional <- compute_small_claims_v(
+      inputs$first_orig_year, inputs$last_orig_year, inputs$indices,
+      inputs$all_claims_paid, inputs$all_claims_reserved,
+      NULL, NULL,
+      inputs$large_claims_list, inputs$large_claims_results,
+      inputs$special_claims, inputs$special_claims_results,
+      reinsurance = inputs$reinsurance)
+   expect_equal(result_positional$small_ceded_quota_payments,
+                result$small_ceded_quota_payments,
+                tolerance = 1e-12)
 })

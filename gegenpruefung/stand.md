@@ -8,15 +8,22 @@
 | Schritt | Beleg |
 |---|---|
 | Prüfobjekt und Image verifiziert (Version, RemoteSha, R 4.4.2) | `reproduktion.md` §0 |
-| Testsuite 2× gelaufen, deterministisch 76/76 | `logs/testergebnisse_{1,2}.csv` (Host) |
-| Paper selbst gezogen (58 S., sha256 `a1628808…`), seitenweise extrahiert | `gegenpruefung/paper/seite_01..58.txt` |
-| 30 Fehler: Both-ways (orig/patch/mutant) | `both_ways.csv`, `both_ways_roh.csv`, `both_ways.log`-Reihe |
+| Testsuite 2× gelaufen, deterministisch 76/76 | `logs/testergebnisse_{1,2}.csv` (Host; nicht eingecheckt) |
+| Paper selbst gezogen (58 S., sha256 `a1628808…`), seitenweise extrahiert | `gegenpruefung/paper/seite_01..58.txt` (gitignored; nicht eingecheckt) |
+| 30 Fehler: Both-ways (orig/patch/mutant) | `both_ways.csv`, `both_ways_roh.csv`, `logs/*.log`-Reihe |
 | 30 Fehler: Reproduktion mit `library(sicr)` + Base R | `skripte/repro.R`; `skripte/pruefe_upstream.R` (13/13 ok) |
 | Wirkung auf den Beispieldaten je schwerem Befund | `wirkung_roh.txt`, `wirkung_ef01.txt` |
-| 12 Verbesserungen: Gleichheitstests grün, Benchmarks 3× | `logs/benchmark_1..3`; Faktoren als Spanne |
+| 12 Verbesserungen: Gleichheitstests grün, Benchmarks 3× | `logs/benchmark_1..3` (Host; nicht eingecheckt); Faktoren als Spanne |
 | 3 Fassungen `indices_ok_v` gegen das Original geprüft | `indices_varianten.txt` (alle „gleich“) |
-| Metriken 1301 Zeilen / 0,390 / 770 lintr / Komplexität 53 | `logs/metriken_*.csv` (Host) |
-| 46 Prüfpunkte gegen das PDF geprüft | `paper/seite_04,05,58.txt`: kein Anhang D |
+| Metriken 1301 Zeilen / 0,390 / 770 lintr / Komplexität 53 | `logs/metriken_*.csv` (Host; nicht eingecheckt) |
+| 46 Prüfpunkte gegen das PDF geprüft | `paper/seite_04,05,58.txt` (nicht eingecheckt): kein Anhang D |
+
+**Nicht im Repo:** Die oben als Host- oder gitignored markierten Protokolle und Paper-Seitenextrakte
+(`logs/testergebnisse_{1,2}.csv`, `logs/benchmark_1..3`, `logs/metriken_*.csv`, `gegenpruefung/paper/seite_*.txt`)
+liegen nicht im Git; das betrifft auch die `beleg_datei`-Verweise auf `gegenpruefung/paper/seite_*.txt` und
+`logs/benchmarks_1..3.csv` in `urteile.csv`. Im Repo nachprüfbar sind die abgeleiteten Tabellen
+(`ergebnisse/*.csv`, `both_ways*.csv`, `wirkung_*.txt`, `indices_varianten.txt`) und die eingecheckten
+Testprotokolle unter `gegenpruefung/logs/`.
 
 ## Offen / nicht belastbar
 

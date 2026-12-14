@@ -4,7 +4,9 @@
 set -e
 export AKTUAR_ROOT=$(pwd)
 rm -f gegenpruefung/both_ways_roh.csv
-rm -rf gegenpruefung/logs
+export GEGENPRUEFUNG_LOG_DIR="${GEGENPRUEFUNG_LOG_DIR:-$PWD/.scratch/gegenpruefung_logs}"
+rm -rf "$GEGENPRUEFUNG_LOG_DIR"
+mkdir -p "$GEGENPRUEFUNG_LOG_DIR"
 for spec in \
   "A-F01 A-F01" "A-F02 A-F01,A-F02" "A-F03 A-F03" \
   "B-F01 B-F01" "B-F02 B-F02" "B-F03 B-F03" "B-F04 B-F04" \

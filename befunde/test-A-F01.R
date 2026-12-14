@@ -56,4 +56,9 @@ test_that("A-F01: generate_pools_v() kappt vor der Hochskalierung", {
                               c(args_pools, list(lower_outlier_limit = -500,
                                                  upper_outlier_limit = 1000)))
    expect_equal(pools_limited_v[[2]][[1]]$Ind_cl_payment_cal, c(34000, -17000))
+
+   # Mit den Standardgrenzen (-Inf/Inf) muss die Korrektur exakt das Original liefern.
+   pools_original <- do.call(generate_pools, args_pools)
+   pools_verbessert <- do.call(generate_pools_v, args_pools)
+   expect_equal(pools_verbessert, pools_original)
 })

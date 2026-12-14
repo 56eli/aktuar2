@@ -100,4 +100,12 @@ test_that("D-F07: Korrektur ist unabhaengig vom Indexjahr", {
 
    expect_true(sum(abs(result_2020)) > 0)
    expect_equal(result_2021, result_2020, tolerance = 1e-8)
+
+   # Bei index_year = last_orig_year (hier 2021) muss die Korrektur exakt das
+   # Original liefern; die Abweichung tritt nur bei abweichendem Indexjahr auf.
+   erwartet_2021 <- generate_small_claims_future_annuities(
+      parameters_2021, inputs$small_claims_reserved, indices_2021)
+   verbessert_2021 <- generate_small_claims_future_annuities_v(
+      parameters_2021, inputs$small_claims_reserved, indices_2021)
+   expect_equal(verbessert_2021, erwartet_2021, tolerance = 1e-8)
 })
