@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 76 `test_that`-Blöcke mit 204 `expect_`-Aufrufen, alle
+- **Belege:** 82 `test_that`-Blöcke mit 230 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,15 +252,16 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 76 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
-Korrekturbelege; C-F05 vereint beide in einem Block) und 14
-Gleichheitstests in `tests/verbesserungen/`; sie enthalten zusammen 204
-`expect_`-Aufrufe (148 + 56); alle sind grün. Die Both-ways-Prüfung hat
-alle 30 Fehler gegen Original, Korrektur und Mutant geprüft (Original
-grün, Korrektur rot, Mutant rot). Die Nachprüfung wiederholte das mit
-eigenen Mutanten für eine Stichprobe von 10 Befunden (10/10 ok) und
-prüfte zusätzlich alle 12 Verbesserungen mit einem absichtlich falschen
-`_v()`-Mutanten (12/12 erkannt,
+Von den 82 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Korrekturbelege; C-F05 vereint beide in einem Block) und 20 in
+`tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
+und Validierungstests); sie enthalten zusammen 230 `expect_`-Aufrufe
+(148 + 82); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler
+gegen Original, Korrektur und Mutant geprüft (Original grün, Korrektur
+rot, Mutant rot). Die Nachprüfung wiederholte das mit eigenen Mutanten
+für eine Stichprobe von 10 Befunden (10/10 ok) und prüfte zusätzlich
+alle 12 Verbesserungen mit einem absichtlich falschen `_v()`-Mutanten
+(12/12 erkannt,
 [`mutanten_verbesserungen.csv`](../nachpruefung/ergebnisse/mutanten_verbesserungen.csv)).
 Damit ist auch die anfangs offene Lücke geschlossen, dass die
 Gleichheitstests eine falsche `_v()` nicht erkennen könnten.
@@ -371,7 +372,8 @@ abfragt und das Ergebnis schönen würde.
     vervollständigen (B-F02, E-F04, E-F06, E-F07) und die
     Paper-Abweichungen C-F05 (letztes Abwicklungsjahr im additiven
     Spätgroßschadenmodell) sowie AAD/AAL in der Rückversicherung
-    schließen oder klar dokumentieren.
+    schließen oder klar dokumentieren. Die Korrektur zu E-F07 weist
+    RV-Datensätze mit AAD/AAL-Spalten ausdrücklich ab.
 5.  **Regressionsschutz ausbauen:** Die vorhandenen Befundtests,
     Both-ways- und Mutantenprüfungen eignen sich als Grundlage für eine
     dauerhafte Testsuite; die 12 Verbesserungen zeigen zudem, wie sich
@@ -393,8 +395,11 @@ abfragt und das Ergebnis schönen würde.
   vergleichen (F-F01); der Ultimate-Backtest fehlt im Paket und bleibt
   eine ergänzende Anwendung.
 - **Korrekturen und Weitergabe:** Die Dateien in `verbesserungen/` sind
-  Einzelkorrekturen zum Nachvollziehen, kein gepflegter Fork. Der
-  Handoff für den Paketautor steht in
+  Einzelkorrekturen zum Nachvollziehen, kein gepflegter Fork; gemeinsam
+  lassen sie sich über `source("verbesserungen/laden.R")` und
+  `lade_korrekturen()` laden, die Übersicht steht in
+  [`verbesserungen/README.md`](../verbesserungen/README.md). Der Handoff
+  für den Paketautor steht in
   [`gegenpruefung/upstream.md`](../gegenpruefung/upstream.md).
 
 ## Grenzen der Prüfung
@@ -406,10 +411,11 @@ abfragt und das Ergebnis schönen würde.
   Beispieldaten für einige schwere Befunde beziffert (E-F01, F-F01,
   A-F01, D-F01, D-F07). Die Permutationszahlen zu B-F01, C-F03 und
   D-F03/E-F02 hängen vom Seed ab; E-F01 ist mit n = 1 gemessen.
-- Die Verbesserungen sind Einzelfunktionen und kein gepflegter Fork.
-  Mehrere Korrekturen derselben Funktion (z. B. drei Fassungen von
-  `indices_ok_v()` in E-F04, E-F05 und E-V01) zeigen jeweils nur ihren
-  eigenen Punkt.
+- Die Korrekturen und Verbesserungen sind Einzelfunktionen und kein
+  gepflegter Fork. Mehrere Korrekturen derselben Funktion sind je
+  Funktion in einer gemeinsamen Fassung zusammengeführt (z. B.
+  `indices_ok_v()` in `E-F04.R` für E-F04, E-F05 und E-V01); die übrigen
+  Dateien verweisen darauf.
 - Die Gleichheitstests der Verbesserungen zeigen nur, dass das Ergebnis
   gleich bleibt. Den Nutzen belegen bei Effizienzvorschlägen die
   Benchmarks; bei Lesbarkeitsvorschlägen ist er eine Wertung.

@@ -470,7 +470,9 @@ aufnehmen. **Test:** `FALSE` für den lückenhaften Datensatz.
 ### E-F07 — `reinsurance_ok()` verlangt `Limit` nicht
 Ein RV-Datensatz ohne `Limit` gilt als gültig, obwohl `xl_cashflow()` die Spalte braucht
 (`R/data_checks.R:551-558`). **Vorschlag:** Spalte in `structure_list` aufnehmen (Typ prüfen, `NA`
-nur zulassen, wenn kein XL verwendet wird). **Test:** `FALSE` ohne `Limit`.
+nur zulassen, wenn kein XL verwendet wird). **Test:** `FALSE` ohne `Limit`. Die Korrektur in
+`verbesserungen/E-F07.R` weist zusätzlich Spalten für AAD/AAL ab, weil sicr 1.1.1 diese nicht
+implementiert und sie sonst stillschweigend ignoriert würden.
 
 ### E-F08 — `add_sicr_worksheet()` lässt eine globale Option stehen
 `options(openxlsx2.string_nums = TRUE)` (`R/Excel_Output.R:95`) wird nie zurückgesetzt; nach dem
@@ -505,9 +507,10 @@ die Zuordnung ist nachvollziehbar und wird nicht beanstandet.
    hilfreich.
 2. **Ultimate-Backtesting.** Der Bericht zeigt es als Anwendung (S. 22, 43, 49); das Paket hat nur das
    Cashflow-Backtesting. Eine optionale Funktion wäre eine Ergänzung, keine Lücke.
-3. **Drei Fassungen von `indices_ok_v()`.** E-F04, E-F05 und E-V01 definieren dieselbe Funktion
-   unterschiedlich (E-F04 ohne Rückgabetyp-Fix, E-V01 ohne Strukturprüfung). Wer eine übernimmt,
-   verliert die anderen; eine zusammengeführte Fassung wäre besser.
+3. **Drei Fassungen von `indices_ok_v()`.** E-F04, E-F05 und E-V01 definierten dieselbe Funktion
+   unterschiedlich (E-F04 ohne Rückgabetyp-Fix, E-V01 ohne Strukturprüfung). In `verbesserungen/` ist
+   sie inzwischen in `E-F04.R` zusammengeführt (Strukturprüfung, logisches `FALSE`, `is.unsorted()`);
+   `E-F05.R` und `E-V01.R` verweisen darauf.
 4. **Segment- oder Bandkonvention der Quantilslegende.** Auch nach F-F02 bleibt offen, ob die Legende
    Bänder (25–75 %) oder Segmente (75–90 %) beschriftet; eine Entscheidung im Code wäre gut.
 5. **Reserveklasse 0 in `plot_pools_overview()`.** Die Funktion zeigt `RC1..RCn`, legt aber auch

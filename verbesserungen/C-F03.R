@@ -9,8 +9,34 @@
 # Korrektur: exposure wird intern nach Origin_year sortiert.
 
 get_expected_ibnr_numbers_v <- function(additive_ibnr_model, exposure){
-   # Neu: die Zeilenreihenfolge von 'exposure' darf das Ergebnis nicht beeinflussen
+   # Neu: die Zeilenreihenfolge von 'exposure' darf das Ergebnis nicht beeinflussen;
+   # Eingaben werden vor der Zuordnung validiert.
+   if (!is.data.frame(exposure) ||
+       !all(c("Origin_year", "Exposure") %in% colnames(exposure))) {
+      stop("exposure must be a data frame with columns Origin_year and Exposure.",
+           call. = FALSE)
+   }
+   if (!is.numeric(exposure$Origin_year)) {
+      stop("exposure$Origin_year must be numeric.", call. = FALSE)
+   }
+   if (!is.numeric(exposure$Exposure)) {
+      stop("exposure$Exposure must be numeric.", call. = FALSE)
+   }
+   if (anyNA(exposure$Origin_year) || anyNA(exposure$Exposure)) {
+      stop("exposure must not contain missing Origin_year or Exposure values.",
+           call. = FALSE)
+   }
+   if (NROW(exposure) == 0L) {
+      stop("exposure must contain at least one origin year.", call. = FALSE)
+   }
+   if (anyDuplicated(exposure$Origin_year)) {
+      stop("exposure must contain each origin year at most once.", call. = FALSE)
+   }
    exposure <- exposure[order(exposure$Origin_year), , drop = FALSE]
+   if (any(diff(exposure$Origin_year) != 1)) {
+      stop("exposure must cover consecutive Origin_years without gaps.",
+           call. = FALSE)
+   }
 
    # to save computing time the matrix is only created until the maximum development year with factor > 0
    max_dev_year_with_ibnr <- max(c(2, subset(additive_ibnr_model,

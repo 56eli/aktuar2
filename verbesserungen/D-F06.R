@@ -1,29 +1,43 @@
-# Korrektur zu D-F06
-#
-# generate_small_claims_future_annuities() bricht bei nur einem Anfalljahr ab:
-# `2:dev_years_count` ist dann 2:1, und die Matrix hat nur eine Spalte; ausserdem
-# laeuft die Schleife `for (current_row in 2:years_count)` ueber 2:1.
-#
-# Bei nur einem Anfalljahr existiert noch kein beobachteter Faktor fuer das
-# naechste Abwicklungsjahr (das waere Abwicklungsjahr 2), also laesst sich keine
-# Prognose schaetzen. Eine stille Nullprognose wuerde die kuenftigen Renten
-# unterschaetzen (Gegenpruefung); die Korrektur bricht deshalb mit einer klaren
-# Meldung ab und delegiert ab zwei Anfalljahren an die Originalfunktion.
-generate_small_claims_future_annuities_v <- function(small_claims_annuities_parameters_list,
-                                                     small_claims_reserved,
-                                                     indices) {
-   first_orig_year <- min(as.integer(rownames(small_claims_reserved)))
-   last_orig_year <- max(as.integer(rownames(small_claims_reserved)))
-   years_count <- last_orig_year - first_orig_year + 1
-   dev_years_count <- length(small_claims_annuities_parameters_list$factors_additive_method)
-
-   if (years_count < 2 || dev_years_count < 2) {
-      stop("Kuenftige Basisrenten brauchen mindestens zwei Anfall- und Abwicklungsjahre; ",
-           "mit einem Jahr laesst sich kein additiver Faktor schaetzen.", call. = FALSE)
+# Korrektur zu D-F06 (in verbesserungen/D-F07.R zusammengeführt).
+# D-F06 und D-F07 betreffen dieselbe Funktion
+# generate_small_claims_future_annuities_v(); die gemeinsame Fassung enthält
+# die Indexierung ab dem Anfalljahr und die klare Fehlermeldung bei nur einem
+# Anfall- oder Abwicklungsjahr.
+.d_f06_finde <- function(datei) {
+   quelle <- NULL
+   for (rahmen in rev(sys.frames())) {
+      kandidat <- NULL
+      if (exists("ofile", envir = rahmen, inherits = FALSE)) {
+         kandidat <- get("ofile", envir = rahmen, inherits = FALSE)
+      } else if (exists("exprs", envir = rahmen, inherits = FALSE) &&
+                 exists("file", envir = rahmen, inherits = FALSE)) {
+         kandidat <- get("file", envir = rahmen, inherits = FALSE)
+      } else if (exists("srcfile", envir = rahmen, inherits = FALSE)) {
+         kandidat <- get("srcfile", envir = rahmen, inherits = FALSE)
+      }
+      if (is.character(kandidat) && length(kandidat) == 1L) {
+         if (file.exists(kandidat)) {
+            quelle <- normalizePath(kandidat)
+         } else if (exists("owd", envir = rahmen, inherits = FALSE)) {
+            owd <- get("owd", envir = rahmen, inherits = FALSE)
+            if (is.character(owd) && length(owd) == 1L &&
+                file.exists(file.path(owd, kandidat))) {
+               quelle <- normalizePath(file.path(owd, kandidat))
+            }
+         }
+         if (!is.null(quelle)) break
+      }
    }
-
-   sicr::generate_small_claims_future_annuities(
-      small_claims_annuities_parameters_list = small_claims_annuities_parameters_list,
-      small_claims_reserved = small_claims_reserved,
-      indices = indices)
+   pfad <- if (!is.null(quelle)) {
+      file.path(dirname(quelle), datei)
+   } else {
+      file.path(Sys.getenv("AKTUAR_ROOT", "."), "verbesserungen", datei)
+   }
+   if (!file.exists(pfad)) {
+      stop(datei, " nicht gefunden: ", pfad, call. = FALSE)
+   }
+   pfad
 }
+.d_f06_pfad <- .d_f06_finde("D-F07.R")
+sys.source(.d_f06_pfad, envir = environment())
+rm(.d_f06_pfad, .d_f06_finde)

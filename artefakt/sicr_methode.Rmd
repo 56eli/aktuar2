@@ -259,11 +259,11 @@ grafik_benchmarks(wurzel, thema = theme_artefakt)
 <p class="kicker">ANWENDUNG VON SICR 1.1.1</p>
 
 <ol class="empfehlungen">
-<li><strong>Eingaben prüfen:</strong> Indexreihen, Exposure und RV-Daten nach Anfalljahr sortieren und auf Vollständigkeit prüfen oder die <code>match()</code>-Korrekturen aus <code>verbesserungen/</code> verwenden.</li>
+<li><strong>Eingaben prüfen:</strong> Indexreihen, Exposure und RV-Daten nach Anfalljahr sortieren und auf Vollständigkeit prüfen oder die <code>match()</code>-Korrekturen aus <code>verbesserungen/</code> verwenden; fehlende oder doppelte Jahre und AAD/AAL-Spalten werden dort abgewiesen.</li>
 <li><strong>Rückversicherung kontrollieren:</strong> XL-Aggregate mit Spätgroßschäden nicht ungeprüft verwenden (E-F01); Quotenabgabe bei unsortierten RV-Daten prüfen (E-F02).</li>
 <li><strong>Indexjahr dokumentieren:</strong> Künftige Basisrenten hängen in sicr 1.1.1 vom Indexjahr ab (D-F07); die Sterbekonvention bekannter Renten (D-F01) gegen die Jahrgangsmethode prüfen.</li>
 <li><strong>Backtesting angleichen:</strong> Prognose und Ist-Wert auf derselben Preisbasis vergleichen (F-F01); Ultimate-Backtesting ergänzt das Paket nur als Anwendung.</li>
-<li><strong>Korrekturen nutzen:</strong> Die Dateien in <code>verbesserungen/</code> sind Einzelkorrekturen zum Nachvollziehen, kein gepflegter Fork; der Handoff für den Paketautor steht in <code>gegenpruefung/upstream.md</code>.</li>
+<li><strong>Korrekturen nutzen:</strong> Die Dateien in <code>verbesserungen/</code> sind Einzelkorrekturen zum Nachvollziehen, kein gepflegter Fork; gemeinsam ladbar über <code>verbesserungen/laden.R</code>, Übersicht in <code>verbesserungen/README.md</code>. Der Handoff für den Paketautor steht in <code>gegenpruefung/upstream.md</code>.</li>
 </ol>
 
 ## Grenzen {.grenzen}
@@ -274,7 +274,7 @@ grafik_benchmarks(wurzel, thema = theme_artefakt)
 <li>Die Befunde gelten für sicr `r paket_version` (Commit `r paket_commit`); neuere Versionen wurden nicht geprüft.</li>
 <li>Die Fehlertests nutzen kleine konstruierte Eingaben. Wie stark ein Fehler auf eine echte Reserve wirkt, ist nur dort beziffert, wo <code>wirkung.csv</code> oder <code>f_f01_vignette.csv</code> Zahlen liefern.</li>
 <li>Die Permutationszahlen zu B-F01, C-F03 und D-F03/E-F02 hängen von der Zeilenreihenfolge ab; sie illustrieren den Mechanismus, sie sind keine festen Punktwerte.</li>
-<li>Die Korrekturen sind einzelne Funktionen zum Nachvollziehen, kein gepflegter Fork von sicr.</li>
+<li>Die Korrekturen sind einzelne Funktionen zum Nachvollziehen, kein gepflegter Fork von sicr; zusammengeführte Fassungen je Funktion und der Ladeweg stehen in <code>verbesserungen/README.md</code>.</li>
 <li>Der DAV-Bericht liegt aus urheberrechtlichen Gründen nicht im Repo; zitiert wird mit Seitenzahl.</li>
 </ul>
 

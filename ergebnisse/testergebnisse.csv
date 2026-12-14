@@ -75,3 +75,9 @@
 "tests/verbesserungen/test-E-V02.R","E-V02: exposure_ok_v liefert dieselben Ergebnisse wie exposure_ok",TRUE,FALSE,FALSE,FALSE
 "tests/verbesserungen/test-F-V01.R","F-V01: plot_pools_overview_v liefert dieselben vier Grafiken",TRUE,FALSE,FALSE,FALSE
 "tests/verbesserungen/test-F-V02.R","F-V02: plot_reserve_vs_be_v liefert dieselben zwei Grafiken",TRUE,FALSE,FALSE,FALSE
+"tests/verbesserungen/test-kombiniert.R","Korrekturen werden kollisionsfrei geladen",TRUE,FALSE,FALSE,FALSE
+"tests/verbesserungen/test-kombiniert.R","Kombiniert: E-F01, E-F02 und E-F03 wirken gemeinsam",TRUE,FALSE,FALSE,FALSE
+"tests/verbesserungen/test-kombiniert.R","Kombiniert: D-F06 und D-F07 wirken gemeinsam",TRUE,FALSE,FALSE,FALSE
+"tests/verbesserungen/test-kombiniert.R","Kombiniert: E-F04, E-F05 und E-V01 wirken gemeinsam",TRUE,FALSE,FALSE,FALSE
+"tests/verbesserungen/test-kombiniert.R","Validierung: Positionskorrekturen weisen fehlende oder doppelte Jahre ab",TRUE,FALSE,FALSE,FALSE
+"tests/verbesserungen/test-kombiniert.R","Validierung: reinsurance_ok_v weist AAD/AAL-Spalten ab",TRUE,FALSE,FALSE,FALSE

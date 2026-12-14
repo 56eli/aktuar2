@@ -1,4 +1,4 @@
-# Korrektur zu D-F07
+# Zusammengeführte Korrektur zu D-F06 und D-F07
 #
 # generate_small_claims_future_annuities() indexiert die erwarteten
 # Rentenzahlen mit `apply_index(..., index_year, last_orig_year + column, ...)`,
@@ -12,6 +12,10 @@
 # Reservenvolumen des Anfalljahres in das Zukunftsjahr zu indexieren und
 # anschliessend mit dem Faktor zu multiplizieren. Zusaetzlich werden
 # einspaltige Eingaben und externe Faktorvektoren anderer Laenge abgefangen.
+#
+# D-F06: Bei nur einem Anfall- oder Abwicklungsjahr lässt sich kein additiver
+# Faktor schätzen. Statt einer stillen Nullprognose bricht die Funktion mit
+# einer klaren Meldung ab.
 generate_small_claims_future_annuities_v <- function(small_claims_annuities_parameters_list,
                                                      small_claims_reserved,
                                                      indices) {
@@ -22,6 +26,11 @@ generate_small_claims_future_annuities_v <- function(small_claims_annuities_para
 
    factors_additive_method <- small_claims_annuities_parameters_list$factors_additive_method
    mean_small_claims_annuity <- small_claims_annuities_parameters_list$mean_small_claims_annuity
+
+   if (years_count < 2 || length(factors_additive_method) < 2) {
+      stop("Kuenftige Basisrenten brauchen mindestens zwei Anfall- und Abwicklungsjahre; ",
+           "mit einem Jahr laesst sich kein additiver Faktor schaetzen.", call. = FALSE)
+   }
 
    # Faktoren auf die vorhandenen Abwicklungsjahre auffuellen/kuerzen
    factors <- rep(0, years_count)
