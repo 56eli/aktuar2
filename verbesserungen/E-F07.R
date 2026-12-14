@@ -40,6 +40,17 @@ reinsurance_ok_v <- function(reinsurance, indices, first_orig_year, last_orig_ye
       p <- FALSE
    }
 
+   # AAD/AAL sind in sicr 1.1.1 nicht implementiert; entsprechende Spalten
+   # duerfen nicht stillschweigend ignoriert werden (Paper 2.6.3, S. 19).
+   aad_aal_spalten <- grep("^(AAD|AAL)$|aggregate.*(deduct|limit)|annual.*(deduct|limit)",
+                           colnames(df), ignore.case = TRUE, value = TRUE)
+   if (length(aad_aal_spalten) > 0) {
+      cat("AAD/AAL are not implemented in sicr 1.1.1; columns ",
+          paste(aad_aal_spalten, collapse = ", "),
+          " cannot be applied.\n", sep = "")
+      p <- FALSE
+   }
+
    # check for double entries
    if (any(duplicated(reinsurance[,c("Origin_year")]))) {
       cat("At least one Origin_year is included more than once.\n")

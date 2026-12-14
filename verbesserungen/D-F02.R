@@ -9,9 +9,10 @@
 #
 # Die Korrektur uebergibt der Originalfunktion immer einen nach Anfalljahren
 # vollstaendigen und sortierten Quota-Share-Datensatz (bei fehlendem
-# RV-Programm mit Quote 0). Die Argumentliste entspricht exakt der von
-# sicr::compute_small_claims(), damit auch positionsbasierte Aufrufe
-# funktionieren.
+# RV-Programm mit Quote 0). Unsortierte RV-Daten werden per match() dem
+# Anfalljahr zugeordnet; doppelte oder fehlende Anfalljahre werden abgewiesen.
+# Die Argumentliste entspricht exakt der von sicr::compute_small_claims(),
+# damit auch positionsbasierte Aufrufe funktionieren.
 compute_small_claims_v <- function(first_orig_year,
                                    last_orig_year,
                                    indices,
@@ -42,8 +43,20 @@ compute_small_claims_v <- function(first_orig_year,
       reinsurance <- data.frame(Origin_year = origin_years,
                                 Quota_share = 0)
    } else {
+      if (!is.data.frame(reinsurance) ||
+          !all(c("Origin_year", "Quota_share") %in% colnames(reinsurance))) {
+         stop("reinsurance must be a data frame with Origin_year and Quota_share.",
+              call. = FALSE)
+      }
+      if (anyDuplicated(reinsurance$Origin_year)) {
+         stop("reinsurance must contain each origin year at most once.",
+              call. = FALSE)
+      }
       quota <- reinsurance$Quota_share[match(origin_years, reinsurance$Origin_year)]
-      quota[is.na(quota)] <- 0
+      if (anyNA(quota)) {
+         stop("reinsurance must contain one non-missing Quota_share per origin year between first_orig_year and last_orig_year.",
+              call. = FALSE)
+      }
       reinsurance <- data.frame(Origin_year = origin_years,
                                 Quota_share = quota)
    }

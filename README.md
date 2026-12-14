@@ -29,7 +29,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
 | Befunde | 30 belegt: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
 | Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
 | Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Absicherung | 76 `test_that`-Blöcke mit 204 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
+| Absicherung | 82 `test_that`-Blöcke mit 226 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
 
 ## Die acht hohen Befunde
 
@@ -60,7 +60,8 @@ D-F03/E-F02 hängen von der Zeilenreihenfolge ab und illustrieren den Mechanismu
 4. **Systemische Muster an der Wurzel schließen.** `1:n`- und `2:(n-1)`-Schleifen gegen leere und einspaltige
    Eingaben absichern (B-F03, D-F04, D-F05, D-F06, E-F03, F-F03), Parameterprüfungen vervollständigen (B-F02,
    E-F04, E-F06, E-F07) und die Paper-Abweichungen C-F05 (letztes Abwicklungsjahr im additiven
-   Spätgroßschadenmodell) sowie AAD/AAL in der Rückversicherung schließen oder klar dokumentieren.
+   Spätgroßschadenmodell) sowie AAD/AAL in der Rückversicherung schließen oder klar dokumentieren. Die
+   Korrektur zu E-F07 weist RV-Datensätze mit AAD/AAL-Spalten ausdrücklich ab.
 
 ### Für die Anwendung von sicr 1.1.1
 
@@ -72,7 +73,10 @@ D-F03/E-F02 hängen von der Zeilenreihenfolge ab und illustrieren den Mechanismu
   Indexjahr abhängig (D-F07). Die Sterbekonvention bekannte Renten (D-F01) gegen die Jahrgangsmethode prüfen.
 - **Backtesting:** Prognose und Ist-Wert auf derselben Preisbasis vergleichen (F-F01).
 - **Korrekturen:** Die Dateien in `verbesserungen/` sind Einzelkorrekturen zum Nachvollziehen, kein gepflegter
-  Fork. Der Handoff für den Paketautor steht in [`gegenpruefung/upstream.md`](gegenpruefung/upstream.md).
+  Fork. Gemeinsam laden lassen sie sich mit `source("verbesserungen/laden.R"); lade_korrekturen()`;
+  zusammengeführte Funktionen, Validierung und AAD/AAL-Abgrenzung beschreibt
+  [`verbesserungen/README.md`](verbesserungen/README.md). Der Handoff für den Paketautor steht in
+  [`gegenpruefung/upstream.md`](gegenpruefung/upstream.md).
 
 ## Paperkonformität
 
@@ -87,8 +91,8 @@ Paperbezug (D.11.4). Die vollständige Matrix mit Codefundstellen und Begründun
 Jeder Fehler ist durch einen testthat-Test belegt (`befunde/test-<ID>.R`): Der Test ist grün, solange der Fehler
 in sicr 1.1.1 besteht, und prüft, wo vorhanden, zusätzlich die Korrektur. Die Befunde wurden unabhängig
 gegengeprüft (Both-ways: Original grün, Korrektur rot, Mutant rot) und in einer zweiten Runde mit eigenen
-Mutanten für 10 der 30 Fehler sowie für alle 12 Verbesserungen nachgeprüft. Die Testsuite umfasst 76
-`test_that`-Blöcke mit 204 Erwartungen; die GitHub-Action führt Tests, Wächterprüfungen und das Rendern bei
+Mutanten für 10 der 30 Fehler sowie für alle 12 Verbesserungen nachgeprüft. Die Testsuite umfasst 82
+`test_that`-Blöcke mit 226 Erwartungen; die GitHub-Action führt Tests, Wächterprüfungen und das Rendern bei
 jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 [`gegenpruefung/bericht.md`](gegenpruefung/bericht.md), [`nachpruefung/bericht.md`](nachpruefung/bericht.md).
 
@@ -100,8 +104,8 @@ jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 | [`artefakt/sicr_methode.html`](artefakt/sicr_methode.html) | Selbstenthaltene HTML-Präsentation: Methode, Befunde, Wirkung, Empfehlungen |
 | [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, dazu die [Paperabgleich-Matrix](analyse/paper_abgleich.md) |
 | [`befunde/`](befunde/) | `test-<ID>.R`: ein Test je Fehler; grün heißt, der Fehler besteht in sicr 1.1.1 |
-| [`verbesserungen/`](verbesserungen/) | `<ID>.R`: Korrekturen und Verbesserungen als Funktionen `<name>_v()` |
-| [`tests/verbesserungen/`](tests/verbesserungen/) | Gleichheitstests der Verbesserungen gegen das Original |
+| [`verbesserungen/`](verbesserungen/) | `<ID>.R`: Korrekturen und Verbesserungen als Funktionen `<name>_v()`; gemeinsame Fassung je Funktion, Laden über `laden.R`, Übersicht in [`README.md`](verbesserungen/README.md) |
+| [`tests/verbesserungen/`](tests/verbesserungen/) | Gleichheits-, Kombinations- und Validierungstests gegen das Original |
 | [`bench/`](bench/) | Benchmarks der Effizienzvorschläge (`bench::mark`) |
 | [`gegenpruefung/`](gegenpruefung/) | Unabhängige Gegenprüfung (Runde 2), Both-ways-Nachweise, Urteile und Handoff `upstream.md` |
 | [`nachpruefung/`](nachpruefung/) | Unabhängige Nachprüfung (Runde 3): Mutanten, Wirkungs- und Benchmark-Spannen |

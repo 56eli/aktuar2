@@ -1,36 +1,16 @@
-# E-F02: Korrektur zu aggregate_large_claims_results() (R/aggregate_large_claims_results.R:190-194)
-# Fehler: Die Quotenrueckversicherung wird ueber die Zeilenposition zugeordnet:
-# `reinsurance$Quota_share[reinsurance$Origin_year %in% first_orig_year:last_orig_year]`.
-# Die Matrixzeilen sind aber Anfalljahre in der Reihenfolge first_orig_year:last_orig_year.
-# Ist das Dataframe `reinsurance` nicht nach Origin_year sortiert (reinsurance_ok() verlangt
-# das nicht), wird die Quote des falschen Anfalljahres angewendet; enthaelt es zusaetzliche
-# Anfalljahre ausserhalb des Bereichs, wird der Vektor zu lang und die Multiplikation
-# recycelt still. xl_cashflow() macht es richtig und ordnet per match() zu (R/reinsurance.R:296).
-# Korrektur: Quote per match() dem Anfalljahr zuordnen (und fehlende Jahre als Fehler melden).
+# Korrektur zu E-F02 (in verbesserungen/E-F01.R zusammengeführt).
+# E-F01, E-F02 und E-F03 betreffen dieselbe Funktion
+# aggregate_large_claims_results_v(); die gemeinsame Fassung ordnet die
+# RV-Daten per match() zu und wendet die Korrekturen E-F01 und E-F03 mit an.
 
-aggregate_large_claims_results_v <- function(sim_result,
-                                             large_claims_list,
-                                             large_extended_claims_data,
-                                             history,
-                                             reinsurance = NULL,
-                                             indices,
-                                             first_orig_year,
-                                             last_orig_year) {
-   if (!is.null(reinsurance)) {
-      row_in_reinsurance <- match(first_orig_year:last_orig_year, reinsurance$Origin_year)
-      if (any(is.na(row_in_reinsurance))) {
-         stop("reinsurance must contain one row per origin year between first_orig_year and last_orig_year.")
-      }
-      # genau eine Zeile je Anfalljahr und in der Reihenfolge der Matrixzeilen
-      reinsurance <- reinsurance[row_in_reinsurance, , drop = FALSE]
-   }
-
-   aggregate_large_claims_results(sim_result = sim_result,
-                                  large_claims_list = large_claims_list,
-                                  large_extended_claims_data = large_extended_claims_data,
-                                  history = history,
-                                  reinsurance = reinsurance,
-                                  indices = indices,
-                                  first_orig_year = first_orig_year,
-                                  last_orig_year = last_orig_year)
+.e_f02_ofile <- tryCatch(sys.frame(1)$ofile, error = function(e) NULL)
+.e_f02_pfad <- if (!is.null(.e_f02_ofile)) {
+   file.path(dirname(normalizePath(.e_f02_ofile)), "E-F01.R")
+} else {
+   file.path(Sys.getenv("AKTUAR_ROOT", "."), "verbesserungen", "E-F01.R")
 }
+if (!file.exists(.e_f02_pfad)) {
+   stop("E-F01.R nicht gefunden: ", .e_f02_pfad, call. = FALSE)
+}
+sys.source(.e_f02_pfad, envir = environment())
+rm(.e_f02_ofile, .e_f02_pfad)

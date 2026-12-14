@@ -1,29 +1,17 @@
-# Korrektur zu D-F06
-#
-# generate_small_claims_future_annuities() bricht bei nur einem Anfalljahr ab:
-# `2:dev_years_count` ist dann 2:1, und die Matrix hat nur eine Spalte; ausserdem
-# laeuft die Schleife `for (current_row in 2:years_count)` ueber 2:1.
-#
-# Bei nur einem Anfalljahr existiert noch kein beobachteter Faktor fuer das
-# naechste Abwicklungsjahr (das waere Abwicklungsjahr 2), also laesst sich keine
-# Prognose schaetzen. Eine stille Nullprognose wuerde die kuenftigen Renten
-# unterschaetzen (Gegenpruefung); die Korrektur bricht deshalb mit einer klaren
-# Meldung ab und delegiert ab zwei Anfalljahren an die Originalfunktion.
-generate_small_claims_future_annuities_v <- function(small_claims_annuities_parameters_list,
-                                                     small_claims_reserved,
-                                                     indices) {
-   first_orig_year <- min(as.integer(rownames(small_claims_reserved)))
-   last_orig_year <- max(as.integer(rownames(small_claims_reserved)))
-   years_count <- last_orig_year - first_orig_year + 1
-   dev_years_count <- length(small_claims_annuities_parameters_list$factors_additive_method)
+# Korrektur zu D-F06 (in verbesserungen/D-F07.R zusammengeführt).
+# D-F06 und D-F07 betreffen dieselbe Funktion
+# generate_small_claims_future_annuities_v(); die gemeinsame Fassung enthält
+# die Indexierung ab dem Anfalljahr und die klare Fehlermeldung bei nur einem
+# Anfall- oder Abwicklungsjahr.
 
-   if (years_count < 2 || dev_years_count < 2) {
-      stop("Kuenftige Basisrenten brauchen mindestens zwei Anfall- und Abwicklungsjahre; ",
-           "mit einem Jahr laesst sich kein additiver Faktor schaetzen.", call. = FALSE)
-   }
-
-   sicr::generate_small_claims_future_annuities(
-      small_claims_annuities_parameters_list = small_claims_annuities_parameters_list,
-      small_claims_reserved = small_claims_reserved,
-      indices = indices)
+.d_f06_ofile <- tryCatch(sys.frame(1)$ofile, error = function(e) NULL)
+.d_f06_pfad <- if (!is.null(.d_f06_ofile)) {
+   file.path(dirname(normalizePath(.d_f06_ofile)), "D-F07.R")
+} else {
+   file.path(Sys.getenv("AKTUAR_ROOT", "."), "verbesserungen", "D-F07.R")
 }
+if (!file.exists(.d_f06_pfad)) {
+   stop("D-F07.R nicht gefunden: ", .d_f06_pfad, call. = FALSE)
+}
+sys.source(.d_f06_pfad, envir = environment())
+rm(.d_f06_ofile, .d_f06_pfad)

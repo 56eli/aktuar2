@@ -1,9 +1,15 @@
-# E-F04: Korrektur zu indices_ok() (R/data_checks.R:477-532)
-# Fehler: indices_ok() legt in Zeile 479-485 eine Struktur (Calendar_year, Index_gross, Index_re)
-# an, ruft check_dataframe_structure() aber nie auf. Fehlende Spalten (z. B. Index_re) oder falsche
-# Spaltentypen werden deshalb nicht erkannt; der Aufruf in sicr() (R/sicr.R:331) laesst ungueltige
-# Indizes durch, was erst tief in xl_cashflow()/apply_index() zu falschen Ergebnissen oder Fehlern fuehrt.
-# Korrektur: Strukturpruefung direkt nach der Dataframe-Pruefung.
+# Zusammengeführte Korrektur zu E-F04, E-F05 und E-V01: indices_ok()
+#
+# E-F04: indices_ok() legt die Struktur (Calendar_year, Index_gross, Index_re)
+# an, ruft check_dataframe_structure() aber nie auf. Fehlende Spalten (z. B.
+# Index_re) oder falsche Spaltentypen werden deshalb nicht erkannt.
+# E-F05: Bei indices == NULL liefert indices_ok() den Character-Wert "FALSE"
+# statt des logischen FALSE.
+# E-V01: Die Sortierprüfung vergleicht df$Calendar_year mit der sortierten
+# Fassung; is.unsorted() prüft dasselbe in einem Durchlauf.
+#
+# Die drei Korrekturen betreffen dieselbe Funktion und werden hier gemeinsam
+# umgesetzt, damit das Laden der Einzeldateien keine Fassung verliert.
 
 indices_ok_v <- function(indices, first_orig_year, last_orig_year) {
 
@@ -22,18 +28,20 @@ indices_ok_v <- function(indices, first_orig_year, last_orig_year) {
    # check for NULL
    if (is.null(df)) {
       cat("indices must not be NULL.")
-      return("FALSE")}
+      return(FALSE)
+   }
 
    # dataframe check
    if (!is.data.frame(df)) {
       cat("indices must be a dataframe.\n")
-      return(FALSE)}
+      return(FALSE)
+   }
 
-   # structure check (fehlte im Original)
+   # structure check (E-F04)
    if (!check_dataframe_structure(df, structure)) return(FALSE)
 
    # check for double entries
-   if (any(duplicated(df[,c("Calendar_year")]))) {
+   if (any(duplicated(df[, c("Calendar_year")]))) {
       cat("At least one Calendar_year is included more than once.\n")
       p <- FALSE
    }
@@ -44,8 +52,8 @@ indices_ok_v <- function(indices, first_orig_year, last_orig_year) {
       p <- FALSE
    }
 
-   # check for correct order
-   if (any(!df$Calendar_year == df$Calendar_year[order(df$Calendar_year)])) {
+   # check for correct order (E-V01)
+   if (is.unsorted(df$Calendar_year)) {
       cat("Calendar_year is in wrong order.\n")
       p <- FALSE
    }
