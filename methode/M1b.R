@@ -4,9 +4,10 @@
 # (inklusive der ueber Claim_id verknuepften Renten in pool_of_annuities und
 # active_annuities) und vergibt neue eindeutige Claim_ids.
 # sicr_bootstrap() baut je Bootstrap-Replikation Pools, Liste der bekannten
-# Schaeden, Historie und IBNR-Erwartung ueber sicr_scenario_build() neu und
-# zieht die Prozessrealisationen mit festen, ueber Replikationen gekoppelten
-# Seeds. sicr_uncertainty_report() weist die drei Unsicherheitsquellen getrennt
+# Schaeden und Historie ueber sicr_scenario_build() neu; die IBNR-Erwartung
+# schaetzen prepare_ibnr()/sicr() dabei ebenfalls neu. Die Prozessrealisationen
+# laufen mit festen, ueber Replikationen gekoppelten Seeds.
+# sicr_uncertainty_report() weist die drei Unsicherheitsquellen getrennt
 # aus: Prozessverteilung bei festen Pools/Parametern, Parameter-Bootstrap ueber
 # historische Schaeden und Szenario-Ensemble ueber G, M, T, Reserveklassen,
 # Indexierung und Historienfenster. Die Komponenten werden nicht stillschweigend

@@ -88,9 +88,10 @@ Parametern und Modell. Die getrennte Parameter- und Modellunsicherheit setzt der
   `claim_ids` (Ziehung, Quell-Claim, neuer Claim), `seed`, `n_claims` und
   `n_distinct_source_claims`; der Sitzungs-Zufallsseed wird wiederhergestellt.
 - **`sicr_bootstrap(base, n_boot = 10L, n = 10L, seed = 12345L, process_seed = seed, level = 0.95, progress = FALSE)`**
-  baut je Bootstrap-Replikation über `sicr_scenario_build()` Pools, Liste der bekannten Schäden,
-  Historie und IBNR-Erwartung aus den neu gezogenen Schäden neu (also auch die Anzahlen) und zieht
-  danach `n` Prozessrealisationen mit denselben Prozessseeds `process_seed .. process_seed + n - 1`
+  baut je Bootstrap-Replikation über `sicr_scenario_build()` Pools, Liste der bekannten Schäden und
+  Historie aus den neu gezogenen Schäden neu; die IBNR-Erwartung wird über `prepare_ibnr()`/`sicr()`
+  ebenfalls aus den neu gezogenen Schäden geschätzt (also auch die Anzahlen). Danach zieht sie `n`
+  Prozessrealisationen mit denselben Prozessseeds `process_seed .. process_seed + n - 1`
   für alle Replikationen (gekoppelte Zufallszahlen); die Ziehungsseeds sind `seed .. seed + n_boot - 1`.
   Zurückgegeben werden je Replikation `replicates` (Ziehungsseed, Zahl der Quell-Schäden, bekannte
   Schäden, erwartete IBNR-Schäden, Poolzeilen, Brutto-/RV-/Netto-Kennzahlen), die langen
@@ -109,7 +110,24 @@ Beispiel aus der Repo-Wurzel:
 
 ```r
 source("methode/M1b.R")
-b <- bootstrap_claims(claims_data, pool_of_annuities, active_annuities, seed = 12345L)
+base <- list(
+   claims_data = minimal_claims_data_xmpl,
+   historic_indices = historic_indices_xmpl,
+   first_orig_year = 1989L, last_orig_year = 2023L,
+   threshold = 400000, expected_year_of_growing_large = 3,
+   reserve_classes = c(1, 200001, 400001, 700001, 1400001),
+   pool_of_annuities = minimal_pool_of_annuities_xmpl,
+   index_year = 2022L, index_gross_future = 0.03, index_re_future = 0.02,
+   years_for_pools = 2014:2023, years_for_ibnr_pools = 2014:2023,
+   start_of_tail = 17, end_of_tail = 50,
+   lower_outlier_limit = -Inf, upper_outlier_limit = Inf,
+   exposure = exposure_xmpl,
+   active_annuities = minimal_active_annuities_xmpl,
+   age_shift = age_shift_xmpl, mortality = mortality_xmpl,
+   reinsurance = reinsurance_xmpl
+)
+b <- bootstrap_claims(base$claims_data, base$pool_of_annuities,
+                      base$active_annuities, seed = 12345L)
 bs <- sicr_bootstrap(base, n_boot = 10, n = 10, seed = 12345L,
                      process_seed = 12345L)
 rep <- sicr_uncertainty_report(base, n = 10, n_boot = 10, n_scenario = 5,
@@ -122,7 +140,7 @@ rep$scenario_ensemble
 ### Messung M1 zweiter Schritt
 
 Aufruf aus der Repo-Wurzel (Seed 12345, gekoppelte Realisationsseeds, R 4.3.3, sicr 1.1.1,
-2026-12-15 UTC):
+2026-12-14 UTC):
 
 ```sh
 Rscript skripte/methode_m1b.R minimal 5 5 2
