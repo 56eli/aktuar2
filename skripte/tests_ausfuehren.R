@@ -4,7 +4,8 @@ suppressPackageStartupMessages({ library(testthat); library(sicr) })
 root <- normalizePath(".")
 Sys.setenv(AKTUAR_ROOT = root)
 dateien <- c(list.files("befunde", "^test-.*\\.R$", full.names = TRUE),
-             list.files("tests/verbesserungen", "^test-.*\\.R$", full.names = TRUE))
+             list.files("tests/verbesserungen", "^test-.*\\.R$", full.names = TRUE),
+             list.files("tests/methode", "^test-.*\\.R$", full.names = TRUE))
 ergebnis <- do.call(rbind, lapply(dateien, function(f) {
   r <- as.data.frame(test_file(f, reporter = "silent", stop_on_failure = FALSE))
   if (!nrow(r)) return(NULL)

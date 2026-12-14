@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 82 `test_that`-Blöcke mit 230 `expect_`-Aufrufen, alle
+- **Belege:** 85 `test_that`-Blöcke mit 281 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,16 +252,16 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 82 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
-Korrekturbelege; C-F05 vereint beide in einem Block) und 20 in
+Von den 85 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests); sie enthalten zusammen 230 `expect_`-Aufrufe
-(148 + 82); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler
-gegen Original, Korrektur und Mutant geprüft (Original grün, Korrektur
-rot, Mutant rot). Die Nachprüfung wiederholte das mit eigenen Mutanten
-für eine Stichprobe von 10 Befunden (10/10 ok) und prüfte zusätzlich
-alle 12 Verbesserungen mit einem absichtlich falschen `_v()`-Mutanten
-(12/12 erkannt,
+und Validierungstests) und 3 in `tests/methode/`; sie enthalten zusammen
+281 `expect_`-Aufrufe (148 + 82 + 51); alle sind grün. Die
+Both-ways-Prüfung hat alle 30 Fehler gegen Original, Korrektur und
+Mutant geprüft (Original grün, Korrektur rot, Mutant rot). Die
+Nachprüfung wiederholte das mit eigenen Mutanten für eine Stichprobe von
+10 Befunden (10/10 ok) und prüfte zusätzlich alle 12 Verbesserungen mit
+einem absichtlich falschen `_v()`-Mutanten (12/12 erkannt,
 [`mutanten_verbesserungen.csv`](../nachpruefung/ergebnisse/mutanten_verbesserungen.csv)).
 Damit ist auch die anfangs offene Lücke geschlossen, dass die
 Gleichheitstests eine falsche `_v()` nicht erkennen könnten.
@@ -410,7 +410,9 @@ steht in
 Verteilung und Risikomaße, Pool- und Parameterdiagnostik, Backtesting,
 Poolstabilität mit gekürzten Historien, Nachlauf und Renten,
 stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsame
-Kalenderschocks.
+Kalenderschocks. Der erste Schritt von M1 ist in
+[`methode/M1.R`](../methode/M1.R) umgesetzt; Messung und offene Teile
+stehen in [`methode/README.md`](../methode/README.md).
 
 ## Grenzen der Prüfung
 

@@ -81,3 +81,6 @@
 "tests/verbesserungen/test-kombiniert.R","Kombiniert: E-F04, E-F05 und E-V01 wirken gemeinsam",TRUE,FALSE,FALSE,FALSE
 "tests/verbesserungen/test-kombiniert.R","Validierung: Positionskorrekturen weisen fehlende oder doppelte Jahre ab",TRUE,FALSE,FALSE,FALSE
 "tests/verbesserungen/test-kombiniert.R","Validierung: reinsurance_ok_v weist AAD/AAL-Spalten ab",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M1.R","M1: sicr_realisations() entspricht sicr(n = 1) je Realisation",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M1.R","M1: risk_measures() berechnet Quantile, TVaR und Unterdeckung",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M1.R","M1: sicr_risk_report() weist brutto, zediert und netto aus",TRUE,FALSE,FALSE,FALSE

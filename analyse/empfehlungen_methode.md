@@ -25,6 +25,15 @@ Realbeständen gemessen. Mehrere Vorschläge greifen ausdrücklich im Bericht ge
 (M1 Verteilungsausgabe, M3–M6 sowie M7 AAD/AAL); M2, M8 und die getrennte Parameterunsicherheit in
 M1 gehen über den Bericht hinaus.
 
+## Stand der Umsetzung
+
+- **M1 (erster Schritt):** umgesetzt in [`methode/M1.R`](../methode/M1.R); Messung und Einordnung in
+  [`methode/README.md`](../methode/README.md). Der äußere Bootstrap und das Szenario-Ensemble für
+  Parameter- und Modellunsicherheit folgen nach M1/M3 und sind noch offen.
+- **M2–M6:** Vorschläge, noch nicht umgesetzt.
+- **M7, M8:** zurückgestellt; sie hängen von Materialität (M7) bzw. Residualevidenz nach M1/M3 (M8)
+  ab und sollen die Methode nur bei Bedarf erweitern.
+
 ## Übersicht (Best Value zuerst)
 
 | Rang | Stufe | Empfehlung | Wert | Aufwand | Kernbeleg |
@@ -69,6 +78,10 @@ messen. Die äußere Bootstrap-Schleife folgt als zweiter Schritt, sobald die Ve
 
 **Grenzen.** Die äußere Schleife ist teurer und braucht eine klare Resampling-Einheit (Schaden oder
 Kalenderjahr); die Ergebnisse sind ohne ausreichende Simulationszahl selbst verrauscht.
+
+**Stand.** Der erste Schritt ist in [`methode/M1.R`](../methode/M1.R) umgesetzt
+(`sicr_realisations()`, `risk_measures()`, `sicr_risk_report()`); Laufzeit- und Speichermessung in
+[`methode/README.md`](../methode/README.md).
 
 ### M2 — Pool- und Parameterdiagnostik als Pflichtausgabe
 
@@ -280,4 +293,5 @@ nicht als Default, und nicht an einzelnen Kalenderjahren überanpassen.
 Die Priorisierung ist eine qualitative Einschätzung aus Paper, Code und Prüfbericht; sie ist nicht
 an einem Realbestand gemessen und ersetzt keine Machbarkeits- oder Nutzenmessung. Die Zahlen zu
 Befunden und Wirkungen stehen im [`bericht/bericht.md`](../bericht/bericht.md); die Umsetzung der
-vorhandenen Korrekturen in [`verbesserungen/README.md`](../verbesserungen/README.md).
+vorhandenen Korrekturen in [`verbesserungen/README.md`](../verbesserungen/README.md), die bisherige
+methodische Umsetzung in [`methode/README.md`](../methode/README.md).
