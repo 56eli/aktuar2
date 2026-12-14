@@ -10,7 +10,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 
 | Empfehlung | Stand | Datei |
 |---|---|---|
-| M1 Verteilung und Risikomaße | **erster Schritt umgesetzt:** Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; äußerer Bootstrap und Szenario-Ensemble offen | `M1.R` |
+| M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap und Szenario-Ensemble, Komponenten getrennt ausgewiesen | `M1.R`, `M1b.R` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **erster Schritt umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Paketversionen/Drift-Hinweis offen | `M3.R` |
 | M4 Poolstabilität | **erster Schritt umgesetzt:** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln, Wirkung auf Poolgrößen, Best Estimate und Verteilung; gekürzte Historien nach 3.2.7 geprüft; offen: Pretail-/Nachlaufklassen bündeln und Schwellen kalibrieren | `M4.R` |
@@ -73,10 +73,95 @@ VmHWM ist der Spitzen-RSS des Prozesses inklusive Paketstart):
 Die Laufzeit wächst linear mit `n`; pro Realisation kostete `minimal` rund 0,08 s und `full` rund
 0,57 s. Der Rückgabewert ist linear in `n` und der Zahl der Anfalljahre (Kalendersummen: `n × 250`).
 
-**Offen (M1, zweiter Schritt):** Der `risk_measures()`-Fehler ist nur die Monte-Carlo-Unsicherheit
-der Simulation bei festen Pools, Parametern und Modell. Die äußere Bootstrap-/Resampling-Schleife
-über historische Schäden und das Szenario-Ensemble über G, M, T, Reserveklassen, Indexierung und
-Historienfenster sind noch nicht umgesetzt; die Empfehlung sieht sie nach M1/M3 vor.
+Der `risk_measures()`-Fehler ist nur die Monte-Carlo-Unsicherheit der Simulation bei festen Pools,
+Parametern und Modell. Die getrennte Parameter- und Modellunsicherheit setzt der zweite Schritt um.
+
+### M1 zweiter Schritt: äußerer Bootstrap und Szenario-Ensemble
+
+`source("methode/M1b.R")` lädt aufbauend auf `M1.R` und `M2.R` drei Funktionen:
+
+- **`bootstrap_claims(claims_data, pool_of_annuities = NULL, active_annuities = NULL, seed = 12345L)`**
+  zieht historische Schäden als Einheiten mit Zurücklegen (Resampling-Einheit ist der Schaden, nicht
+  das Kalenderjahr; seine Schadenjahre bleiben zusammen). Die über `Claim_id` verknüpften Renten in
+  `pool_of_annuities` und `active_annuities` werden je Ziehung mitvervielfacht und auf neue eindeutige
+  `Claim_id`s gemappt. Zurückgegeben werden `claims_data`, `pool_of_annuities`, `active_annuities`,
+  `claim_ids` (Ziehung, Quell-Claim, neuer Claim), `seed`, `n_claims` und
+  `n_distinct_source_claims`; der Sitzungs-Zufallsseed wird wiederhergestellt.
+- **`sicr_bootstrap(base, n_boot = 10L, n = 10L, seed = 12345L, process_seed = seed, level = 0.95, progress = FALSE)`**
+  baut je Bootstrap-Replikation über `sicr_scenario_build()` Pools, Liste der bekannten Schäden,
+  Historie und IBNR-Erwartung aus den neu gezogenen Schäden neu (also auch die Anzahlen) und zieht
+  danach `n` Prozessrealisationen mit denselben Prozessseeds `process_seed .. process_seed + n - 1`
+  für alle Replikationen (gekoppelte Zufallszahlen); die Ziehungsseeds sind `seed .. seed + n_boot - 1`.
+  Zurückgegeben werden je Replikation `replicates` (Ziehungsseed, Zahl der Quell-Schäden, bekannte
+  Schäden, erwartete IBNR-Schäden, Poolzeilen, Brutto-/RV-/Netto-Kennzahlen), die langen
+  `realisations`, eine `parameter_summary` (Spanne der Kennzahlen über die Replikationen) und die
+  Seed-Bereiche. Exposure, Indizes, Sterbetafel, `age_shift` und Rückversicherung bleiben fest.
+- **`sicr_uncertainty_report(base, n, n_boot, n_scenario, seed, process_seed, scenario_seed, level, probs, scenarios, n_boot_mc, progress)`**
+  weist die drei Unsicherheitsquellen **getrennt** aus und addiert sie nicht zu einer Gesamtzahl:
+  `process` (feste Pools/Parameter, `sicr_risk_report()` auf `sicr_realisations()`),
+  `parameter_bootstrap`/`parameter_summary` (äußere Schaden-Bootstrap-Schleife aus
+  `sicr_bootstrap()`) und `scenario_ensemble`/`scenario_tornado` (Szenario-Ensemble aus `M2.R`,
+  standardmäßig `sicr_scenario_grid()` über G, M, T, Reserveklassen, Historienfenster, Indexierung und
+  Ausreißergrenzen). `metadata$components_separate = TRUE` und ein Hinweis halten das fest; es gibt
+  bewusst keine Spalte `total` oder `combined`.
+
+Beispiel aus der Repo-Wurzel:
+
+```r
+source("methode/M1b.R")
+b <- bootstrap_claims(claims_data, pool_of_annuities, active_annuities, seed = 12345L)
+bs <- sicr_bootstrap(base, n_boot = 10, n = 10, seed = 12345L,
+                     process_seed = 12345L)
+rep <- sicr_uncertainty_report(base, n = 10, n_boot = 10, n_scenario = 5,
+                               seed = 12345L)
+rep$process
+rep$parameter_summary
+rep$scenario_ensemble
+```
+
+### Messung M1 zweiter Schritt
+
+Aufruf aus der Repo-Wurzel (Seed 12345, gekoppelte Realisationsseeds, R 4.3.3, sicr 1.1.1,
+2026-12-15 UTC):
+
+```sh
+Rscript skripte/methode_m1b.R minimal 5 5 2
+Rscript skripte/methode_m1b.R full 2 3 2
+```
+
+`minimal` (`n = 5`, `B = 5 × 5`, Szenarien `n = 2`, Laufzeit gesamt 53,2 s: Prozess 3,7 s,
+Bootstrap 16,9 s, Szenarien 32,6 s):
+
+- Prozessverteilung brutto: Mittel 3.255.043, VaR 95 % 3.833.239, TVaR 95 % 3.946.974;
+  netto Mittel 2.343.527, VaR 95 % 2.775.470, TVaR 95 % 2.856.818.
+- Parameter-Bootstrap: 44 bis 51 der 74 Quell-Schäden gezogen, bekannte Schäden 13–16, erwartete
+  IBNR-Schäden 0–7, Pretail-Poolzeilen 125–164; Brutto-Mittel je Replikation 151.522 bis 5.455.784
+  (Mittel 2.907.717, SD 2.137.291), Netto-Mittel 95.203 bis 4.093.661 (SD 1.616.732).
+- Szenario-Ensemble brutto Mittel: Baseline 3.662.420; stärkste Abweichungen `G_high` 837.926
+  (−77,1 %), `index_high` 6.097.273 (+66,5 %), `history_low` 1.246.404 (−66,0 %), `G_low`
+  1.842.749 (−49,7 %).
+
+`full` (`n = 2`, `B = 3 × 2`, Szenarien `n = 2`, Laufzeit gesamt 156,3 s: Prozess 7,8 s,
+Bootstrap 23,2 s, Szenarien 125,3 s):
+
+- Prozessverteilung brutto: Mittel 123.934.642, VaR 95 % 124.194.580, TVaR 95 % 124.223.462;
+  netto Mittel 76.139.979, VaR 95 % 76.967.703, TVaR 95 % 77.059.672.
+- Parameter-Bootstrap: 2.304 bis 2.345 der 3.675 Quell-Schäden gezogen, bekannte Schäden 760–787,
+  erwartete IBNR-Schäden 33–56, Pretail-Poolzeilen 3.405–3.781; Brutto-Mittel je Replikation
+  112.215.208 bis 163.550.933 (Mittel 139.592.570, SD 25.838.079), Netto-Mittel 72.576.366 bis
+  91.216.349 (SD 9.729.221).
+- Szenario-Ensemble brutto Mittel: Baseline 123.934.642; stärkste Abweichungen `index_high`
+  157.314.219 (+26,9 %), `index_low` 101.335.657 (−18,2 %), `T_low` 139.161.130 (+12,3 %),
+  `G_high` 135.436.365 (+9,3 %), `G_low` 135.027.321 (+9,0 %), `history_low` 114.617.673 (−7,5 %).
+
+Die Werte mit kleinem `n`/`B` sind Illustration und Monte-Carlo-verrauscht; die Bootstrap-Spanne
+misst Streuung zwischen Ziehungen, nicht ein Konfidenzintervall und keine Kalibrierung. Die
+Komponenten sind getrennt zu lesen: die Prozessverteilung hält Pools und Parameter fest, der
+Bootstrap variiert Pools/Anzahlen bei festen Inputs (Exposure, Indizes, Sterbetafel,
+Rückversicherung) und das Szenario-Ensemble variiert Modell-/Parameterannahmen auf den
+Originaldaten; eine Gesamtverteilung durch Addieren oder Mischen der Komponenten wird bewusst nicht
+ausgegeben. Offen bleiben die Wahl anderer Resampling-Einheiten (z. B. Kalenderjahre) und die
+Kalibrierung der Szenariobreiten auf Realbestände.
 
 ## M2 — Pool- und Parameterdiagnostik
 
@@ -323,6 +408,11 @@ der Schwellen und die Validierung mit M3.
 `tests/methode/test-M1.R` prüft die Übereinstimmung von `sicr_realisations()` mit `sicr(n = 1)` je
 Realisation, die Summen je Anfall- und Kalenderjahr, Reproduzierbarkeit über den Seed sowie
 `risk_measures()` und `sicr_risk_report()` mit analytisch nachrechenbaren Werten.
+`tests/methode/test-M1b.R` prüft das Schaden-Resampling mit seinen Renten (Schadenjahre bleiben
+zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed),
+`sicr_bootstrap()` (neu gebaute Pools/Anzahlen, Seed-Kopplung, unveränderte Ziehungsseeds bei
+anderem Prozessseed, Reproduzierbarkeit) sowie die getrennte Ausweisung der Komponenten in
+`sicr_uncertainty_report()`.
 `tests/methode/test-M2.R` prüft die Dummy-/Leer-/Dünn-Kennzeichnung und Zusammensetzung an
 einem synthetischen Pool, den Abgleich mit den Pools und IBNR-Daten des Beispiels, die
 Seed-Kopplung und Wiederherstellung der Sitzungs-Zufallsseed in `sicr_scenario_run()` sowie

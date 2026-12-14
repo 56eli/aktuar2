@@ -27,9 +27,11 @@ M1 gehen über den Bericht hinaus.
 
 ## Stand der Umsetzung
 
-- **M1 (erster Schritt):** umgesetzt in [`methode/M1.R`](../methode/M1.R); Messung und Einordnung in
-  [`methode/README.md`](../methode/README.md). Der äußere Bootstrap und das Szenario-Ensemble für
-  Parameter- und Modellunsicherheit folgen nach M1/M3 und sind noch offen.
+- **M1:** umgesetzt in [`methode/M1.R`](../methode/M1.R) (erster Schritt: Realisationsausgabe,
+  Risikomaße und Monte-Carlo-Fehler) und [`methode/M1b.R`](../methode/M1b.R) (zweiter Schritt:
+  äußerer Schaden-Bootstrap und Szenario-Ensemble, Komponenten getrennt ausgewiesen); Messung und
+  Einordnung in [`methode/README.md`](../methode/README.md). Offen bleiben andere Resampling-Einheiten
+  (z. B. Kalenderjahre) und die Kalibrierung der Szenariobreiten.
 - **M2:** umgesetzt in [`methode/M2.R`](../methode/M2.R); Poolbesetzung und -zusammensetzung,
   Parameterstand und Szenario-/Tornado-Hülle mit gekoppelten Seeds, Messung in
   [`methode/README.md`](../methode/README.md).
@@ -93,8 +95,13 @@ messen. Die äußere Bootstrap-Schleife folgt als zweiter Schritt, sobald die Ve
 Kalenderjahr); die Ergebnisse sind ohne ausreichende Simulationszahl selbst verrauscht.
 
 **Stand.** Der erste Schritt ist in [`methode/M1.R`](../methode/M1.R) umgesetzt
-(`sicr_realisations()`, `risk_measures()`, `sicr_risk_report()`); Laufzeit- und Speichermessung in
-[`methode/README.md`](../methode/README.md).
+(`sicr_realisations()`, `risk_measures()`, `sicr_risk_report()`). Der zweite Schritt ist in
+[`methode/M1b.R`](../methode/M1b.R) umgesetzt: `bootstrap_claims()` zieht historische Schäden als
+Einheiten inklusive ihrer Renten mit Zurücklegen, `sicr_bootstrap()` schätzt je Replikation Pools
+und Anzahlen neu und koppelt die Prozessseeds, `sicr_uncertainty_report()` weist Prozessverteilung,
+Parameter-Bootstrap und Szenario-Ensemble über G, M, T, Reserveklassen, Indexierung und
+Historienfenster getrennt aus, ohne die Komponenten zu addieren. Laufzeit-, Speicher- und
+Komponentenmessung in [`methode/README.md`](../methode/README.md).
 
 ### M2 — Pool- und Parameterdiagnostik als Pflichtausgabe
 
