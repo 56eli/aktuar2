@@ -105,7 +105,7 @@ Paperbezug (D.11.4). Die vollständige Matrix mit Codefundstellen und Begründun
 Jeder Fehler ist durch einen testthat-Test belegt (`befunde/test-<ID>.R`): Der Test ist grün, solange der Fehler
 in sicr 1.1.1 besteht, und prüft, wo vorhanden, zusätzlich die Korrektur. Die Befunde wurden unabhängig
 gegengeprüft (Both-ways: Original grün, Korrektur rot, Mutant rot) und in einer zweiten Runde mit eigenen
-Mutanten für 10 der 30 Fehler sowie für alle 12 Verbesserungen nachgeprüft. Die Testsuite umfasst 95
+Mutanten für 10 der 30 Fehler sowie für alle 12 Verbesserungen nachgeprüft. Die Testsuite umfasst 97
 `test_that`-Blöcke mit 584 Erwartungen; die GitHub-Action führt Tests, Wächterprüfungen und das Rendern bei
 jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 [`gegenpruefung/bericht.md`](gegenpruefung/bericht.md), [`nachpruefung/bericht.md`](nachpruefung/bericht.md).

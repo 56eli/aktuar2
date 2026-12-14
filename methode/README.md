@@ -259,7 +259,8 @@ mit Drift-Hinweis sowie die Kalibrierung der Benchmarks auf eigene Bestände.
   `erwartetes Anfalljahr − historisches Anfalljahr`; ein negativer Abstand ist dort nicht
   vorgesehen. Deshalb nimmt `ibnr_pool_groups()` je Abwicklungsjahr nur historische Schäden auf,
   deren Anfalljahr nicht nach dem ältesten erwarteten Anfalljahr dieses Abwicklungsjahres liegt
-  (im `full`-Beispiel betrifft das 11 Poolzeilen der späten Gruppe).
+  (im `full`-Beispiel betrifft das 3 Abwicklungsjahre der späten Gruppe mit zusammen 11
+  ausgeschlossenen historischen Schäden).
 
 ### Messung auf den Beispieldaten
 
