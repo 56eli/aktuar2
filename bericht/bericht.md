@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 82 `test_that`-Blöcke mit 226 `expect_`-Aufrufen, alle
+- **Belege:** 82 `test_that`-Blöcke mit 230 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -255,8 +255,8 @@ fester Punktwert.
 Von den 82 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block) und 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests); sie enthalten zusammen 226 `expect_`-Aufrufe
-(148 + 78); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler
+und Validierungstests); sie enthalten zusammen 230 `expect_`-Aufrufe
+(148 + 82); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler
 gegen Original, Korrektur und Mutant geprüft (Original grün, Korrektur
 rot, Mutant rot). Die Nachprüfung wiederholte das mit eigenen Mutanten
 für eine Stichprobe von 10 Befunden (10/10 ok) und prüfte zusätzlich
