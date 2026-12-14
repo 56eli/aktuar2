@@ -1,6 +1,6 @@
 # Stand der Gegenprüfung
 
-> Historische Statusnotiz der Runde 2 (24.11.2026). Aktueller Stand: [`bericht/bericht.md`](../bericht/bericht.md).
+> Historische Statusnotiz der Runde 2 (2026-11-24, UTC). Aktueller Stand: [`bericht/bericht.md`](../bericht/bericht.md).
 
 **Prüfobjekt:** sicr 1.1.1, `c0ad2ade80dad83b1d6faec1bd4e34bd20233c92` — am 2026-11-24 erneut geprüft:
 `main` unverändert, 0 offene Issues, 0 Pull Requests, `packageVersion()` im Prüf-Image 1.1.1.

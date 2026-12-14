@@ -105,6 +105,7 @@ Erwartet: `E-F04`, `E-F05`, `E-V01` und das **Original** `indices_ok` liefern in
 „gleich gleich gleich“ belegen, dass keine der drei Fassungen das Originalverhalten ändert
 (`gegenpruefung/indices_varianten.txt`). Die reproduzierbaren Benchmark-Spannen aus fünf Läufen
 stehen in `nachpruefung/ergebnisse/benchmarks_spanne_zusammenfassung.csv`, die Einzelläufe in
+`nachpruefung/ergebnisse/benchmarks_spanne.csv`; die Medians aus `skripte/benchmarks.R` in
 `ergebnisse/benchmarks.csv`.
 
 ## 6. Metriken

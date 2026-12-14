@@ -11,7 +11,7 @@
 # Datensatz und uebergibt diesen an die Originalfunktion. Sie ist identisch mit
 # der Korrektur zu D-F02 und wird dort definiert, damit es nur eine Umsetzung
 # von compute_small_claims_v() gibt.
-.quelle <- local({
+.d_f03_pfad <- local({
    for (rahmen in rev(sys.frames())) {
       wert <- NULL
       if (exists("ofile", envir = rahmen, inherits = FALSE)) {
@@ -29,15 +29,12 @@
          owd <- get("owd", envir = rahmen, inherits = FALSE)
          if (is.character(owd) && length(owd) == 1L) file.path(owd, wert) else ""
       } else ""
-      if (nzchar(pfad) && file.exists(pfad)) return(normalizePath(pfad))
+      if (nzchar(pfad) && file.exists(pfad)) {
+         return(file.path(dirname(normalizePath(pfad)), "D-F02.R"))
+      }
    }
-   NULL
-})
-.pfad <- if (!is.null(.quelle)) {
-   file.path(dirname(.quelle), "D-F02.R")
-} else {
    file.path(Sys.getenv("AKTUAR_ROOT", "."), "verbesserungen", "D-F02.R")
-}
-if (!file.exists(.pfad)) stop("D-F02.R nicht gefunden: ", .pfad, call. = FALSE)
-sys.source(.pfad, envir = environment())
-rm(.quelle, .pfad)
+})
+if (!file.exists(.d_f03_pfad)) stop("D-F02.R nicht gefunden: ", .d_f03_pfad, call. = FALSE)
+sys.source(.d_f03_pfad, envir = environment())
+rm(.d_f03_pfad)
