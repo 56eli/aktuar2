@@ -109,7 +109,7 @@ jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 | [`bench/`](bench/) | Benchmarks der Effizienzvorschläge (`bench::mark`) |
 | [`gegenpruefung/`](gegenpruefung/) | Unabhängige Gegenprüfung (Runde 2), Both-ways-Nachweise, Urteile und Handoff `upstream.md` |
 | [`nachpruefung/`](nachpruefung/) | Unabhängige Nachprüfung (Runde 3): Mutanten, Wirkungs- und Benchmark-Spannen |
-| [`archiv/`](archiv/) | Historische Arbeitsdokumente der ersten Analysefassung |
+| [`archiv/`](archiv/) | Historische Arbeitsdokumente und Protokolle früherer Prüfrunden |
 | [`daten/`](daten/), [`ergebnisse/`](ergebnisse/) | Zuordnung Befund–Methodenschritt; Testergebnisse, Benchmarks und Metriken als CSV |
 | [`skripte/`](skripte/), [`docker/`](docker/) | Testlauf, Benchmarks, Metriken, Grafiken, Rendern; Image mit R 4.4.2 und sicr 1.1.1 |
 
@@ -124,9 +124,14 @@ Datenlagen · *mittel*: Randfall oder Absturz · *niedrig*: Stil, Doku.
 
 ```sh
 docker build -t aktuar-r:1 docker
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/umgebung.R
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/tests_ausfuehren.R
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/pruefe_guards.R
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/render.R
 ```
+
+Eine einzelne Testdatei lässt sich mit `Rscript skripte/einzeltest.R <datei>` ausführen; die vollständige
+Suite und die Wächterprüfungen entsprechen dem CI-Lauf.
 
 Die vollständigen Befehle für Metriken, Benchmarks, Wirkungs- und Mutantenprüfungen stehen im Abschnitt
 [Reproduktion](bericht/bericht.md#reproduktion) des Berichts, in [`nachpruefung/README.md`](nachpruefung/README.md)

@@ -16,7 +16,7 @@ dir.create(tmpdir, recursive = TRUE, showWarnings = FALSE)
 
 # ---------------------------------------------------------------------------
 # Eigene Mutanten (bewusst andere als die stop("MUTANT: ...")-Mutanten in
-# gegenpruefung/logs/). Sie rufen die Originalfunktion auf und veraendern das
+# archiv/gegenpruefung_logs.tar.gz). Sie rufen die Originalfunktion auf und veraendern das
 # Ergebnis mit einem kleinen, fachspezifischen Fehler.
 # ---------------------------------------------------------------------------
 mut_A_F01 <- function(...) {

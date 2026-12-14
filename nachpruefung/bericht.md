@@ -67,8 +67,8 @@ Quelle: [`ergebnisse/benchmarks_spanne_zusammenfassung.csv`](ergebnisse/benchmar
 - Die Zahl „1372“ stand nicht nur in `archiv/gegenpruefung_DEF.md:36`, sondern auch in
   `analyse/F_plots_backtesting.md:7,97`; beide Stellen nennen jetzt 1301 Codezeilen und Duplikatanteil 0,39.
 - `gegenpruefung/skripte/repro.R` hat keinen Block für F-F01.
-- Die in `gegenpruefung/stand.md` zitierten Logs (`testergebnisse_1/2`, `benchmark_1..3`, `metriken_*`) liegen
-  nicht im Repo.
+- Die in der archivierten Statusnotiz (`archiv/gegenpruefung_stand.md`) zitierten Logs (`testergebnisse_1/2`,
+  `benchmark_1..3`, `metriken_*`) liegen nicht im Repo.
 - Die Paper-Seitenextrakte sind aus Urheberrechtsgründen gitignored; die Anhang-D-Widerlegung war deshalb aus dem
   Repo nicht nachprüfbar. Runde 3 hat das PDF unabhängig neu gezogen (gleiche sha256 `a1628808…`).
 

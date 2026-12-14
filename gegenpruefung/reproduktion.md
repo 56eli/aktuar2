@@ -7,11 +7,11 @@ gemountet) und **nicht** gepatcht — Korrekturen werden im laufenden R-Prozess 
 ## 0. Umgebung
 
 ```sh
-git clone https://github.com/56eli/aktuar2 audit            # Audit, main = 0548983
-git clone https://github.com/dskowasch/sicr sicr            # Prüfobjekt
-git -C sicr rev-parse HEAD                                  # c0ad2ade80dad83b1d6faec1bd4e34bd20233c92
-docker build -t aktuar-r:1 audit/docker                     # R 4.4.2 + sicr 1.1.1 aus dem Tarball dieses Commits
-docker build -t aktuar-gegen:1 -f audit/gegenpruefung/docker/Dockerfile.gegen .
+git clone https://github.com/56eli/aktuar2 aktuar2        # Repository, Stand dieses Berichts
+git clone https://github.com/dskowasch/sicr sicr          # Prüfobjekt
+git -C sicr rev-parse HEAD                                # c0ad2ade80dad83b1d6faec1bd4e34bd20233c92
+docker build -t aktuar-r:1 aktuar2/docker                 # R 4.4.2 + sicr 1.1.1 aus dem Tarball dieses Commits
+docker build -t aktuar-gegen:1 -f aktuar2/gegenpruefung/docker/Dockerfile.gegen aktuar2
 ```
 
 Prüfwert im Image (ein Kommando, eine Zeile Beleg):
@@ -24,7 +24,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp aktuar-r:1 Rscript -e 'libra
 Der Klon muss für die UID, mit der der Container läuft (`-u`), lesbar sein; dafür genügen Eigentümer-
 oder Gruppenrechte. Verzeichnisse nicht für alle (`o+rx`) freigeben.
 
-Der Aufruf, mit dem alle folgenden Schritte laufen (`$A` = Verzeichnis des Audit-Klons, `$S` = des
+Der Aufruf, mit dem alle folgenden Schritte laufen (`$A` = Verzeichnis des aktuar2-Klons, `$S` = des
 sicr-Klons):
 
 ```sh
@@ -32,25 +32,22 @@ docker run --rm -u 10004:10005 -e HOME=/tmp -e AKTUAR_ROOT=/work \
   -v "$A":/work -v "$S":/sicr:ro -w /work aktuar-r:1 <befehl>
 ```
 
-## 1. Testsuite des Audits (Determinismus)
+## 1. Testsuite des Repositorys (Determinismus)
 
 ```sh
 Rscript skripte/tests_ausfuehren.R          # zweimal ausführen
+Rscript skripte/pruefe_guards.R
 ```
 
-Erwartet: 76 `test_that`-Blöcke, 76 bestanden, 0 fehlgeschlagen, 0 Abbruch, 0 übersprungen; die
+Erwartet: 82 `test_that`-Blöcke, 82 bestanden, 0 fehlgeschlagen, 0 Abbruch, 0 übersprungen; die
 Ergebnistabelle ist bei gleichem Inhalt byte-stabil (die Laufzeit steht nur auf der Konsole), beide
 Läufe sind mit `ergebnisse/testergebnisse.csv` identisch. Nachzählen:
-`grep -rho "expect_[a-z]*(" befunde tests | wc -l` → 204 (zwei Gleichheitschecks der Korrekturen kamen
-nach Runde 2 hinzu).
+`grep -rho "expect_[a-z]*(" befunde tests | wc -l` → 230.
 
 ## 2. Both-ways: unterscheidet jeder Befundtest?
 
 ```sh
-sh gegenpruefung/skripte/bw1.sh      # A-F01 .. C-F05, legt both_ways_roh.csv neu an
-sh gegenpruefung/skripte/bw2.sh      # D-F01 .. E-F05
-sh gegenpruefung/skripte/bw3.sh      # E-F06 .. F-F03
-sh gegenpruefung/skripte/bw_rest.sh  # nur falls ein Lauf abbricht: F-F01 .. F-F03 nachziehen
+sh gegenpruefung/skripte/both_ways_lauf.sh   # alle 30 IDs, legt both_ways_roh.csv neu an
 python3 gegenpruefung/skripte/both_ways_auswerten.py
 ```
 
@@ -58,7 +55,8 @@ Ein Lauf je ID und Modus (`orig` = unverändertes sicr, `patch` = Originalfunkti
 Korrektur aus `verbesserungen/<ID>.R` ersetzt, `mutant` = offensichtlich falsche Funktion). Erwartet
 in `gegenpruefung/both_ways.csv` für alle 30 Zeilen: `failed_original = 0`, `failed_patch ≥ 1`,
 `diskriminiert = ja`, `mutation_testet = ja`. Die Skripte schreiben ihre Protokolle standardmäßig nach
-`.scratch/gegenpruefung_logs/` (gitignored) statt in die eingecheckten `gegenpruefung/logs/`.
+`.scratch/gegenpruefung_logs/` (gitignored); die eingecheckten Protokolle der Runde 2 liegen gepackt
+in [`archiv/gegenpruefung_logs.tar.gz`](../archiv/gegenpruefung_logs.tar.gz).
 
 ## 3. Reproduktion jedes Befunds in einem Prozess
 
@@ -105,8 +103,9 @@ Rscript gegenpruefung/skripte/indices_varianten.R
 Erwartet: `E-F04`, `E-F05`, `E-V01` und das **Original** `indices_ok` liefern in allen vier Fällen
 (gültig, ohne `Index_re`, `Calendar_year` als `double`, unsortiert) dasselbe; die Zeilen
 „gleich gleich gleich“ belegen, dass keine der drei Fassungen das Originalverhalten ändert
-(`gegenpruefung/indices_varianten.txt`). Benchmarks in `ergebnisse/benchmarks.csv`, dreimal gelaufen
-(`logs/benchmark_1..3`, Host-Protokolle und nicht eingecheckt): Faktoren als Spanne, nicht als Median.
+(`gegenpruefung/indices_varianten.txt`). Die reproduzierbaren Benchmark-Spannen aus fünf Läufen
+stehen in `nachpruefung/ergebnisse/benchmarks_spanne_zusammenfassung.csv`, die Einzelläufe in
+`ergebnisse/benchmarks.csv`.
 
 ## 6. Metriken
 
@@ -114,9 +113,8 @@ Erwartet: `E-F04`, `E-F05`, `E-V01` und das **Original** `indices_ok` liefern in
 Rscript skripte/metriken.R /sicr
 ```
 
-Erwartet für `R/plots.R`: 1301 Codezeilen, Duplikatanteil 0,390; lintr 770 Meldungen
-(`logs/metriken_lintr.csv` ist ein Host-Protokoll und nicht eingecheckt; die abgeleiteten Tabellen liegen
-in `ergebnisse/`), höchste Komplexität `sicr()` 53.
+Erwartet für `R/plots.R`: 1301 Codezeilen, Duplikatanteil 0,390; lintr 770 Meldungen; höchste
+Komplexität `sicr()` 53. Die abgeleiteten Tabellen liegen in `ergebnisse/`.
 
 ## 7. Paper als Primärquelle
 
@@ -124,7 +122,7 @@ in `ergebnisse/`), höchste Komplexität `sicr()` 53.
 curl -o paper.pdf https://aktuar.de/content/PDF/Fachwissen/2025-02-04_DAV_SV_EB_Stochastische_Einzelschadenreservierung.pdf
 sha256sum paper.pdf        # a1628808cd71eb7208301841aeb0e5daa6caa9e04738e34dc65c3d9561f200af
 pdfinfo paper.pdf | grep Pages    # 58
-for p in $(seq 1 58); do pdftotext -f $p -l $p -layout paper.pdf gegenpruefung/paper/seite_$(printf %02d $p).txt; done
+sh gegenpruefung/docker/extract.sh paper.pdf
 grep -il "anhang\|prüfpunkt\|checkliste" gegenpruefung/paper/*.txt    # leer
 ```
 
@@ -134,5 +132,5 @@ Anhang D und keine Prüf-Checkliste D.1–D.11. Die Seitenextrakte sind gitignor
 ## Aufräumen
 
 ```sh
-~/bin/escalate drop && ~/bin/escalate status | grep "leases held"    # 0 leases held
+rm -rf .scratch gegenpruefung/cache
 ```

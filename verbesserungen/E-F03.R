@@ -3,41 +3,33 @@
 # aggregate_large_claims_results_v(); die gemeinsame Fassung verwendet
 # seq_len() fuer die bekannten Schaeden und enthaelt die Korrekturen E-F01
 # und E-F02.
-.e_f03_finde <- function(datei) {
-   quelle <- NULL
+.quelle <- local({
    for (rahmen in rev(sys.frames())) {
-      kandidat <- NULL
+      wert <- NULL
       if (exists("ofile", envir = rahmen, inherits = FALSE)) {
-         kandidat <- get("ofile", envir = rahmen, inherits = FALSE)
+         wert <- get("ofile", envir = rahmen, inherits = FALSE)
       } else if (exists("exprs", envir = rahmen, inherits = FALSE) &&
                  exists("file", envir = rahmen, inherits = FALSE)) {
-         kandidat <- get("file", envir = rahmen, inherits = FALSE)
+         wert <- get("file", envir = rahmen, inherits = FALSE)
       } else if (exists("srcfile", envir = rahmen, inherits = FALSE)) {
-         kandidat <- get("srcfile", envir = rahmen, inherits = FALSE)
+         wert <- get("srcfile", envir = rahmen, inherits = FALSE)
       }
-      if (is.character(kandidat) && length(kandidat) == 1L) {
-         if (file.exists(kandidat)) {
-            quelle <- normalizePath(kandidat)
-         } else if (exists("owd", envir = rahmen, inherits = FALSE)) {
-            owd <- get("owd", envir = rahmen, inherits = FALSE)
-            if (is.character(owd) && length(owd) == 1L &&
-                file.exists(file.path(owd, kandidat))) {
-               quelle <- normalizePath(file.path(owd, kandidat))
-            }
-         }
-         if (!is.null(quelle)) break
-      }
+      if (!is.character(wert) || length(wert) != 1L) next
+      pfad <- if (file.exists(wert)) {
+         wert
+      } else if (exists("owd", envir = rahmen, inherits = FALSE)) {
+         owd <- get("owd", envir = rahmen, inherits = FALSE)
+         if (is.character(owd) && length(owd) == 1L) file.path(owd, wert) else ""
+      } else ""
+      if (nzchar(pfad) && file.exists(pfad)) return(normalizePath(pfad))
    }
-   pfad <- if (!is.null(quelle)) {
-      file.path(dirname(quelle), datei)
-   } else {
-      file.path(Sys.getenv("AKTUAR_ROOT", "."), "verbesserungen", datei)
-   }
-   if (!file.exists(pfad)) {
-      stop(datei, " nicht gefunden: ", pfad, call. = FALSE)
-   }
-   pfad
+   NULL
+})
+.pfad <- if (!is.null(.quelle)) {
+   file.path(dirname(.quelle), "E-F01.R")
+} else {
+   file.path(Sys.getenv("AKTUAR_ROOT", "."), "verbesserungen", "E-F01.R")
 }
-.e_f03_pfad <- .e_f03_finde("E-F01.R")
-sys.source(.e_f03_pfad, envir = environment())
-rm(.e_f03_pfad, .e_f03_finde)
+if (!file.exists(.pfad)) stop("E-F01.R nicht gefunden: ", .pfad, call. = FALSE)
+sys.source(.pfad, envir = environment())
+rm(.quelle, .pfad)

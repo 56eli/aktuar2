@@ -40,6 +40,6 @@ for i in ids:
                     mutation_testet="ja" if fm > 0 else "nein"))
 
 with open(OUT, "w", newline="") as f:
-    w = csv.DictWriter(f, fieldnames=list(out[0]))
+    w = csv.DictWriter(f, fieldnames=list(out[0]), lineterminator="\n")
     w.writeheader(); w.writerows(out)
 print(open(OUT).read())

@@ -1,4 +1,4 @@
-id,art,urteil,schwere_cl1,schwere_oc1,uebergabereif,begruendung,beleg_datei,beleg_zeile,lauf
+id,art,urteil,schwere_audit,schwere_gegenpruefung,uebergabereif,begruendung,beleg_datei,beleg_zeile,lauf
 A-F01,fehler,bestaetigt,hoch,hoch,ja,"Both-ways rot; Wirkung auf den Nachlaufpools -2,9 % bis -5,0 % bei Grenzen 0/500k bzw. 0/100k (Grenzen wirken nach der Hochskalierung); Doku definiert sie auf index_year-Niveau.","gegenpruefung/both_ways.csv; gegenpruefung/wirkung_roh.txt","R/generate_pools.R:129-139","both_ways_lauf.sh; wirkung.R A-F01"
 A-F02,fehler,bestaetigt,mittel,mittel,ja,"Both-ways nur mit A-F01+A-F02 gemeinsam rot (Korrektur ist auf zwei Dateien verteilt); start_of_tail=2 erzeugt 2 Pretail-Jahre, Jahr 2 doppelt.","gegenpruefung/both_ways.csv","R/generate_pools.R:73; R/sampling_preparation.R:85","both_ways.R A-F02 A-F01,A-F02"
 A-F03,fehler,bestaetigt,mittel,mittel,ja,"Kein _v-Ziel im Namensraum (Hilfsfunktion); Gegenrichtung als Inline-Patch in sicr(): Zahlung 1010 vs 1020,1 bei einem zusätzlichen Indexjahr.","gegenpruefung/both_ways.csv; gegenpruefung/skripte/repro.R","R/sicr.R:451","both_ways.R A-F03 (Inline-Patch)"

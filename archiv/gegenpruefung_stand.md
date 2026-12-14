@@ -1,5 +1,7 @@
 # Stand der Gegenprüfung
 
+> Historische Statusnotiz der Runde 2 (24.11.2026). Aktueller Stand: [`bericht/bericht.md`](../bericht/bericht.md).
+
 **Prüfobjekt:** sicr 1.1.1, `c0ad2ade80dad83b1d6faec1bd4e34bd20233c92` — am 2026-11-24 erneut geprüft:
 `main` unverändert, 0 offene Issues, 0 Pull Requests, `packageVersion()` im Prüf-Image 1.1.1.
 
@@ -23,7 +25,7 @@
 liegen nicht im Git; das betrifft auch die `beleg_datei`-Verweise auf `gegenpruefung/paper/seite_*.txt` und
 `logs/benchmarks_1..3.csv` in `urteile.csv`. Im Repo nachprüfbar sind die abgeleiteten Tabellen
 (`ergebnisse/*.csv`, `both_ways*.csv`, `wirkung_*.txt`, `indices_varianten.txt`) und die eingecheckten
-Testprotokolle unter `gegenpruefung/logs/`.
+Testprotokolle in `archiv/gegenpruefung_logs.tar.gz`.
 
 ## Offen / nicht belastbar
 
@@ -38,7 +40,7 @@ Testprotokolle unter `gegenpruefung/logs/`.
 - **E-F01 von „kritisch“ auf „hoch“**: auf den Beispieldaten 0,0 % Wirkung (kein IBNR-Schaden über
   der Priorität); mit Priorität 500.000 Ceded XL −7,07 %, Netto +2,85 %.
 - **Blindregel nur teilweise protokolliert.** Für die Paper-Matrix ist die Reihenfolge dokumentiert
-  (erst Seitenprüfung, dann cl1s `paper_abgleich.md`); für die 30 Codebefunde ist sie in dieser
+  (erst Seitenprüfung, dann die frühere Fassung von `paper_abgleich.md`); für die 30 Codebefunde ist sie in dieser
   Session nicht je Befund festgehalten. Die Wirkungszahlen sind unabhängig gerechnet.
 - **Verbesserungen ohne Mutanten.** Die 12 Gleichheitstests sind grün, aber nicht gegen eine
   absichtlich falsche `_v()`-Fassung getestet; „der Test würde eine falsche Fassung erkennen“ ist
