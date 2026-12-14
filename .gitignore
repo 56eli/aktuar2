@@ -1,5 +1,8 @@
 .diag/
 .Rhistory
+.RData
+.Rproj.user/
+paper.pdf
 gegenpruefung/paper/
 gegenpruefung/cache/
 .scratch/

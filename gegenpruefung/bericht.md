@@ -76,7 +76,8 @@ Beweis.
 
 Vollständig in [`urteile.csv`](urteile.csv) (30 Fehler, 12 Verbesserungen, 3 Paper-Punkte, 3
 Berichts-Behauptungen). Both-ways je ID in [`both_ways.csv`](both_ways.csv); Rohprotokoll in
-[`both_ways_roh.csv`](both_ways_roh.csv), Testprotokolle in `logs/`.
+[`both_ways_roh.csv`](both_ways_roh.csv), Testprotokolle im Archiv
+[`archiv/gegenpruefung_logs.tar.gz`](../archiv/gegenpruefung_logs.tar.gz).
 
 ## Grenzen dieser Gegenprüfung
 
