@@ -38,7 +38,12 @@ M1 gehen über den Bericht hinaus.
   (Intervallüberdeckung, PIT/CRPS) aus `sicr_series()`; Messung im Vignettenbeispiel in
   [`methode/README.md`](../methode/README.md). Die Zeitreihe über Bewertungsstichtage und
   Paketversionen mit Drift-Hinweis bleibt offen.
-- **M4–M6:** Vorschläge, noch nicht umgesetzt.
+- **M4 (erster Schritt):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
+  IBNR-Abwicklungsjahre (`group_from`) und dünner Pools (`min_pool_size`) mit Anfalljahrsgrenze,
+  dünne Hülle um `sicr()`, Messung der Wirkung auf Poolgrößen, Best Estimate und Verteilung sowie
+  Prüfung gekürzter Historien nach 3.2.7 in [`methode/README.md`](../methode/README.md). Offen:
+  Bündelung dünner Pretail-/Nachlaufklassen und Kalibrierung der Schwellen.
+- **M5–M6:** Vorschläge, noch nicht umgesetzt.
 - **M7, M8:** zurückgestellt; sie hängen von Materialität (M7) bzw. Residualevidenz nach M1/M3 (M8)
   ab und sollen die Methode nur bei Bedarf erweitern.
 
@@ -188,6 +193,14 @@ zeigen; danach die Historien-Erweiterung nach 3.2.7 prüfen.
 
 **Grenzen.** Bündeln und Shrinkage verändern die Homogenität der Pools; der Gewinn muss gegen
 mögliche Verzerrung durch Backtesting und Sensitivität abgewogen werden.
+
+**Stand.** Der erste Schritt ist in [`methode/M4.R`](../methode/M4.R) umgesetzt:
+`ibnr_pool_groups()` bündelt IBNR-Pools optional über `group_from` (späte Abwicklungsjahre) und
+`min_pool_size` (dünne Gruppen mit Nachbarn) und berücksichtigt dabei die Anfalljahresgrenze von
+`sample_ibnr()`; `sicr_pool_stability()` ist die dünne Hülle um `sicr()`. Beispiel- und Messlauf
+sowie die Prüfung gekürzter Historien nach 3.2.7 stehen in
+[`methode/README.md`](../methode/README.md). Offen bleiben die Bündelung dünner
+Pretail-/Nachlaufklassen sowie die Kalibrierung der Schwellen und die Validierung mit M3.
 
 ### M5 — Nachlauf kalibrieren, Renten-Nachlauf trennen, Langlebigkeit stressen
 
