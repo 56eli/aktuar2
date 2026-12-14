@@ -1,4 +1,4 @@
-# Gruppe D: renten_basisschaeden
+# Gruppe D: Renten und Basisschäden
 
 Dateien: `R/annuity_functions.R` (367 Zeilen), `R/small_claims.R` (626 Zeilen), `R/small_claims_future_annuities.R` (342 Zeilen) · Funktionen: 16
 

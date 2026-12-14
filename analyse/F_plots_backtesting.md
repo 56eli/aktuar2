@@ -1,4 +1,4 @@
-# Gruppe F: plots_backtesting
+# Gruppe F: Plots und Backtesting
 
 Dateien: `R/plots.R` (2120 Zeilen) · Funktionen: 9
 
@@ -88,7 +88,7 @@ Dateien: `R/plots.R` (2120 Zeilen) · Funktionen: 9
 
 | ID | Funktion | Art | Schwere/Ziel | Kurzbeschreibung | Beleg |
 |---|---|---|---|---|---|
-| F-F01 | `backtesting_1y_per_reserve_class()`, `backtesting_1y_per_origin_year()` | Fehler | hoch | Nominale Erwartung vs. auf das Indexjahr deflationierter Ist-Wert (`Ind_cl_payment_cal`); Bias-Faktor = `Transition_factor` des Backtestjahres relativ zum Indexjahr. Im Vignettenfall 2022/2022/2023 Faktor 1,0595 (+5,95 %). | `befunde/test-F-F01.R`, `verbesserungen/F-F01.R` |
+| F-F01 | `backtesting_1y_per_reserve_class()`, `backtesting_1y_per_origin_year()` | Fehler | hoch | Nominale Erwartung vs. auf das Indexjahr deflationierter Ist-Wert (`Ind_cl_payment_cal`); Bias-Faktor = `Transition_factor` des Backtestjahres relativ zum Indexjahr. Im Vignetten-Backtesting (Indexjahr 2022, Backtest 2023) Faktor 1,0595 (+5,95 %). | `befunde/test-F-F01.R`, `verbesserungen/F-F01.R` |
 | F-F02 | `backtesting_1y_single_per_dev_year()` | Fehler | mittel | Quantilslegende vertauscht: 25 %-75 %-Band als „1% - 99%“, 90 %-99 %-Band als „25% - 75%“. | `befunde/test-F-F02.R`, `verbesserungen/F-F02.R` |
 | F-F03 | `backtesting_multiyears()` | Fehler | mittel | Bei fehlendem Folgejahr (`n_years = 0`) läuft `1:0`, und die Grafik zeigt ein zusätzliches, erfundenes Jahr. | `befunde/test-F-F03.R`, `verbesserungen/F-F03.R` |
 | F-V01 | `plot_pools_overview()` | Verbesserung | effizienter | Vektorieller Aufbau von `df_pool_sizes` statt verschachtelter `rbind`-Schleife; gleiche vier Grafiken. | `tests/verbesserungen/test-F-V01.R`, `bench/F-V01.R` |

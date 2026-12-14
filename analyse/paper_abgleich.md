@@ -50,7 +50,7 @@ Die Matrix prüft das R-Paket sicr 1.1.1 gegen eine eigene Prüf-Checkliste D.1�
 | D.5.2 | Zahlungen der Jahre M+1 bis T je Reserveklasse zu einem Nachlaufpool bündeln (S. 15) | `generate_pools()` `R/generate_pools.R:104-142` | konform | – | – |
 | D.5.3 | Nachlauf mit Formel hoch- und herunterskalieren (S. 15) | `generate_pools()` `R/generate_pools.R:130-131`; `tail_factor()` `R/basic.R:362-371`; `sicr()` `R/sicr.R:195-197` | konform | A-K02 | – |
 | D.5.4 | Reserveklassen und Klassenwechsel im Nachlauf beibehalten (S. 15) | `generate_pools()` `R/generate_pools.R:108-120`; `sicr()` `R/sicr.R:194, 449` | konform | – | – |
-| D.5.5 | T auch für länger laufende Renten berücksichtigen (S. 20, 29, 37) | `sicr()` `R/sicr.R:475-487`; gesamte Rente mit einem `tail_factor()` des Entstehungsjahres skaliert | konform | – | Renten laufen über 130 Spalten aus (`R/sicr.R:475`), also über T hinaus; der `tail_factor` skaliert nur die Wahrscheinlichkeit einer Neuanerkennung im Nachlauf (cl1 am Code geprüft). |
+| D.5.5 | T auch für länger laufende Renten berücksichtigen (S. 20, 29, 37) | `sicr()` `R/sicr.R:475-487`; gesamte Rente mit einem `tail_factor()` des Entstehungsjahres skaliert | konform | – | Renten laufen über 130 Spalten aus (`R/sicr.R:475`), also über T hinaus; der `tail_factor` skaliert nur die Wahrscheinlichkeit einer Neuanerkennung im Nachlauf (am Code geprüft). |
 
 ## D.6 Spätgroßschäden (IBNR der Großschäden)
 
@@ -115,4 +115,4 @@ Die Matrix prüft das R-Paket sicr 1.1.1 gegen eine eigene Prüf-Checkliste D.1�
 | fehlt | 0 |
 | **Gesamt** | **46** |
 
-*D.3.2, D.4.4, D.10.1, D.10.6 und D.5.5 sind nach erneuter Prüfung konform (D.5.5 von cl1 am Code geprüft: `R/sicr.R:475` rollt neue Renten über 130 Jahre aus). Grenzfälle bleiben D.6.1 (fehlendes Abwicklungsjahr N neben dem Sortierfehler C-F03) und D.9.1 (fehlendes AAD/AAL neben C-F02/C-F04). D.2.2 und D.10.3 sind Empfehlung bzw. Anwendung der UAG und damit optional; D.11.4 hat keinen Paperbezug. Es fehlt kein Punkt.*
+*D.3.2, D.4.4, D.10.1, D.10.6 und D.5.5 sind nach erneuter Prüfung konform (D.5.5 am Code geprüft: `R/sicr.R:475` rollt neue Renten über 130 Jahre aus). Grenzfälle bleiben D.6.1 (fehlendes Abwicklungsjahr N neben dem Sortierfehler C-F03) und D.9.1 (fehlendes AAD/AAL neben C-F02/C-F04). D.2.2 und D.10.3 sind Empfehlung bzw. Anwendung der UAG und damit optional; D.11.4 hat keinen Paperbezug. Es fehlt kein Punkt.*

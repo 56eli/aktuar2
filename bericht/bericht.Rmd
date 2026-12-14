@@ -36,7 +36,12 @@ md_tab <- function(df) knitr::kable(df, format = "pipe", row.names = FALSE)
 Geprüft wurde das R-Paket [sicr](https://github.com/dskowasch/sicr) von Dirk Skowasch in Version 1.1.1
 (Commit `c0ad2ad`), und zwar alle `r nrow(metr_k)` Funktionen. Maßstab war der DAV-Ergebnisbericht
 [„Stochastische Einzelschadenreservierung“ vom 04.02.2025](https://aktuar.de/content/PDF/Fachwissen/2025-02-04_DAV_SV_EB_Stochastische_Einzelschadenreservierung.pdf).
-Die Rechnungen sind in R `r paste(R.version$major, R.version$minor, sep = ".")` umgesetzt; die Both-ways-Rohdaten aus Runde 2 wertet zusätzlich ein Python-Hilfsskript aus.
+Die Rechnungen sind in R `r paste(R.version$major, R.version$minor, sep = ".")` umgesetzt; die Auswertung der Both-ways-Rohdaten nutzt zusätzlich ein Python-Hilfsskript.
+
+**Kernaussage.** Das Verfahren ist im Kern paperkonform. Kein Befund ist kritisch; acht Fehler sind hoch und in
+realistischen Datenlagen oder bei gesetzten Parametern reserve- oder auswertungsrelevant. sicr 1.1.1 ist mit
+kontrollierten Eingaben und den mitgelieferten Korrekturen einsetzbar; vor produktivem Einsatz sollten die acht
+hohen Befunde behoben oder durch Validierung und Korrekturen abgefangen werden.
 
 - **Paperkonformität:** Das Verfahren ist im Kern so umgesetzt, wie der Bericht es beschreibt: Ziehung aus
   Pools je Abwicklungsjahr und Reserveklasse, linearer Nachlauf, additives Spätschadenmodell, Renten mit
@@ -81,29 +86,28 @@ Test prüft das fehlerhafte Verhalten von sicr 1.1.1 und ist grün, solange der 
 Korrektur, zeigt ein zweiter Test in derselben Datei, dass `verbesserungen/<ID>.R` richtig rechnet. Ohne Test
 heißt eine Beobachtung „Verdacht (unbelegt)“ oder „Hinweis“.
 
-**Gegenprüfung.** Jeder Befund wurde danach mit dem Auftrag gegengelesen, ihn zu widerlegen
-([A–C](../analyse/gegenpruefung_ABC.md), [D–F](../analyse/gegenpruefung_DEF.md)). Daraufhin wurden sieben
-Schweregrade gesenkt (A-F03, B-F02, D-F01, E-F01, E-F04, E-F06, E-F07), drei Begründungen berichtigt (D-F03, E-F02,
-F-F02) und ein Hinweis widerlegt (F-H04: das Beispiel läuft über partielle Argumentzuordnung). Die Korrektur zu
-D-F06 wurde umgebaut, sie liefert jetzt eine Fehlermeldung statt einer stillen Nullprognose. D-F01 war in der
-ersten Fassung falsch begründet und ist neu belegt. Die schweren Befunde hat der Prüfer zusätzlich selbst am
-Quellcode nachvollzogen.
+**Gegenprüfung.** Jeder Befund wurde danach mit dem Auftrag gegengelesen, ihn zu widerlegen (die frühen
+Arbeitsnotizen dazu liegen unter [`archiv/`](../archiv/)). Daraufhin wurden sieben Schweregrade gesenkt (A-F03,
+B-F02, D-F01, E-F01, E-F04, E-F06, E-F07), drei Begründungen berichtigt (D-F03, E-F02, F-F02) und ein Hinweis
+widerlegt (F-H04: das Beispiel läuft über partielle Argumentzuordnung). Die Korrektur zu D-F06 wurde umgebaut,
+sie liefert jetzt eine Fehlermeldung statt einer stillen Nullprognose. D-F01 war in der ersten Fassung falsch
+begründet und ist neu belegt. Die schweren Befunde wurden zusätzlich am Quellcode nachvollzogen.
 
 **Schwereskala.** *kritisch*: Reserve oder Verteilung im Normalfall falsch · *hoch*: falsch in realistischen
 Datenlagen · *mittel*: Randfall oder Absturz mit Meldung · *niedrig*: Stil, Doku.
 
-## Prüfrunden
+## Methodik und Qualitätssicherung
 
-**Runde 1 – Audit.** Die eigenständige Prüfung gegen den DAV-Bericht und den Quellcode von sicr 1.1.1;
+**Prüfung (Runde 1).** Die eigenständige Prüfung gegen den DAV-Bericht und den Quellcode von sicr 1.1.1;
 Ergebnisse in [`analyse/`](../analyse/), [`befunde/`](../befunde/), [`verbesserungen/`](../verbesserungen/), den
 [`ergebnisse/`](../ergebnisse/) und diesem Bericht.
 
-**Runde 2 – Gegenprüfung (seat oc1).** Unabhängige Gegenlesung jedes Befunds mit dem Auftrag zu widerlegen,
-inklusive Both-ways-Tests gegen Original, Korrektur und Mutanten. Sie senkte sieben Schweregrade, darunter
-E-F01 von kritisch auf hoch, und widerlegte „Anhang D“ als Quelle der 46 Punkte. Bericht:
+**Unabhängige Gegenprüfung (Runde 2).** Gegenlesung jedes Befunds mit dem Auftrag zu widerlegen, inklusive
+Both-ways-Tests gegen Original, Korrektur und Mutanten. Sie senkte sieben Schweregrade, darunter E-F01 von
+kritisch auf hoch, und widerlegte „Anhang D“ als Quelle der 46 Punkte. Bericht:
 [`gegenpruefung/bericht.md`](../gegenpruefung/bericht.md).
 
-**Runde 3 – Nachprüfung (cl1).** Eigene Skripte und Mutanten gegen die strittigen Punkte: F-F01 im
+**Unabhängige Nachprüfung (Runde 3).** Eigene Skripte und Mutanten gegen die strittigen Punkte: F-F01 im
 Vignetten-Backtesting, E-F01 mit n = 1 und Seed 12345, Paper-Punkte, Benchmark-Spannen aus fünf Läufen sowie
 12 Verbesserungsmutanten. Bericht: [`nachpruefung/bericht.md`](../nachpruefung/bericht.md).
 
@@ -203,11 +207,11 @@ grafik_testmatrix(wurzel)
 ```
 
 Von den `r nrow(tests)` `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und Korrekturbelege;
-C-F05 vereint beide in einem Block) und 14 Gleichheitstests in `tests/verbesserungen/`; sie enthalten zusammen 204 `expect_`-Aufrufe (148 + 56); alle sind grün. Runde 2 hat alle 30 Fehler both-ways geprüft
-(Original grün, Korrektur rot, Mutant rot). Runde 3 wiederholte das mit eigenen Mutanten für eine Stichprobe von
+C-F05 vereint beide in einem Block) und 14 Gleichheitstests in `tests/verbesserungen/`; sie enthalten zusammen 204 `expect_`-Aufrufe (148 + 56); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler gegen Original, Korrektur und Mutant geprüft
+(Original grün, Korrektur rot, Mutant rot). Die Nachprüfung wiederholte das mit eigenen Mutanten für eine Stichprobe von
 10 Befunden (10/10 ok) und prüfte zusätzlich alle 12 Verbesserungen mit einem absichtlich falschen `_v()`-Mutanten
 (12/12 erkannt, [`mutanten_verbesserungen.csv`](../nachpruefung/ergebnisse/mutanten_verbesserungen.csv)). Damit ist
-auch die in Runde 2 offene Lücke geschlossen, dass die Gleichheitstests eine falsche `_v()` nicht erkennen könnten.
+auch die anfangs offene Lücke geschlossen, dass die Gleichheitstests eine falsche `_v()` nicht erkennen könnten.
 
 ## Verbesserungen
 
@@ -265,6 +269,40 @@ md_tab(setNames(metr_d[order(-metr_d$codezeilen), c("datei", "zeilen", "codezeil
   zählen vor allem `seq_linter` (`r metr_l$anzahl[metr_l$regel == "seq_linter"]`× `1:length(x)` bzw. `1:n`,
   die Quelle von B-F03, D-F04, D-F05, E-F03 und F-F03) und `vector_logic_linter`
   (`r metr_l$anzahl[metr_l$regel == "vector_logic_linter"]`× `&`/`|` in `if`). Der Rest ist Formatierung.
+
+## Empfehlungen
+
+### Für die Paketpflege
+
+1. **Hohe Befunde mit direkter Reservewirkung zuerst beheben:** D-F07 (künftige Basisrenten), A-F01
+   (Nachlaufgrenzen) und E-F01 (XL-Anteil der IBNR-Spätgroßschäden). Die Korrekturen liegen in
+   [`verbesserungen/`](../verbesserungen/).
+2. **Positionszuordnung durch `match()` ersetzen und Eingaben validieren:** B-F01, C-F03, D-F03 und E-F02
+   ordnen Daten nach Zeilenposition statt nach Jahr zu; bei unsortierter Eingabe entstehen ohne Meldung falsche
+   Werte. Dieselbe Prüfung sollte die Vollständigkeit der Jahrgänge und erlaubte Wertebereiche abdecken.
+3. **Backtesting und Sterbealter angleichen:** F-F01 sollte nominal gegen nominal vergleichen (oder die Prognose
+   auf das Indexjahr deflationieren); D-F01 sollte bei bekannten Renten `q(x+1)` ansetzen.
+4. **Systemische Muster an der Wurzel schließen:** `1:n`- und `2:(n-1)`-Schleifen gegen leere und einspaltige
+   Eingaben absichern (B-F03, D-F04, D-F05, D-F06, E-F03, F-F03), Parameterprüfungen vervollständigen (B-F02,
+   E-F04, E-F06, E-F07) und die Paper-Abweichungen C-F05 (letztes Abwicklungsjahr im additiven
+   Spätgroßschadenmodell) sowie AAD/AAL in der Rückversicherung schließen oder klar dokumentieren.
+5. **Regressionsschutz ausbauen:** Die vorhandenen Befundtests, Both-ways- und Mutantenprüfungen eignen sich als
+   Grundlage für eine dauerhafte Testsuite; die 12 Verbesserungen zeigen zudem, wie sich wiederkehrende Blöcke
+   (z. B. in `plots.R`) vereinfachen lassen.
+
+### Für die Anwendung von sicr 1.1.1
+
+- **Eingabedaten prüfen:** Indexreihen, Exposure und RV-Daten nach Anfalljahr sortieren und auf Vollständigkeit
+  prüfen oder die `match()`-Korrekturen aus `verbesserungen/` verwenden.
+- **Rückversicherung:** Aggregate mit XL und Spätgroßschäden nicht ungeprüft verwenden (E-F01); die
+  Quotenabgabe hängt bei unsortierten RV-Daten von der Zeilenposition ab (E-F02).
+- **Indexierung und Renten:** Das Indexjahr fest dokumentieren; künftige Basisrenten sind in sicr 1.1.1 vom
+  Indexjahr abhängig (D-F07). Die Sterbekonvention bekannter Renten (D-F01) gegen die Jahrgangsmethode prüfen.
+- **Backtesting:** Prognose und Ist-Wert auf derselben Preisbasis vergleichen (F-F01); der Ultimate-Backtest
+  fehlt im Paket und bleibt eine ergänzende Anwendung.
+- **Korrekturen und Weitergabe:** Die Dateien in `verbesserungen/` sind Einzelkorrekturen zum Nachvollziehen,
+  kein gepflegter Fork. Der Handoff für den Paketautor steht in
+  [`gegenpruefung/upstream.md`](../gegenpruefung/upstream.md).
 
 ## Grenzen der Prüfung
 

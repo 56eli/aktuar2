@@ -29,7 +29,7 @@ Was fällt, fällt auf der Ebene des Berichts, nicht der Befunde:
   überall, die Punktwerte sind nicht reproduzierbar; Spannen berichten.
 - **`plots.R` hat 1301 Codezeilen, nicht 1372.** `skripte/metriken.R` liefert 1301, Duplikatanteil
   0,390, lintr 770, Komplexität `sicr()` 53 — alles identisch zum Bericht. Die 1372 stehen nur in
-  `analyse/gegenpruefung_DEF.md:36` und sind dort falsch.
+  `archiv/gegenpruefung_DEF.md:36` und sind dort falsch.
 - **„76 Tests“ sind 76 `test_that`-Blöcke mit 200 Assertions**, nicht 76 Fehlertests; davon sind 30
   Fehlerbelege, 30 Korrekturbelege und 16 Gleichheits-/Korrektheitsnachweise. Der Bericht sagt das
   an einer Stelle richtig, im README steht die Kurzform.
