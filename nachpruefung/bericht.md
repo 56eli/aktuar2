@@ -1,5 +1,7 @@
 # Nachprüfung (Runde 3) des sicr-Audits
 
+> Historischer Rundenbericht. Der konsolidierte Stand steht in [`bericht/bericht.md`](../bericht/bericht.md).
+
 ## Urteil
 
 Die Gegenprüfung aus Runde 2 hält im Kern. Runde 3 bestätigt mit eigenen Skripten, dass alle 30 Fehler gegen
@@ -62,7 +64,7 @@ Quelle: [`ergebnisse/benchmarks_spanne_zusammenfassung.csv`](ergebnisse/benchmar
 ## Kleine Fehler in Runde 2 (F11)
 
 - `gegenpruefung/urteile.csv` hat vier Paper-Zeilen, nicht drei.
-- Die Zahl „1372“ stand nicht nur in `analyse/gegenpruefung_DEF.md:36`, sondern auch in
+- Die Zahl „1372“ stand nicht nur in `archiv/gegenpruefung_DEF.md:36`, sondern auch in
   `analyse/F_plots_backtesting.md:7,97`; beide Stellen nennen jetzt 1301 Codezeilen und Duplikatanteil 0,39.
 - `gegenpruefung/skripte/repro.R` hat keinen Block für F-F01.
 - Die in `gegenpruefung/stand.md` zitierten Logs (`testergebnisse_1/2`, `benchmark_1..3`, `metriken_*`) liegen

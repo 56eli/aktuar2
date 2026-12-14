@@ -4,7 +4,7 @@
 # Abwicklungsjahr N. Mit N-1 wird dieses Abwicklungsjahr samt der dort beobachteten
 # Spaetgrossschaeden ignoriert (Paper 2.4.5, S. 16).
 #
-# Von cl1 widerlegt und entfernt: die Behauptung, Zeile 54 (integer()) schneide die
+# In der Gegenprüfung widerlegt und entfernt: die Behauptung, Zeile 54 (integer()) schneide die
 # Bestandsgroesse auf ganze Zahlen ab. R wandelt den Vektor bei der Zuweisung in double
 # um; sicr 1.1.1 liefert 17.5 (Lauf vom 2026-11-22).
 

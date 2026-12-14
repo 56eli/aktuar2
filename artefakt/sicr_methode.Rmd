@@ -74,7 +74,7 @@ ids <- function(x) paste(paper$nr[paper$einstufung == x], collapse = ", ")
 
 <p class="kicker">DAV-ERGEBNISBERICHT · METHODENPRÜFUNG</p>
 
-<p class="lead">Paket sicr `r paket_version`, Commit `r paket_commit` · DAV-Ergebnisbericht vom 04.02.2025 · Stand nach drei Prüfrunden.</p>
+<p class="lead">Paket sicr `r paket_version`, Commit `r paket_commit` · DAV-Ergebnisbericht vom 04.02.2025 · Konsolidierter Prüfstand.</p>
 <p class="note">Codezeilen in den Fußzeilen beziehen sich auf sicr `r paket_version` @ `r paket_commit` (Verzeichnis <code>R/</code> des Pakets).</p>
 
 <p class="lead-sub">Die elf Schritte der Methode und ihre Umsetzung: wo sicr folgt, wo es abweicht und welche Fehler Ergebnisse bewegen.</p>
@@ -102,6 +102,8 @@ grafik_methodenkette(wurzel)
 </div>
 
 <p class="note">Der DAV-Bericht hat keinen Anhang D; die `r nrow(paper)` Punkte sind eine eigene Checkliste, aus Kapitel 2 (S. 10–19) abgeleitet.</p>
+
+<p class="note">Von den `r nrow(fehler)` belegten Fehlern sind `r sum(fehler$schwere == "hoch")` hoch, `r sum(fehler$schwere == "mittel")` mittel und `r sum(fehler$schwere == "niedrig")` niedrig; kein Befund ist kritisch. Das Verfahren ist im Kern paperkonform.</p>
 
 ## Wo sich Ergebnisse am stärksten bewegen {.wirkung}
 
@@ -239,7 +241,7 @@ grafik_benchmarks(wurzel, thema = theme_artefakt)
 
 <p class="note">Jede der `r nrow(verb)` Verbesserungen hat einen Gleichheitstest gegen das Original; die Grafik zeigt die gemessenen Laufzeit-Spannen aus fünf Läufen.</p>
 
-## Empfehlungen {.empfehlungen}
+## Empfehlungen an die Paketpflege {.empfehlungen}
 
 <p class="kicker">NACH WIRKUNG AUF DIE RESERVE</p>
 
@@ -250,6 +252,18 @@ grafik_benchmarks(wurzel, thema = theme_artefakt)
 <li><strong>D-F01 altersrichtig stellen:</strong> Die Sterblichkeit bekannter Renten ab q(x+1) ansetzen; die undiskontierten Zahlungen ändern sich um `r prozent(df01$Abweichung_prozent, 2)`.</li>
 <li><strong>Positionszuordnung durch <code>match()</code> ersetzen:</strong> B-F01, C-F03, D-F03 und E-F02; bei B-F01 betrifft die Permutation `r fmt(bf01$Abweichung_prozent)` % der Jahre.</li>
 <li><strong>F-F01 im Backtesting korrigieren:</strong> Nominal gegen nominal vergleichen; im Vignettenfall hebt die Korrektur den Ist-Wert um `r prozent(ff_prozent, 2)`.</li>
+</ol>
+
+## Hinweise für die Praxis {.empfehlungen}
+
+<p class="kicker">ANWENDUNG VON SICR 1.1.1</p>
+
+<ol class="empfehlungen">
+<li><strong>Eingaben prüfen:</strong> Indexreihen, Exposure und RV-Daten nach Anfalljahr sortieren und auf Vollständigkeit prüfen oder die <code>match()</code>-Korrekturen aus <code>verbesserungen/</code> verwenden.</li>
+<li><strong>Rückversicherung kontrollieren:</strong> XL-Aggregate mit Spätgroßschäden nicht ungeprüft verwenden (E-F01); Quotenabgabe bei unsortierten RV-Daten prüfen (E-F02).</li>
+<li><strong>Indexjahr dokumentieren:</strong> Künftige Basisrenten hängen in sicr 1.1.1 vom Indexjahr ab (D-F07); die Sterbekonvention bekannter Renten (D-F01) gegen die Jahrgangsmethode prüfen.</li>
+<li><strong>Backtesting angleichen:</strong> Prognose und Ist-Wert auf derselben Preisbasis vergleichen (F-F01); Ultimate-Backtesting ergänzt das Paket nur als Anwendung.</li>
+<li><strong>Korrekturen nutzen:</strong> Die Dateien in <code>verbesserungen/</code> sind Einzelkorrekturen zum Nachvollziehen, kein gepflegter Fork; der Handoff für den Paketautor steht in <code>gegenpruefung/upstream.md</code>.</li>
 </ol>
 
 ## Grenzen {.grenzen}
@@ -266,9 +280,9 @@ grafik_benchmarks(wurzel, thema = theme_artefakt)
 
 ## Anhang · Belastbarkeit {.anhang}
 
-<p class="kicker">PRÜFRUNDEN · TESTS</p>
+<p class="kicker">QUALITÄTSSICHERUNG · TESTS</p>
 
-<p class="note">Drei Prüfrunden – Audit, Gegenprüfung (oc1) und Nachprüfung (cl1) – bestätigen die Befunde; Einzelheiten stehen in <code>nachpruefung/bericht.md</code>.</p>
+<p class="note">Die Befunde sind durch die vollständige Testsuite, Both-ways-Prüfungen und Mutanten abgesichert; Einzelheiten stehen in <code>bericht/bericht.md</code> und <code>nachpruefung/bericht.md</code>.</p>
 
 ```{r testmatrix, fig.width = 9, fig.height = 5.4}
 grafik_testmatrix_kompakt(wurzel, thema = theme_artefakt)

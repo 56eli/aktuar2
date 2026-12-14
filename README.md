@@ -1,84 +1,115 @@
-# aktuar2: Prüfung des R-Pakets sicr 1.1.1
+# sicr 1.1.1: Prüfung von Paperkonformität, Rechenfehlern und Verbesserungen
 
-Diese Prüfung untersucht alle 83 Funktionen des R-Pakets [sicr](https://github.com/dskowasch/sicr) von Dirk
-Skowasch (Version 1.1.1, Commit `c0ad2ad`) auf drei Fragen:
+Geprüft wurde das R-Paket [sicr](https://github.com/dskowasch/sicr) von Dirk Skowasch in Version 1.1.1
+(Commit `c0ad2ad`) gegen den DAV-Ergebnisbericht [„Stochastische Einzelschadenreservierung“ vom
+04.02.2025](https://aktuar.de/content/PDF/Fachwissen/2025-02-04_DAV_SV_EB_Stochastische_Einzelschadenreservierung.pdf).
+Die Prüfung umfasst alle 83 Funktionen, stützt sich auf ausführbare Tests, eine unabhängige Gegenprüfung und
+eine Nachrechnung mit eigenen Mutanten. Belegt sind 30 Fehler; zusätzlich liegen 12 Verbesserungsvorschläge
+als lauffähiger Code vor.
 
-1. **Paperkonformität:** Passt die Umsetzung zum DAV-Ergebnisbericht
-   [„Stochastische Einzelschadenreservierung“ (04.02.2025)](https://aktuar.de/content/PDF/Fachwissen/2025-02-04_DAV_SV_EB_Stochastische_Einzelschadenreservierung.pdf)?
-2. **Fehler:** Wo rechnet der Code falsch? Jeder Fehler ist durch einen testthat-Test belegt.
-3. **Verbesserungen:** Wie wird der Code kürzer, lesbarer, eleganter oder schneller? Zu jedem Vorschlag gibt es
-   lauffähigen Code, einen Gleichheitstest und bei Effizienzvorschlägen einen Benchmark. Der Gleichheitstest
-   zeigt nur, dass das Ergebnis gleich bleibt; den Nutzen belegt der Benchmark.
+**Kernergebnis.** Das Verfahren ist im Kern paperkonform. Kein Befund ist kritisch; acht Fehler sind hoch und
+in realistischen Datenlagen oder bei gesetzten Parametern reserve- oder auswertungsrelevant: positionsabhängige
+Zuordnungen (B-F01, C-F03, D-F03, E-F02), Indexjahrabhängigkeit der künftigen Basisrenten (D-F07),
+Nachlaufgrenzen (A-F01), XL-Aggregation (E-F01) und Backtesting (F-F01). sicr 1.1.1 ist mit kontrollierten
+Eingaben und den mitgelieferten Korrekturen einsetzbar; vor produktivem Einsatz sollten die acht hohen Befunde
+behoben oder durch Validierung und Korrekturen abgefangen werden.
 
-Die Rechnungen sind in R umgesetzt; die Both-ways-Rohdaten aus Runde 2 wertet zusätzlich ein Python-Hilfsskript aus (`gegenpruefung/skripte/both_ways_auswerten.py`).
+**→ [Vollständiger Prüfbericht](bericht/bericht.md)**
 
-**→ [Prüfbericht lesen](bericht/bericht.md)**
-**→ [Methoden-Artefakt](artefakt/sicr_methode.html)** (eine selbstenthaltene HTML-Seite zum Herunterladen,
-Öffnen und Hochladen als claude.ai-Artifact)
+**→ [Präsentation (HTML, offline nutzbar)](artefakt/sicr_methode.html)**
+
+**→ [Befunde für den Paketautor (Handoff)](gegenpruefung/upstream.md)**
 
 ## Ergebnis auf einen Blick
 
 | | |
 |---|---|
-| Geprüfte Funktionen | 83 (77 exportiert, 6 intern) in 17 Dateien |
-| Prüfpunkte | 46 eigene Punkte D.1–D.11, aus Kapitel 2 abgeleitet (der DAV-Bericht hat keinen Anhang D): 31 konform · 10 konform (Fehler) · 2 abweichend · 2 optional · 1 kein Paperbezug · 0 fehlen |
-| Belegte Fehler | 30: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
-| Wirkung | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % · D-F07 −10,6 % · E-F01 −7,04 % zediertes XL / +2,91 % netto (Prio 500.000, n = 1) · F-F01 +5,95 % im Vignettenfall |
-| Verbesserungen | 12: 6 gemessen schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Tests | 76 `test_that`-Blöcke: 62 in `befunde/` (Fehler- und Korrekturbelege; C-F05 vereint beide in einem Block), 14 Gleichheitstests in `tests/verbesserungen/`; zusammen 204 `expect_`-Aufrufe (148 + 56); alle grün ([`ergebnisse/testergebnisse.csv`](ergebnisse/testergebnisse.csv)) |
+| Prüfgegenstand | sicr 1.1.1, Commit `c0ad2ad`; 83 Funktionen (77 exportiert, 6 intern) in 17 Dateien |
+| Paperkonformität | 46 eigene Prüfpunkte, aus Kapitel 2 abgeleitet (der DAV-Bericht hat keinen Anhang D): 31 konform · 10 konform mit belegtem Fehler · 2 methodisch abweichend · 2 optional · 1 ohne Paperbezug · 0 fehlend |
+| Befunde | 30 belegt: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
+| Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
+| Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
+| Absicherung | 76 `test_that`-Blöcke mit 204 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
 
-Die wichtigsten Befunde:
+## Die acht hohen Befunde
 
-- **E-F01 (hoch):** In den aggregierten Großschadendreiecken fehlt der XL-Anteil der Spätgroßschäden. Auf den
-  Beispieldaten ist die Wirkung 0,0 %, weil kein IBNR-Schaden die Beispielprioritäten (1,0–1,5 Mio.) übersteigt;
-  mit Priorität 500.000 ändert die Korrektur das zedierte XL um −7,04 % und die Nettoreserve um +2,91 %.
-- **B-F01, C-F03, D-F03, E-F02 (hoch):** Historische Indizes, Exposure und Quoten werden nach Zeilenposition statt
-  nach Jahr zugeordnet. Bei unsortierter Eingabe entstehen ohne Meldung falsche Werte.
-- **F-F01 (hoch):** Das Backtesting vergleicht nominale Prognosen mit deflationierten Ist-Zahlungen. Der
-  Bias-Faktor ist der `Transition_factor` des Backtestjahres relativ zum Indexjahr; im Vignettenfall 2022/2023
-  hebt die Korrektur den Ist-Wert um 5,95 % an.
-- **A-F01, D-F07 (hoch):** Die Ausreißergrenzen im Nachlauf greifen auf dem falschen Niveau, und die künftigen
-  Basisrenten hängen vom gewählten Indexjahr ab.
-- **Paper:** Das Verfahren ist im Kern berichtskonform. Die 46 Punkte sind eine eigene Checkliste, kein Anhang des
-  Berichts. Methodisch abweichend bleiben das letzte Abwicklungsjahr im additiven Spätschadenmodell (C-F05) und
-  AAD/AAL in der Rückversicherung; Ultimate-Backtesting und die Großschadenschwelle sind optional, die
-  Ergebnisdokumentation hat keinen Paperbezug.
+| ID | Betroffene Funktion | Befund und fachliche Folge | Messung (Beispieldaten) |
+|---|---|---|---|
+| A-F01 | `generate_pools()` | Ausreißergrenzen werden bei Nachlaufpools erst nach der Hochskalierung angewandt; die wirksame Grenze ist um den Tail-Faktor zu streng | −2,9 bis −5,0 % Nachlaufpoolmasse (Grenzen 0/500 Tsd. bis 0/100 Tsd.) |
+| B-F01 | `expand_historic_indices()` | Historische Indizes werden nach Zeilenposition statt nach Kalenderjahr zugeordnet; unsortierte Reihen werden still verfälscht | 20,4 % der Jahre mit falschem Index (Permutation, Seed 42) |
+| C-F03 | `get_expected_ibnr_numbers()` | Exposure wird nach Zeilenposition statt nach Anfalljahr zugeordnet | 38,3 statt 43,9 erwartete IBNR-Schäden (Permutation, Seed 42) |
+| D-F03, E-F02 | `compute_small_claims()`, `aggregate_large_claims_results()` | Quota-Share wird positions- statt anfalljahrabhängig zugeordnet; zwei IDs desselben Musters | 22 von 35 Anfalljahren falsch, bis 50 Prozentpunkte Abweichung |
+| D-F07 | `generate_small_claims_future_annuities()` | Künftige Basisrenten hängen vom gewählten Indexjahr ab (Faktor `I(Anfalljahr)/I(Indexjahr)`) | −10,6 % bei Indexjahr 2022 gegenüber 2018 |
+| E-F01 | `aggregate_large_claims_results()` | XL-Anteil der IBNR-Zeilen fehlt in `large_ceded_xl_payments`; die Nettoreserve ist zu hoch | 0 % im Standardbeispiel; mit Priorität 500 Tsd. −7,04 % zediertes XL, +2,91 % netto (n = 1) |
+| F-F01 | `backtesting_1y_per_reserve_class()`, `backtesting_1y_per_origin_year()` | Backtesting vergleicht nominale Prognose mit auf das Indexjahr deflationierten Ist-Werten | Faktor 1,0595 (+5,95 %) im Vignettenfall (Indexjahr 2022, Backtest 2023) |
 
-## Prüfrunden
+Belege: `befunde/test-<ID>.R`; Korrekturen: `verbesserungen/<ID>.R`. Die Permutationszahlen zu B-F01, C-F03 und
+D-F03/E-F02 hängen von der Zeilenreihenfolge ab und illustrieren den Mechanismus.
 
-| Runde | Ordner | Ergebnis |
-|---|---|---|
-| 1 – Audit | `analyse/`, `befunde/`, `verbesserungen/`, `bericht/` | 30 Fehler, 12 Verbesserungen, 46 eigene Prüfpunkte; Bericht und Grafiken |
-| 2 – Gegenprüfung (seat oc1) | [`gegenpruefung/`](gegenpruefung/) | alle 30 Fehler both-ways geprüft (davon 10/30 in Runde 3 unabhängig gestichprobt; Grenzen in [`nachpruefung/bericht.md`](nachpruefung/bericht.md)); E-F01 kritisch→hoch; „Anhang D“ widerlegt; F-F01-Zahl relativiert |
-| 3 – Nachprüfung (cl1) | [`nachpruefung/`](nachpruefung/) | F-F01 im Vignettenfall +5,95 %; D.11.4 ohne Paperbezug; 10/10 eigene Mutanten, 12/12 Verbesserungsmutanten; Benchmark-Spannen aus 5 Läufen |
+## Empfehlungen
 
-## Methoden-Artefakt
+### Für die Paketpflege
 
-[`artefakt/sicr_methode.html`](artefakt/sicr_methode.html) stellt die elf Methodenschritte D.1–D.11 in den
-Mittelpunkt: wie sicr 1.1.1 sie umsetzt, wo es abweicht und welche Fehler Ergebnisse bewegen. Die Seite ist
-vollständig selbstenthalten (keine externen Schriften, Skripte, Stile oder Bilder) und lässt sich direkt als
-claude.ai-Artifact hochladen. Gerendert wird sie aus `artefakt/sicr_methode.Rmd`, `artefakt/stil.css` und
-`artefakt/navigation.js` mit `Rscript skripte/render.R`; die Folien lassen sich mit Pfeiltasten, Bild auf/ab
-und der Leertaste durchblättern.
+1. **D-F07, A-F01 und E-F01 zuerst beheben.** Sie wirken direkt auf Reserve oder Poolmasse; die Korrekturen
+   liegen in `verbesserungen/D-F07.R`, `verbesserungen/A-F01.R` und `verbesserungen/E-F01.R`.
+2. **Positionszuordnung durch `match()` ersetzen und Eingaben validieren.** B-F01, C-F03, D-F03 und E-F02
+   ordnen Daten nach Zeilenposition statt nach Jahr zu; bei unsortierter Eingabe entstehen ohne Meldung falsche
+   Werte. Die Korrekturen folgen dem Muster, das sicr an anderer Stelle bereits nutzt.
+3. **Backtesting und Sterbealter angleichen.** F-F01 nominal gegen nominal vergleichen (oder die Prognose auf das
+   Indexjahr deflationieren); D-F01 bei bekannten Renten `q(x+1)` ansetzen.
+4. **Systemische Muster an der Wurzel schließen.** `1:n`- und `2:(n-1)`-Schleifen gegen leere und einspaltige
+   Eingaben absichern (B-F03, D-F04, D-F05, D-F06, E-F03, F-F03), Parameterprüfungen vervollständigen (B-F02,
+   E-F04, E-F06, E-F07) und die Paper-Abweichungen C-F05 (letztes Abwicklungsjahr im additiven
+   Spätgroßschadenmodell) sowie AAD/AAL in der Rückversicherung schließen oder klar dokumentieren.
 
-## Aufbau
+### Für die Anwendung von sicr 1.1.1
+
+- **Eingabedaten prüfen:** Indexreihen, Exposure und RV-Daten nach Anfalljahr sortieren und auf Vollständigkeit
+  prüfen oder die `match()`-Korrekturen verwenden.
+- **Rückversicherung:** Aggregate mit XL und Spätgroßschäden nicht ungeprüft verwenden (E-F01); die
+  Quotenabgabe hängt bei unsortierten RV-Daten von der Zeilenposition ab (E-F02).
+- **Indexierung und Renten:** Das Indexjahr fest dokumentieren; künftige Basisrenten sind in sicr 1.1.1 vom
+  Indexjahr abhängig (D-F07). Die Sterbekonvention bekannte Renten (D-F01) gegen die Jahrgangsmethode prüfen.
+- **Backtesting:** Prognose und Ist-Wert auf derselben Preisbasis vergleichen (F-F01).
+- **Korrekturen:** Die Dateien in `verbesserungen/` sind Einzelkorrekturen zum Nachvollziehen, kein gepflegter
+  Fork. Der Handoff für den Paketautor steht in [`gegenpruefung/upstream.md`](gegenpruefung/upstream.md).
+
+## Paperkonformität
+
+Die eigene Checkliste D.1–D.11 umfasst 46 Punkte aus Kapitel 2 des DAV-Ergebnisberichts; das Paper selbst hat
+keinen Anhang D. 31 Punkte sind konform, 10 durch einen belegten Fehler beeinträchtigt, 2 methodisch abweichend
+(C-F05, AAD/AAL in der Rückversicherung), 2 optional (Großschadenschwelle G, Ultimate-Backtesting) und 1 ohne
+Paperbezug (D.11.4). Die vollständige Matrix mit Codefundstellen und Begründung steht in
+[`analyse/paper_abgleich.md`](analyse/paper_abgleich.md).
+
+## Methodische Absicherung
+
+Jeder Fehler ist durch einen testthat-Test belegt (`befunde/test-<ID>.R`): Der Test ist grün, solange der Fehler
+in sicr 1.1.1 besteht, und prüft, wo vorhanden, zusätzlich die Korrektur. Die Befunde wurden unabhängig
+gegengeprüft (Both-ways: Original grün, Korrektur rot, Mutant rot) und in einer zweiten Runde mit eigenen
+Mutanten für 10 der 30 Fehler sowie für alle 12 Verbesserungen nachgeprüft. Die Testsuite umfasst 76
+`test_that`-Blöcke mit 204 Erwartungen; die GitHub-Action führt Tests, Wächterprüfungen und das Rendern bei
+jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
+[`gegenpruefung/bericht.md`](gegenpruefung/bericht.md), [`nachpruefung/bericht.md`](nachpruefung/bericht.md).
+
+## Aufbau des Repositories
 
 | Pfad | Inhalt |
 |---|---|
-| [`bericht/bericht.md`](bericht/bericht.md) | Prüfbericht mit Grafiken, gerendert aus `bericht.Rmd` |
-| [`artefakt/sicr_methode.html`](artefakt/sicr_methode.html) | Methoden-Artefakt: selbstenthaltene HTML-Seite, als claude.ai-Artifact nutzbar |
-| [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, dazu die [Paperabgleich-Matrix](analyse/paper_abgleich.md) und die Gegenprüfungen |
-| [`befunde/`](befunde/) | `test-<ID>.R`: ein Test je Fehler. Grün heißt, der Fehler besteht in sicr 1.1.1. Ein zweiter Test zeigt die Korrektur. |
+| [`bericht/bericht.md`](bericht/bericht.md) | Konsolidierter Prüfbericht mit Grafiken, gerendert aus `bericht.Rmd` |
+| [`artefakt/sicr_methode.html`](artefakt/sicr_methode.html) | Selbstenthaltene HTML-Präsentation: Methode, Befunde, Wirkung, Empfehlungen |
+| [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, dazu die [Paperabgleich-Matrix](analyse/paper_abgleich.md) |
+| [`befunde/`](befunde/) | `test-<ID>.R`: ein Test je Fehler; grün heißt, der Fehler besteht in sicr 1.1.1 |
 | [`verbesserungen/`](verbesserungen/) | `<ID>.R`: Korrekturen und Verbesserungen als Funktionen `<name>_v()` |
 | [`tests/verbesserungen/`](tests/verbesserungen/) | Gleichheitstests der Verbesserungen gegen das Original |
 | [`bench/`](bench/) | Benchmarks der Effizienzvorschläge (`bench::mark`) |
-| [`gegenpruefung/`](gegenpruefung/) | Runde 2: unabhängige Gegenprüfung, Both-ways-Tests, Urteile |
-| [`nachpruefung/`](nachpruefung/) | Runde 3: eigene Skripte, Mutanten, Wirkungs- und Benchmark-Spannen |
-| [`skripte/`](skripte/) | Testlauf, Einzeltest, Benchmarks, Code-Metriken, gemeinsame Grafiken, Rendern |
-| [`ergebnisse/`](ergebnisse/) | Testergebnisse, Benchmarks und Metriken als CSV |
-| [`docker/`](docker/) | Image mit R 4.4.2 und sicr 1.1.1 an Commit `c0ad2ad` |
+| [`gegenpruefung/`](gegenpruefung/) | Unabhängige Gegenprüfung (Runde 2), Both-ways-Nachweise, Urteile und Handoff `upstream.md` |
+| [`nachpruefung/`](nachpruefung/) | Unabhängige Nachprüfung (Runde 3): Mutanten, Wirkungs- und Benchmark-Spannen |
+| [`archiv/`](archiv/) | Historische Arbeitsdokumente der ersten Analysefassung |
+| [`daten/`](daten/), [`ergebnisse/`](ergebnisse/) | Zuordnung Befund–Methodenschritt; Testergebnisse, Benchmarks und Metriken als CSV |
+| [`skripte/`](skripte/), [`docker/`](docker/) | Testlauf, Benchmarks, Metriken, Grafiken, Rendern; Image mit R 4.4.2 und sicr 1.1.1 |
 
-**IDs:** `<Gruppe>-F<nn>` Fehler, `-V<nn>` Verbesserung, `-H<nn>` Hinweis, `-K<nn>` Korrektheitsnachweis.
+**IDs:** `<Gruppe>-F<nn>` Fehler · `-V<nn>` Verbesserung · `-H<nn>` Hinweis · `-K<nn>` Korrektheitsnachweis.
 Gruppen: A Kernsimulation · B Datenaufbereitung · C IBNR, Sonderschäden, Rückversicherung · D Renten und
 Basisschäden · E Ausgabe und Eingabeprüfungen · F Plots und Backtesting.
 
@@ -89,29 +120,17 @@ Datenlagen · *mittel*: Randfall oder Absturz · *niedrig*: Stil, Doku.
 
 ```sh
 docker build -t aktuar-r:1 docker
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/umgebung.R          # R- und Paketversionen
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/tests_ausfuehren.R   # alle Tests
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/einzeltest.R befunde/test-E-F01.R
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/benchmarks.R
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/render.R              # Bericht und Methoden-Artefakt
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/tests_ausfuehren.R
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/render.R
 ```
 
-Runde 3 läuft aus der Repo-Wurzel; `<sicr>` ist ein Checkout von sicr an Commit `c0ad2ad`:
-
-```sh
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v "$PWD":/work -v /tmp/sicr:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/wirkung.R
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v "$PWD":/work -v /tmp/sicr:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/both_ways_stichprobe.R
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v "$PWD":/work -v /tmp/sicr:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/mutanten_verbesserungen.R
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v "$PWD":/work -v /tmp/sicr:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/benchmarks_spanne.R 5
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v "$PWD":/work -v /tmp/sicr:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/f_f01_vignette.R
-```
-
-Wie Metriken und Bericht entstehen, steht im Abschnitt [Reproduktion](bericht/bericht.md#reproduktion) des
-Berichts. Die GitHub-Action [`r-tests.yml`](.github/workflows/r-tests.yml) führt Tests, Wächterprüfungen und das Rendern bei jedem Push aus.
+Die vollständigen Befehle für Metriken, Benchmarks, Wirkungs- und Mutantenprüfungen stehen im Abschnitt
+[Reproduktion](bericht/bericht.md#reproduktion) des Berichts, in [`nachpruefung/README.md`](nachpruefung/README.md)
+und in [`gegenpruefung/reproduktion.md`](gegenpruefung/reproduktion.md). Die Both-ways-Rohdaten werden
+zusätzlich mit einem Python-Hilfsskript ausgewertet.
 
 ## Hinweise
 
-- Der DAV-Bericht liegt aus urheberrechtlichen Gründen nicht im Repo. Er ist verlinkt und wird mit Seitenzahl
+- Der DAV-Bericht liegt aus urheberrechtlichen Gründen nicht im Repo; er ist verlinkt und wird mit Seitenzahl
   zitiert.
-- Die Verbesserungen sind Einzelfunktionen zum Nachvollziehen, kein Fork von sicr.
 - Lizenz: [GPL-3](LICENSE) wie sicr, weil Korrekturen und Verbesserungen aus dessen Code abgeleitet sind.

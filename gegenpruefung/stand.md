@@ -48,5 +48,5 @@ Testprotokolle unter `gegenpruefung/logs/`.
 
 1. Owner entscheidet über die Weitergabe von `upstream.md` an den Autor (kein Kontakt von hier).
 2. Falls der Autor den Bericht ändern will: „Anhang D“ durch die eigene Gliederung ersetzen,
-   Benchmark-Tabellen als Spanne, `analyse/gegenpruefung_DEF.md` mit Lesehilfe (Stand `c83d9cd`).
+   Benchmark-Tabellen als Spanne, `archiv/gegenpruefung_DEF.md` mit Lesehilfe (Stand `c83d9cd`).
 3. Offene Frage an den Owner: Papierfassung mit Anhang D — gibt es eine andere DAV-Version?

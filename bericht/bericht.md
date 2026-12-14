@@ -3,12 +3,13 @@ Prüfbericht: R-Paket sicr 1.1.1
 
 - [Kurzfassung](#kurzfassung)
 - [Gegenstand und Vorgehen](#gegenstand-und-vorgehen)
-- [Prüfrunden](#prüfrunden)
+- [Methodik und Qualitätssicherung](#methodik-und-qualitätssicherung)
 - [Paperkonformität](#paperkonformität)
 - [Fehler](#fehler)
 - [Belastbarkeit der Tests](#belastbarkeit-der-tests)
 - [Verbesserungen](#verbesserungen)
 - [Codequalität](#codequalität)
+- [Empfehlungen](#empfehlungen)
 - [Grenzen der Prüfung](#grenzen-der-prüfung)
 - [Reproduktion](#reproduktion)
 
@@ -19,8 +20,15 @@ Dirk Skowasch in Version 1.1.1 (Commit `c0ad2ad`), und zwar alle 83
 Funktionen. Maßstab war der DAV-Ergebnisbericht [„Stochastische
 Einzelschadenreservierung“ vom
 04.02.2025](https://aktuar.de/content/PDF/Fachwissen/2025-02-04_DAV_SV_EB_Stochastische_Einzelschadenreservierung.pdf).
-Die Rechnungen sind in R 4.4.2 umgesetzt; die Both-ways-Rohdaten aus
-Runde 2 wertet zusätzlich ein Python-Hilfsskript aus.
+Die Rechnungen sind in R 4.4.2 umgesetzt; die Auswertung der
+Both-ways-Rohdaten nutzt zusätzlich ein Python-Hilfsskript.
+
+**Kernaussage.** Das Verfahren ist im Kern paperkonform. Kein Befund ist
+kritisch; acht Fehler sind hoch und in realistischen Datenlagen oder bei
+gesetzten Parametern reserve- oder auswertungsrelevant. sicr 1.1.1 ist
+mit kontrollierten Eingaben und den mitgelieferten Korrekturen
+einsetzbar; vor produktivem Einsatz sollten die acht hohen Befunde
+behoben oder durch Validierung und Korrekturen abgefangen werden.
 
 - **Paperkonformität:** Das Verfahren ist im Kern so umgesetzt, wie der
   Bericht es beschreibt: Ziehung aus Pools je Abwicklungsjahr und
@@ -71,37 +79,38 @@ es eine Korrektur, zeigt ein zweiter Test in derselben Datei, dass
 Beobachtung „Verdacht (unbelegt)“ oder „Hinweis“.
 
 **Gegenprüfung.** Jeder Befund wurde danach mit dem Auftrag
-gegengelesen, ihn zu widerlegen ([A–C](../analyse/gegenpruefung_ABC.md),
-[D–F](../analyse/gegenpruefung_DEF.md)). Daraufhin wurden sieben
-Schweregrade gesenkt (A-F03, B-F02, D-F01, E-F01, E-F04, E-F06, E-F07),
-drei Begründungen berichtigt (D-F03, E-F02, F-F02) und ein Hinweis
-widerlegt (F-H04: das Beispiel läuft über partielle Argumentzuordnung).
-Die Korrektur zu D-F06 wurde umgebaut, sie liefert jetzt eine
-Fehlermeldung statt einer stillen Nullprognose. D-F01 war in der ersten
-Fassung falsch begründet und ist neu belegt. Die schweren Befunde hat
-der Prüfer zusätzlich selbst am Quellcode nachvollzogen.
+gegengelesen, ihn zu widerlegen (die frühen Arbeitsnotizen dazu liegen
+unter [`archiv/`](../archiv/)). Daraufhin wurden sieben Schweregrade
+gesenkt (A-F03, B-F02, D-F01, E-F01, E-F04, E-F06, E-F07), drei
+Begründungen berichtigt (D-F03, E-F02, F-F02) und ein Hinweis widerlegt
+(F-H04: das Beispiel läuft über partielle Argumentzuordnung). Die
+Korrektur zu D-F06 wurde umgebaut, sie liefert jetzt eine Fehlermeldung
+statt einer stillen Nullprognose. D-F01 war in der ersten Fassung falsch
+begründet und ist neu belegt. Die schweren Befunde wurden zusätzlich am
+Quellcode nachvollzogen.
 
 **Schwereskala.** *kritisch*: Reserve oder Verteilung im Normalfall
 falsch · *hoch*: falsch in realistischen Datenlagen · *mittel*: Randfall
 oder Absturz mit Meldung · *niedrig*: Stil, Doku.
 
-## Prüfrunden
+## Methodik und Qualitätssicherung
 
-**Runde 1 – Audit.** Die eigenständige Prüfung gegen den DAV-Bericht und
-den Quellcode von sicr 1.1.1; Ergebnisse in [`analyse/`](../analyse/),
-[`befunde/`](../befunde/), [`verbesserungen/`](../verbesserungen/), den
+**Prüfung (Runde 1).** Die eigenständige Prüfung gegen den DAV-Bericht
+und den Quellcode von sicr 1.1.1; Ergebnisse in
+[`analyse/`](../analyse/), [`befunde/`](../befunde/),
+[`verbesserungen/`](../verbesserungen/), den
 [`ergebnisse/`](../ergebnisse/) und diesem Bericht.
 
-**Runde 2 – Gegenprüfung (seat oc1).** Unabhängige Gegenlesung jedes
-Befunds mit dem Auftrag zu widerlegen, inklusive Both-ways-Tests gegen
-Original, Korrektur und Mutanten. Sie senkte sieben Schweregrade,
-darunter E-F01 von kritisch auf hoch, und widerlegte „Anhang D“ als
-Quelle der 46 Punkte. Bericht:
+**Unabhängige Gegenprüfung (Runde 2).** Gegenlesung jedes Befunds mit
+dem Auftrag zu widerlegen, inklusive Both-ways-Tests gegen Original,
+Korrektur und Mutanten. Sie senkte sieben Schweregrade, darunter E-F01
+von kritisch auf hoch, und widerlegte „Anhang D“ als Quelle der 46
+Punkte. Bericht:
 [`gegenpruefung/bericht.md`](../gegenpruefung/bericht.md).
 
-**Runde 3 – Nachprüfung (cl1).** Eigene Skripte und Mutanten gegen die
-strittigen Punkte: F-F01 im Vignetten-Backtesting, E-F01 mit n = 1 und
-Seed 12345, Paper-Punkte, Benchmark-Spannen aus fünf Läufen sowie 12
+**Unabhängige Nachprüfung (Runde 3).** Eigene Skripte und Mutanten gegen
+die strittigen Punkte: F-F01 im Vignetten-Backtesting, E-F01 mit n = 1
+und Seed 12345, Paper-Punkte, Benchmark-Spannen aus fünf Läufen sowie 12
 Verbesserungsmutanten. Bericht:
 [`nachpruefung/bericht.md`](../nachpruefung/bericht.md).
 
@@ -130,38 +139,38 @@ des Backtestings.
 
 ![](abbildungen/fehlerplot-1.png)<!-- -->
 
-| ID    | Schwere | Funktion                                                                                    | Befund                                                                                                                                                                                                                         | Beleg                           | Korrektur                         |
-|:------|:--------|:--------------------------------------------------------------------------------------------|:-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:--------------------------------|:----------------------------------|
-| A-F01 | hoch    | `generate_pools()`                                                                          | Ausreißergrenzen werden bei Nachlaufpools nach der Hochskalierung auf $M+1$-Niveau angewandt (Z. 130–139); effektive Grenze um Faktor $(T-M)/(T-k+1)$ zu streng                                                                | [Test](../befunde/test-A-F01.R) | [Code](../verbesserungen/A-F01.R) |
-| B-F01 | hoch    | `expand_historic_indices()`                                                                 | Indexwerte werden positionsbasiert statt nach `Calendar_year` zugeordnet; Lücken erzeugen einen kryptischen Fehler                                                                                                             | [Test](../befunde/test-B-F01.R) | [Code](../verbesserungen/B-F01.R) |
-| C-F03 | hoch    | `get_expected_ibnr_numbers()`                                                               | Stille Sortierannahme an `exposure` (Zeilen 104-118): unsortiert werden IBNR-Anzahlen den falschen Anfalljahren zugeordnet                                                                                                     | [Test](../befunde/test-C-F03.R) | [Code](../verbesserungen/C-F03.R) |
-| D-F03 | hoch    | `compute_small_claims()`                                                                    | Quota-Share positionsabhängig statt nach Anfalljahr; unsortierte RV-Daten ergeben falsche Quoten                                                                                                                               | [Test](../befunde/test-D-F03.R) | [Code](../verbesserungen/D-F03.R) |
-| D-F07 | hoch    | `generate_small_claims_annuities_parameters()` / `generate_small_claims_future_annuities()` | Ergebnis der künftigen Basisrenten hängt vom Indexjahr ab (Faktor `I(Anfalljahr)/I(Indexjahr)`)                                                                                                                                | [Test](../befunde/test-D-F07.R) | [Code](../verbesserungen/D-F07.R) |
-| E-F01 | hoch    | `aggregate_large_claims_results()`                                                          | XL-Anteil der IBNR-Zeilen fehlt in `large_ceded_xl_payments`; Netto zu hoch (S. 55). Auf den Beispieldaten 0,0 %; mit Priorität 500.000 zediertes XL −7,04 %, Netto +2,91 % (n = 1)                                            | [Test](../befunde/test-E-F01.R) | [Code](../verbesserungen/E-F01.R) |
-| E-F02 | hoch    | `aggregate_large_claims_results()`                                                          | Quotenabgabe über Zeilenposition statt `match(Origin_year)`; unsortierte RV-Jahre ergeben falsche Quoten                                                                                                                       | [Test](../befunde/test-E-F02.R) | [Code](../verbesserungen/E-F02.R) |
-| F-F01 | hoch    | `backtesting_1y_per_reserve_class()`, `backtesting_1y_per_origin_year()`                    | Nominale Erwartung vs. auf das Indexjahr deflationierter Ist-Wert (`Ind_cl_payment_cal`); Bias-Faktor = `Transition_factor` des Backtestjahres relativ zum Indexjahr. Im Vignettenfall 2022/2022/2023 Faktor 1,0595 (+5,95 %). | [Test](../befunde/test-F-F01.R) | [Code](../verbesserungen/F-F01.R) |
-| A-F02 | mittel  | `generate_pools()`, `pools2matrix()`                                                        | `2:(start_of_tail - 1)` erzeugt für `start_of_tail <= 2` Pretail-Pools für Abwicklungsjahr 1/0 und doppelte Verwendung von Jahr 2 (Z. 73 bzw. Z. 85)                                                                           | [Test](../befunde/test-A-F02.R) | [Code](../verbesserungen/A-F02.R) |
-| A-F03 | mittel  | `sicr()`                                                                                    | Zukunftsindexierung über `tail(indices$Transition_factor, 250)[year]` setzt `max(indices$Calendar_year) == last_orig_year + 250` voraus (Z. 451); zusätzliche Indexjahre verschieben alle zukünftigen Zahlungen                | [Test](../befunde/test-A-F03.R) | [Code](../verbesserungen/A-F03.R) |
-| B-F03 | mittel  | `inc2cum()`                                                                                 | Leere Matrix stürzt durch `for (i in 1:0)` ab                                                                                                                                                                                  | [Test](../befunde/test-B-F03.R) | [Code](../verbesserungen/B-F03.R) |
-| C-F01 | mittel  | `roll_out_single_claim()`                                                                   | Zeile 30 setzt `art` statt `type`; ungültiger `Rollout_type` liefert still einen Null-Cashflow (BE = 0)                                                                                                                        | [Test](../befunde/test-C-F01.R) | [Code](../verbesserungen/C-F01.R) |
-| C-F04 | mittel  | `generate_xl_indices_per_claim()`                                                           | Indexklausel ein Jahr zu früh verankert (Zeile 76): Faktor im Basisjahr 1+`Index_re` statt 1, Priorität zu hoch, RV-Anteil zu klein                                                                                            | [Test](../befunde/test-C-F04.R) | [Code](../verbesserungen/C-F04.R) |
-| C-F05 | mittel  | `get_additive_ibnr_model()`                                                                 | Zeile 49 lässt das letzte Abwicklungsjahr N weg, dessen Spätgroßschäden zählen nicht                                                                                                                                           | [Test](../befunde/test-C-F05.R) | [Code](../verbesserungen/C-F05.R) |
-| D-F01 | mittel  | `generate_annuity_probabilities()`                                                          | Bekannte Renten: Sterblichkeit ab q(x) statt q(x+1), Reserve systematisch zu hoch (+1,9 % auf den Beispieldaten)                                                                                                               | [Test](../befunde/test-D-F01.R) | [Code](../verbesserungen/D-F01.R) |
-| D-F02 | mittel  | `compute_small_claims()`                                                                    | `!is.null("reinsurance")` immer wahr; ohne RV-Programm leerer Vektor statt Nullmatrix                                                                                                                                          | [Test](../befunde/test-D-F02.R) | [Code](../verbesserungen/D-F02.R) |
-| D-F04 | mittel  | `generate_pattern()`                                                                        | Absturz bei einspaltigem Dreieck durch `1:0` und `cl_factor(., 0)`                                                                                                                                                             | [Test](../befunde/test-D-F04.R) | [Code](../verbesserungen/D-F04.R) |
-| D-F05 | mittel  | `fill_up_triangle()`                                                                        | Absturz bei einspaltigem Dreieck durch `1:0`-Pretail-Schleife                                                                                                                                                                  | [Test](../befunde/test-D-F05.R) | [Code](../verbesserungen/D-F05.R) |
-| D-F06 | mittel  | `generate_small_claims_future_annuities()`                                                  | Absturz bei nur einem Anfalljahr (`2:dev_years_count`, `2:years_count`)                                                                                                                                                        | [Test](../befunde/test-D-F06.R) | [Code](../verbesserungen/D-F06.R) |
-| E-F03 | mittel  | `aggregate_large_claims_results()`                                                          | `1:NROW()` bei leerer Schadenliste → abstrakter Abbruch statt Nullmatrizen                                                                                                                                                     | [Test](../befunde/test-E-F03.R) | [Code](../verbesserungen/E-F03.R) |
-| E-F04 | mittel  | `indices_ok()`                                                                              | Struktur (`Index_re`, Typen) wird nie geprüft, `check_dataframe_structure()` fehlt                                                                                                                                             | [Test](../befunde/test-E-F04.R) | [Code](../verbesserungen/E-F04.R) |
-| E-F06 | mittel  | `mortality_ok()`                                                                            | Tippfehler `df$Probabilty` legt die Wertebereichsprüfung der Sterbewahrscheinlichkeiten lahm                                                                                                                                   | [Test](../befunde/test-E-F06.R) | [Code](../verbesserungen/E-F06.R) |
-| E-F07 | mittel  | `reinsurance_ok()`                                                                          | Spalte `Limit` fehlt in `structure_list`, obwohl `xl_cashflow()` sie zwingend braucht                                                                                                                                          | [Test](../befunde/test-E-F07.R) | [Code](../verbesserungen/E-F07.R) |
-| F-F02 | mittel  | `backtesting_1y_single_per_dev_year()`                                                      | Quantilslegende vertauscht: 25 %-75 %-Band als „1% - 99%“, 90 %-99 %-Band als „25% - 75%“.                                                                                                                                     | [Test](../befunde/test-F-F02.R) | [Code](../verbesserungen/F-F02.R) |
-| F-F03 | mittel  | `backtesting_multiyears()`                                                                  | Bei fehlendem Folgejahr (`n_years = 0`) läuft `1:0`, und die Grafik zeigt ein zusätzliches, erfundenes Jahr.                                                                                                                   | [Test](../befunde/test-F-F03.R) | [Code](../verbesserungen/F-F03.R) |
-| B-F02 | niedrig | `add_transition_factor()`                                                                   | Fehlendes `index_year` führt zu `numeric(0)`-Nenner und unklarem Abbruch statt Validierung                                                                                                                                     | [Test](../befunde/test-B-F02.R) | [Code](../verbesserungen/B-F02.R) |
-| B-F04 | niedrig | `cum2inc()`                                                                                 | Leerer Vektor liefert `NA` statt `numeric(0)`                                                                                                                                                                                  | [Test](../befunde/test-B-F04.R) | [Code](../verbesserungen/B-F04.R) |
-| C-F02 | niedrig | `xl_cashflow()`                                                                             | Zeile 311 `output == "future"` statt `<-`; ungültiger `output` liefert die volle Matrix statt „future“                                                                                                                         | [Test](../befunde/test-C-F02.R) | [Code](../verbesserungen/C-F02.R) |
-| E-F05 | niedrig | `indices_ok()`                                                                              | `NULL` → Rückgabe `"FALSE"` (Character) statt logischem `FALSE`; Rückgabevertrag verletzt                                                                                                                                      | [Test](../befunde/test-E-F05.R) | [Code](../verbesserungen/E-F05.R) |
-| E-F08 | niedrig | `add_sicr_worksheet()`                                                                      | globale Option `openxlsx2.string_nums` wird gesetzt und nicht zurückgesetzt                                                                                                                                                    | [Test](../befunde/test-E-F08.R) | [Code](../verbesserungen/E-F08.R) |
+| ID    | Schwere | Funktion                                                                                    | Befund                                                                                                                                                                                                                                                  | Beleg                           | Korrektur                         |
+|:------|:--------|:--------------------------------------------------------------------------------------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:--------------------------------|:----------------------------------|
+| A-F01 | hoch    | `generate_pools()`                                                                          | Ausreißergrenzen werden bei Nachlaufpools nach der Hochskalierung auf $M+1$-Niveau angewandt (Z. 130–139); effektive Grenze um Faktor $(T-M)/(T-k+1)$ zu streng                                                                                         | [Test](../befunde/test-A-F01.R) | [Code](../verbesserungen/A-F01.R) |
+| B-F01 | hoch    | `expand_historic_indices()`                                                                 | Indexwerte werden positionsbasiert statt nach `Calendar_year` zugeordnet; Lücken erzeugen einen kryptischen Fehler                                                                                                                                      | [Test](../befunde/test-B-F01.R) | [Code](../verbesserungen/B-F01.R) |
+| C-F03 | hoch    | `get_expected_ibnr_numbers()`                                                               | Stille Sortierannahme an `exposure` (Zeilen 104-118): unsortiert werden IBNR-Anzahlen den falschen Anfalljahren zugeordnet                                                                                                                              | [Test](../befunde/test-C-F03.R) | [Code](../verbesserungen/C-F03.R) |
+| D-F03 | hoch    | `compute_small_claims()`                                                                    | Quota-Share positionsabhängig statt nach Anfalljahr; unsortierte RV-Daten ergeben falsche Quoten                                                                                                                                                        | [Test](../befunde/test-D-F03.R) | [Code](../verbesserungen/D-F03.R) |
+| D-F07 | hoch    | `generate_small_claims_annuities_parameters()` / `generate_small_claims_future_annuities()` | Ergebnis der künftigen Basisrenten hängt vom Indexjahr ab (Faktor `I(Anfalljahr)/I(Indexjahr)`)                                                                                                                                                         | [Test](../befunde/test-D-F07.R) | [Code](../verbesserungen/D-F07.R) |
+| E-F01 | hoch    | `aggregate_large_claims_results()`                                                          | XL-Anteil der IBNR-Zeilen fehlt in `large_ceded_xl_payments`; Netto zu hoch (S. 55). Auf den Beispieldaten 0,0 %; mit Priorität 500.000 zediertes XL −7,04 %, Netto +2,91 % (n = 1)                                                                     | [Test](../befunde/test-E-F01.R) | [Code](../verbesserungen/E-F01.R) |
+| E-F02 | hoch    | `aggregate_large_claims_results()`                                                          | Quotenabgabe über Zeilenposition statt `match(Origin_year)`; unsortierte RV-Jahre ergeben falsche Quoten                                                                                                                                                | [Test](../befunde/test-E-F02.R) | [Code](../verbesserungen/E-F02.R) |
+| F-F01 | hoch    | `backtesting_1y_per_reserve_class()`, `backtesting_1y_per_origin_year()`                    | Nominale Erwartung vs. auf das Indexjahr deflationierter Ist-Wert (`Ind_cl_payment_cal`); Bias-Faktor = `Transition_factor` des Backtestjahres relativ zum Indexjahr. Im Vignetten-Backtesting (Indexjahr 2022, Backtest 2023) Faktor 1,0595 (+5,95 %). | [Test](../befunde/test-F-F01.R) | [Code](../verbesserungen/F-F01.R) |
+| A-F02 | mittel  | `generate_pools()`, `pools2matrix()`                                                        | `2:(start_of_tail - 1)` erzeugt für `start_of_tail <= 2` Pretail-Pools für Abwicklungsjahr 1/0 und doppelte Verwendung von Jahr 2 (Z. 73 bzw. Z. 85)                                                                                                    | [Test](../befunde/test-A-F02.R) | [Code](../verbesserungen/A-F02.R) |
+| A-F03 | mittel  | `sicr()`                                                                                    | Zukunftsindexierung über `tail(indices$Transition_factor, 250)[year]` setzt `max(indices$Calendar_year) == last_orig_year + 250` voraus (Z. 451); zusätzliche Indexjahre verschieben alle zukünftigen Zahlungen                                         | [Test](../befunde/test-A-F03.R) | [Code](../verbesserungen/A-F03.R) |
+| B-F03 | mittel  | `inc2cum()`                                                                                 | Leere Matrix stürzt durch `for (i in 1:0)` ab                                                                                                                                                                                                           | [Test](../befunde/test-B-F03.R) | [Code](../verbesserungen/B-F03.R) |
+| C-F01 | mittel  | `roll_out_single_claim()`                                                                   | Zeile 30 setzt `art` statt `type`; ungültiger `Rollout_type` liefert still einen Null-Cashflow (BE = 0)                                                                                                                                                 | [Test](../befunde/test-C-F01.R) | [Code](../verbesserungen/C-F01.R) |
+| C-F04 | mittel  | `generate_xl_indices_per_claim()`                                                           | Indexklausel ein Jahr zu früh verankert (Zeile 76): Faktor im Basisjahr 1+`Index_re` statt 1, Priorität zu hoch, RV-Anteil zu klein                                                                                                                     | [Test](../befunde/test-C-F04.R) | [Code](../verbesserungen/C-F04.R) |
+| C-F05 | mittel  | `get_additive_ibnr_model()`                                                                 | Zeile 49 lässt das letzte Abwicklungsjahr N weg, dessen Spätgroßschäden zählen nicht                                                                                                                                                                    | [Test](../befunde/test-C-F05.R) | [Code](../verbesserungen/C-F05.R) |
+| D-F01 | mittel  | `generate_annuity_probabilities()`                                                          | Bekannte Renten: Sterblichkeit ab q(x) statt q(x+1), Reserve systematisch zu hoch (+1,9 % auf den Beispieldaten)                                                                                                                                        | [Test](../befunde/test-D-F01.R) | [Code](../verbesserungen/D-F01.R) |
+| D-F02 | mittel  | `compute_small_claims()`                                                                    | `!is.null("reinsurance")` immer wahr; ohne RV-Programm leerer Vektor statt Nullmatrix                                                                                                                                                                   | [Test](../befunde/test-D-F02.R) | [Code](../verbesserungen/D-F02.R) |
+| D-F04 | mittel  | `generate_pattern()`                                                                        | Absturz bei einspaltigem Dreieck durch `1:0` und `cl_factor(., 0)`                                                                                                                                                                                      | [Test](../befunde/test-D-F04.R) | [Code](../verbesserungen/D-F04.R) |
+| D-F05 | mittel  | `fill_up_triangle()`                                                                        | Absturz bei einspaltigem Dreieck durch `1:0`-Pretail-Schleife                                                                                                                                                                                           | [Test](../befunde/test-D-F05.R) | [Code](../verbesserungen/D-F05.R) |
+| D-F06 | mittel  | `generate_small_claims_future_annuities()`                                                  | Absturz bei nur einem Anfalljahr (`2:dev_years_count`, `2:years_count`)                                                                                                                                                                                 | [Test](../befunde/test-D-F06.R) | [Code](../verbesserungen/D-F06.R) |
+| E-F03 | mittel  | `aggregate_large_claims_results()`                                                          | `1:NROW()` bei leerer Schadenliste → abstrakter Abbruch statt Nullmatrizen                                                                                                                                                                              | [Test](../befunde/test-E-F03.R) | [Code](../verbesserungen/E-F03.R) |
+| E-F04 | mittel  | `indices_ok()`                                                                              | Struktur (`Index_re`, Typen) wird nie geprüft, `check_dataframe_structure()` fehlt                                                                                                                                                                      | [Test](../befunde/test-E-F04.R) | [Code](../verbesserungen/E-F04.R) |
+| E-F06 | mittel  | `mortality_ok()`                                                                            | Tippfehler `df$Probabilty` legt die Wertebereichsprüfung der Sterbewahrscheinlichkeiten lahm                                                                                                                                                            | [Test](../befunde/test-E-F06.R) | [Code](../verbesserungen/E-F06.R) |
+| E-F07 | mittel  | `reinsurance_ok()`                                                                          | Spalte `Limit` fehlt in `structure_list`, obwohl `xl_cashflow()` sie zwingend braucht                                                                                                                                                                   | [Test](../befunde/test-E-F07.R) | [Code](../verbesserungen/E-F07.R) |
+| F-F02 | mittel  | `backtesting_1y_single_per_dev_year()`                                                      | Quantilslegende vertauscht: 25 %-75 %-Band als „1% - 99%“, 90 %-99 %-Band als „25% - 75%“.                                                                                                                                                              | [Test](../befunde/test-F-F02.R) | [Code](../verbesserungen/F-F02.R) |
+| F-F03 | mittel  | `backtesting_multiyears()`                                                                  | Bei fehlendem Folgejahr (`n_years = 0`) läuft `1:0`, und die Grafik zeigt ein zusätzliches, erfundenes Jahr.                                                                                                                                            | [Test](../befunde/test-F-F03.R) | [Code](../verbesserungen/F-F03.R) |
+| B-F02 | niedrig | `add_transition_factor()`                                                                   | Fehlendes `index_year` führt zu `numeric(0)`-Nenner und unklarem Abbruch statt Validierung                                                                                                                                                              | [Test](../befunde/test-B-F02.R) | [Code](../verbesserungen/B-F02.R) |
+| B-F04 | niedrig | `cum2inc()`                                                                                 | Leerer Vektor liefert `NA` statt `numeric(0)`                                                                                                                                                                                                           | [Test](../befunde/test-B-F04.R) | [Code](../verbesserungen/B-F04.R) |
+| C-F02 | niedrig | `xl_cashflow()`                                                                             | Zeile 311 `output == "future"` statt `<-`; ungültiger `output` liefert die volle Matrix statt „future“                                                                                                                                                  | [Test](../befunde/test-C-F02.R) | [Code](../verbesserungen/C-F02.R) |
+| E-F05 | niedrig | `indices_ok()`                                                                              | `NULL` → Rückgabe `"FALSE"` (Character) statt logischem `FALSE`; Rückgabevertrag verletzt                                                                                                                                                               | [Test](../befunde/test-E-F05.R) | [Code](../verbesserungen/E-F05.R) |
+| E-F08 | niedrig | `add_sicr_worksheet()`                                                                      | globale Option `openxlsx2.string_nums` wird gesetzt und nicht zurückgesetzt                                                                                                                                                                             | [Test](../befunde/test-E-F08.R) | [Code](../verbesserungen/E-F08.R) |
 
 ### Die schweren Befunde im Einzelnen
 
@@ -246,13 +255,14 @@ fester Punktwert.
 Von den 76 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block) und 14
 Gleichheitstests in `tests/verbesserungen/`; sie enthalten zusammen 204
-`expect_`-Aufrufe (148 + 56); alle sind grün. Runde 2 hat alle 30 Fehler
-both-ways geprüft (Original grün, Korrektur rot, Mutant rot). Runde 3
-wiederholte das mit eigenen Mutanten für eine Stichprobe von 10 Befunden
-(10/10 ok) und prüfte zusätzlich alle 12 Verbesserungen mit einem
-absichtlich falschen `_v()`-Mutanten (12/12 erkannt,
+`expect_`-Aufrufe (148 + 56); alle sind grün. Die Both-ways-Prüfung hat
+alle 30 Fehler gegen Original, Korrektur und Mutant geprüft (Original
+grün, Korrektur rot, Mutant rot). Die Nachprüfung wiederholte das mit
+eigenen Mutanten für eine Stichprobe von 10 Befunden (10/10 ok) und
+prüfte zusätzlich alle 12 Verbesserungen mit einem absichtlich falschen
+`_v()`-Mutanten (12/12 erkannt,
 [`mutanten_verbesserungen.csv`](../nachpruefung/ergebnisse/mutanten_verbesserungen.csv)).
-Damit ist auch die in Runde 2 offene Lücke geschlossen, dass die
+Damit ist auch die anfangs offene Lücke geschlossen, dass die
 Gleichheitstests eine falsche `_v()` nicht erkennen könnten.
 
 ## Verbesserungen
@@ -337,6 +347,55 @@ abfragt und das Ergebnis schönen würde.
   `1:length(x)` bzw. `1:n`, die Quelle von B-F03, D-F04, D-F05, E-F03
   und F-F03) und `vector_logic_linter` (17× `&`/`|` in `if`). Der Rest
   ist Formatierung.
+
+## Empfehlungen
+
+### Für die Paketpflege
+
+1.  **Hohe Befunde mit direkter Reservewirkung zuerst beheben:** D-F07
+    (künftige Basisrenten), A-F01 (Nachlaufgrenzen) und E-F01 (XL-Anteil
+    der IBNR-Spätgroßschäden). Die Korrekturen liegen in
+    [`verbesserungen/`](../verbesserungen/).
+2.  **Positionszuordnung durch `match()` ersetzen und Eingaben
+    validieren:** B-F01, C-F03, D-F03 und E-F02 ordnen Daten nach
+    Zeilenposition statt nach Jahr zu; bei unsortierter Eingabe
+    entstehen ohne Meldung falsche Werte. Dieselbe Prüfung sollte die
+    Vollständigkeit der Jahrgänge und erlaubte Wertebereiche abdecken.
+3.  **Backtesting und Sterbealter angleichen:** F-F01 sollte nominal
+    gegen nominal vergleichen (oder die Prognose auf das Indexjahr
+    deflationieren); D-F01 sollte bei bekannten Renten `q(x+1)`
+    ansetzen.
+4.  **Systemische Muster an der Wurzel schließen:** `1:n`- und
+    `2:(n-1)`-Schleifen gegen leere und einspaltige Eingaben absichern
+    (B-F03, D-F04, D-F05, D-F06, E-F03, F-F03), Parameterprüfungen
+    vervollständigen (B-F02, E-F04, E-F06, E-F07) und die
+    Paper-Abweichungen C-F05 (letztes Abwicklungsjahr im additiven
+    Spätgroßschadenmodell) sowie AAD/AAL in der Rückversicherung
+    schließen oder klar dokumentieren.
+5.  **Regressionsschutz ausbauen:** Die vorhandenen Befundtests,
+    Both-ways- und Mutantenprüfungen eignen sich als Grundlage für eine
+    dauerhafte Testsuite; die 12 Verbesserungen zeigen zudem, wie sich
+    wiederkehrende Blöcke (z. B. in `plots.R`) vereinfachen lassen.
+
+### Für die Anwendung von sicr 1.1.1
+
+- **Eingabedaten prüfen:** Indexreihen, Exposure und RV-Daten nach
+  Anfalljahr sortieren und auf Vollständigkeit prüfen oder die
+  `match()`-Korrekturen aus `verbesserungen/` verwenden.
+- **Rückversicherung:** Aggregate mit XL und Spätgroßschäden nicht
+  ungeprüft verwenden (E-F01); die Quotenabgabe hängt bei unsortierten
+  RV-Daten von der Zeilenposition ab (E-F02).
+- **Indexierung und Renten:** Das Indexjahr fest dokumentieren; künftige
+  Basisrenten sind in sicr 1.1.1 vom Indexjahr abhängig (D-F07). Die
+  Sterbekonvention bekannter Renten (D-F01) gegen die Jahrgangsmethode
+  prüfen.
+- **Backtesting:** Prognose und Ist-Wert auf derselben Preisbasis
+  vergleichen (F-F01); der Ultimate-Backtest fehlt im Paket und bleibt
+  eine ergänzende Anwendung.
+- **Korrekturen und Weitergabe:** Die Dateien in `verbesserungen/` sind
+  Einzelkorrekturen zum Nachvollziehen, kein gepflegter Fork. Der
+  Handoff für den Paketautor steht in
+  [`gegenpruefung/upstream.md`](../gegenpruefung/upstream.md).
 
 ## Grenzen der Prüfung
 
