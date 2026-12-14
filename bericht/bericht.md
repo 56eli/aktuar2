@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 97 `test_that`-Blöcke mit 584 `expect_`-Aufrufen, alle
+- **Belege:** 100 `test_that`-Blöcke mit 682 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,12 +252,12 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 97 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 100 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 15 in `tests/methode/`; sie enthalten
-zusammen 584 `expect_`-Aufrufe (148 + 82 + 51 + 130 + 115 + 58); alle
-sind grün. Die Both-ways-Prüfung hat alle 30 Fehler gegen Original,
+und Validierungstests) und 18 in `tests/methode/`; sie enthalten
+zusammen 682 `expect_`-Aufrufe (148 + 82 + 51 + 130 + 115 + 58 + 98);
+alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler gegen Original,
 Korrektur und Mutant geprüft (Original grün, Korrektur rot, Mutant rot).
 Die Nachprüfung wiederholte das mit eigenen Mutanten für eine Stichprobe
 von 10 Befunden (10/10 ok) und prüfte zusätzlich alle 12 Verbesserungen
@@ -410,8 +410,10 @@ steht in
 Verteilung und Risikomaße, Pool- und Parameterdiagnostik, Backtesting,
 Poolstabilität mit gekürzten Historien, Nachlauf und Renten,
 stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsame
-Kalenderschocks. Der erste Schritt von M1 ist in
-[`methode/M1.R`](../methode/M1.R) umgesetzt, M2 (Pool- und
+Kalenderschocks. M1 (Realisationsausgabe, Risikomaße, äußerer
+Schaden-Bootstrap und Szenario-Ensemble mit getrennten Komponenten) ist
+in [`methode/M1.R`](../methode/M1.R) und
+[`methode/M1b.R`](../methode/M1b.R) umgesetzt, M2 (Pool- und
 Parameterdiagnostik, Szenario-/Tornado-Hülle) in
 [`methode/M2.R`](../methode/M2.R), der erste Schritt von M3
 (Ultimate-Backtesting, Verteilungsabdeckung) in
