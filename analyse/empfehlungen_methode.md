@@ -30,7 +30,10 @@ M1 gehen über den Bericht hinaus.
 - **M1 (erster Schritt):** umgesetzt in [`methode/M1.R`](../methode/M1.R); Messung und Einordnung in
   [`methode/README.md`](../methode/README.md). Der äußere Bootstrap und das Szenario-Ensemble für
   Parameter- und Modellunsicherheit folgen nach M1/M3 und sind noch offen.
-- **M2–M6:** Vorschläge, noch nicht umgesetzt.
+- **M2:** umgesetzt in [`methode/M2.R`](../methode/M2.R); Poolbesetzung und -zusammensetzung,
+  Parameterstand und Szenario-/Tornado-Hülle mit gekoppelten Seeds, Messung in
+  [`methode/README.md`](../methode/README.md).
+- **M3–M6:** Vorschläge, noch nicht umgesetzt.
 - **M7, M8:** zurückgestellt; sie hängen von Materialität (M7) bzw. Residualevidenz nach M1/M3 (M8)
   ab und sollen die Methode nur bei Bedarf erweitern.
 
@@ -106,6 +109,14 @@ und in den Diagnosen sichtbar sein sollte.
 **Erster Schritt.** Die Pooltabelle aus den vorhandenen Poolobjekten und `large_claims_list` ohne
 neue Simulation aufbauen, im Beispielbericht ausgeben und gegen die bestehenden Guard-/Testmuster
 absichern. Die Szenario-Hülle um `sicr()` kommt danach.
+
+**Stand.** Umgesetzt in [`methode/M2.R`](../methode/M2.R): `pool_diagnostics()` liefert
+Besetzung (Pretail, Nachlauf, IBNR) mit Dummy-Zeilen, effektiver Stichprobengröße und dünnen
+Zellen, `pool_composition()` die Zusammensetzung und `pool_parameters()` den Parameterstand;
+`sicr_scenarios()`, `sicr_tornado()` und `sicr_scenario_grid()` bilden die Szenario-/Tornado-Hülle
+um `sicr()` mit gleichen Realisationsseeds (G, M, T, Reserveklassen, Historienfenster,
+Indexannahmen, Ausreißergrenzen). Beispiel, Ablage unter `ergebnisse/` und Messung stehen in
+[`methode/README.md`](../methode/README.md).
 
 **Grenzen.** Diagnosen ersetzen keine Modellentscheidung; sie machen dünne Stellen und
 Parameterabhängigkeit sichtbar, beseitigen sie aber nicht.

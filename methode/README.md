@@ -11,7 +11,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | Empfehlung | Stand | Datei |
 |---|---|---|
 | M1 Verteilung und Risikomaße | **erster Schritt umgesetzt:** Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; äußerer Bootstrap und Szenario-Ensemble offen | `M1.R` |
-| M2 Pool- und Parameterdiagnostik | Vorschlag, offen | – |
+| M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | Vorschlag, offen | – |
 | M4 Poolstabilität | Vorschlag, offen | – |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | Vorschlag, offen | – |
@@ -78,9 +78,93 @@ der Simulation bei festen Pools, Parametern und Modell. Die äußere Bootstrap-/
 über historische Schäden und das Szenario-Ensemble über G, M, T, Reserveklassen, Indexierung und
 Historienfenster sind noch nicht umgesetzt; die Empfehlung sieht sie nach M1/M3 vor.
 
+## M2 — Pool- und Parameterdiagnostik
+
+`source("methode/M2.R")` lädt die Diagnose- und Szenariofunktionen:
+
+- **`pool_diagnostics(pools, large_claims_list, first_orig_year, last_orig_year, exposure, years_for_ibnr_pools, thin_below = 5L)`**
+  baut ohne neue Simulation drei Tabellen:
+  - `occupancy`: eine Zeile je Pretail-, Nachlauf- und IBNR-Pool mit `pool_type`, `reserve_class`
+    (IBNR ohne Klasse: `NA`), `dev_year`, `n`, `n_dummy`, `n_eff = n - n_dummy` (effektive
+    Stichprobengröße der tatsächlich ziehbaren Zeilen), `empty`, `thin` (`0 < n_eff < thin_below`),
+    `expected_claims` (bei IBNR die erwartete Schadenzahl aus `prepare_ibnr()`), sowie je Zelle
+    `share_positive_payment`, `mean_payment`, `new_annuity_links`, `new_annuity_rate`,
+    `annuity_mean_age` und `annuity_share_male`. Eine Zelle gilt als Dummy, wenn sie genau eine
+    Zeile enthält, deren Zahlung, Renten-Indizes und Einstiegsreserve 0 sind und deren
+    Austrittsklasse unverändert bleibt (so füllt `generate_pools()` leere Pools). Die IBNR-Pools
+    sind die aus `large_claims_list` und `prepare_ibnr()` bekannten Indizes je
+    Abwicklungsjahr des Großwerdens.
+  - `composition` (`pool_composition()`): lange Tabelle `component`/`metric`/`value` mit
+    Zahlungen und neuen Renten je Pretail-/Nachlaufpool, Alter beim Eintritt, Geschlechteranteil,
+    Jahresrente und Dynamikanteil des Rentenpools, Zahlungsarten, großen Schäden und IBNR-Pools.
+  - `parameters` (`pool_parameters()`): Parameterstand als `parameter`/`value`-Tabelle mit
+    Reserveklassengrenzen, Indexjahr, G (`threshold`), M (`start_of_tail - 1`), T (`end_of_tail`),
+    Ausreißergrenzen, Historienfenster, IBNR-Historienfenster sowie Anzahl und Bestand der großen
+    Schäden. Die Tabellen werden im Beispielskript versioniert unter `ergebnisse/` abgelegt.
+- **`sicr_scenario_build(config)`** baut für eine Parameterliste (`claims_data`,
+  `historic_indices`, `first_orig_year`, `last_orig_year`, `threshold`, `reserve_classes`,
+  `pool_of_annuities`, `index_year`, `years_for_pools`, `start_of_tail`, `end_of_tail` und
+  optional `expected_year_of_growing_large`, `index_gross_future`, `index_re_future`,
+  `lower_outlier_limit`, `upper_outlier_limit`, `years_for_ibnr_pools`, `exposure`,
+  `active_annuities`, `age_shift`, `mortality`, `reinsurance`) Indizes, `prepare_data()`,
+  `generate_pools()`, `large_claims_list` und `history` neu.
+- **`sicr_scenario_run(base, overrides, n = 1L, seed = 12345L, level = 0.95)`** zieht `n`
+  Realisationen mit `sicr(n = 1)` und den Seeds `seed, seed + 1, ..., seed + n - 1`; die
+  Sitzungs-Zufallsseed wird danach wiederhergestellt. Zurückgegeben werden Realisationen
+  (`gross`, `ceded`, `net`) und Kennzahlen (Mittelwert, Standardabweichung, Median, VaR als
+  Quantil Typ 7, TVaR als Mittel der Werte `>= VaR`).
+- **`sicr_scenarios(base, scenarios, n = 10L, seed = 12345L, include_baseline = TRUE)`**
+  wertet eine benannte Liste von Overrides aus; alle Szenarien nutzen dieselben
+  Realisationsseeds (gekoppelte Zufallszahlen) und werden als `scenario`-Tabelle mit
+  Attributen (`seed_range`, `overrides`, `realisations`) zurückgegeben.
+- **`sicr_tornado(result, metric = "gross_mean", baseline = "baseline")`** sortiert die
+  Szenarien nach `|delta|` gegen die Baseline und weist `value`, `delta` und `delta_pct` aus.
+- **`sicr_scenario_grid(base, ...)`** erzeugt die 14 Standardvarianten: G ±20 %, M ±2
+  (`start_of_tail = M + 1`), T ±10, Reserveklassengrenzen ×0,8/×1,25, Historienfenster
+  letzte Hälfte/verlängert, Indexannahmen ±2 Prozentpunkte (bei 0 gekappt) und Ausreißergrenzen
+  eng/weit (Standard: obere Grenze G bzw. 5G, untere 0 bzw. `-Inf`; im Beispielskript aus den
+  Poolzahlungen als 95 %-/99 %-Quantil gesetzt).
+
+Beispiel aus der Repo-Wurzel:
+
+```r
+source("methode/M2.R")
+d <- pool_diagnostics(pools, large_claims_list = large_claims_list,
+                      first_orig_year = 1989L, last_orig_year = 2023L,
+                      exposure = exposure_xmpl, years_for_ibnr_pools = 2014:2023)
+base <- list(claims_data = minimal_claims_data_xmpl,
+             historic_indices = historic_indices_xmpl, ...)
+res <- sicr_scenarios(base, sicr_scenario_grid(base), n = 10, seed = 12345L)
+sicr_tornado(res, metric = "gross_mean")
+```
+
+Der vollständige Aufruf mit allen Feldern von `base` steht in `skripte/methode_m2.R`.
+
+### Messung auf den Beispieldaten
+
+Aufruf aus der Repo-Wurzel (Seed 12345, vollständige Beispielkonfiguration; die Tabelle ist
+ohne neue Simulation, die Szenarien laufen mit gekoppelten Seeds; Rundung auf zwei Stellen):
+
+| Datensatz | Zellen Pretail/Nachlauf/IBNR | Dummy | leer | dünn (< 5) | Diagnose | Szenarien | Laufzeit Szenarien | Baseline brutto Mittel | VaR 95 % | TVaR 95 % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `minimal` | 90 / 6 / 34 | 46 | 77 | 50 | 3,23 s | 15, n = 10 | 35,41 s | 3.124.023 | 4.348.515 | 4.677.048 |
+| `full` | 90 / 6 / 34 | 1 | 20 | 15 | 4,24 s | 15, n = 5 | 72,74 s | 122.492.403 | 125.618.826 | 125.967.667 |
+
+Die stärksten Ausschläge im Tornado (brutto Mittel) sind im `full`-Beispiel die
+Indexannahmen (+25,7 % / −17,8 %) und die enge Ausreißergrenze (−9,5 %), im `minimal`-Beispiel
+G und die Indexannahmen; die vollständigen Tabellen und Parameterstände stehen unter
+`ergebnisse/pool_*_<datensatz>.csv` und `ergebnisse/methode_m2_*_<datensatz>.csv`.
+Die Szenarien sind Sensitivitäten bei festen Pools bzw. neu gebauten Pools, keine
+Wahrscheinlichkeitsaussage; die Monte-Carlo-Zahl `n` ist klein und die Werte daher verrauscht.
+Offen bleiben die Kalibrierung der Szenariobreiten auf Realbestände und die Validierung der
+Poolstabilität (M3/M4).
+
 ## Tests
 
 `tests/methode/test-M1.R` prüft die Übereinstimmung von `sicr_realisations()` mit `sicr(n = 1)` je
 Realisation, die Summen je Anfall- und Kalenderjahr, Reproduzierbarkeit über den Seed sowie
-`risk_measures()` und `sicr_risk_report()` mit analytisch nachrechenbaren Werten. Der Testlauf ist
-in `skripte/tests_ausfuehren.R` eingebunden.
+`risk_measures()` und `sicr_risk_report()` mit analytisch nachrechenbaren Werten.
+`tests/methode/test-M2.R` prüft die Dummy-/Leer-/Dünn-Kennzeichnung und Zusammensetzung an
+einem synthetischen Pool, den Abgleich mit den Pools und IBNR-Daten des Beispiels, die
+Seed-Kopplung und Wiederherstellung der Sitzungs-Zufallsseed in `sicr_scenario_run()` sowie
+Tornado und Standardraster. Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.

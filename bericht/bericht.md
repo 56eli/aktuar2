@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 85 `test_that`-Blöcke mit 281 `expect_`-Aufrufen, alle
+- **Belege:** 89 `test_that`-Blöcke mit 411 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,11 +252,11 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 85 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 89 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 3 in `tests/methode/`; sie enthalten zusammen
-281 `expect_`-Aufrufe (148 + 82 + 51); alle sind grün. Die
+und Validierungstests) und 7 in `tests/methode/`; sie enthalten zusammen
+411 `expect_`-Aufrufe (148 + 82 + 51 + 130); alle sind grün. Die
 Both-ways-Prüfung hat alle 30 Fehler gegen Original, Korrektur und
 Mutant geprüft (Original grün, Korrektur rot, Mutant rot). Die
 Nachprüfung wiederholte das mit eigenen Mutanten für eine Stichprobe von
@@ -411,8 +411,10 @@ Verteilung und Risikomaße, Pool- und Parameterdiagnostik, Backtesting,
 Poolstabilität mit gekürzten Historien, Nachlauf und Renten,
 stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsame
 Kalenderschocks. Der erste Schritt von M1 ist in
-[`methode/M1.R`](../methode/M1.R) umgesetzt; Messung und offene Teile
-stehen in [`methode/README.md`](../methode/README.md).
+[`methode/M1.R`](../methode/M1.R) umgesetzt, M2 (Pool- und
+Parameterdiagnostik, Szenario-/Tornado-Hülle) in
+[`methode/M2.R`](../methode/M2.R); Messung und offene Teile stehen in
+[`methode/README.md`](../methode/README.md).
 
 ## Grenzen der Prüfung
 

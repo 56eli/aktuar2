@@ -84,3 +84,7 @@
 "tests/methode/test-M1.R","M1: sicr_realisations() entspricht sicr(n = 1) je Realisation",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: risk_measures() berechnet Quantile, TVaR und Unterdeckung",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: sicr_risk_report() weist brutto, zediert und netto aus",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M2.R","M2: pool_diagnostics() kennzeichnet Dummy-, leere und duenne Zellen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M2.R","M2: pool_diagnostics() passt zu den Pools und IBNR-Daten des Beispiels",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M2.R","M2: sicr_scenario_run() koppelt Realisationen ueber den Seed",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M2.R","M2: sicr_scenarios(), sicr_tornado() und sicr_scenario_grid()",TRUE,FALSE,FALSE,FALSE
