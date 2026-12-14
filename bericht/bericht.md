@@ -404,10 +404,13 @@ abfragt und das Ergebnis schönen würde.
 
 ### Für die Weiterentwicklung der Methode
 
-Eine priorisierte Liste methodischer Verbesserungen (Best Value zuerst) steht in
-[`analyse/empfehlungen_methode.md`](../analyse/empfehlungen_methode.md): Verteilung und Risikomaße,
-Pool- und Parameterdiagnostik, Backtesting, Poolstabilität mit gekürzten Historien, Nachlauf und
-Renten, stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsame Kalenderschocks.
+Eine priorisierte Liste methodischer Verbesserungen (Best Value zuerst)
+steht in
+[`analyse/empfehlungen_methode.md`](../analyse/empfehlungen_methode.md):
+Verteilung und Risikomaße, Pool- und Parameterdiagnostik, Backtesting,
+Poolstabilität mit gekürzten Historien, Nachlauf und Renten,
+stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsame
+Kalenderschocks.
 
 ## Grenzen der Prüfung
 

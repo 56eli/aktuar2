@@ -21,8 +21,9 @@ Ergebnissen. Die Vorschläge sind Empfehlungen (oc1), keine Zusage des DAV-Beric
   vorhandenen Simulations- oder Poolobjekten.
 
 Die Einstufungen sind qualitativ aus dem DAV-Bericht und dem Prüfbericht abgeleitet und nicht an
-Realbeständen gemessen. Zwei Vorschläge (M4, M5) entsprechen ausdrücklich im Bericht genannten
-Optionen; die übrigen gehen darüber hinaus und sind als Erweiterungen gekennzeichnet.
+Realbeständen gemessen. Mehrere Vorschläge greifen ausdrücklich im Bericht genannte Punkte auf
+(M1 Verteilungsausgabe, M3–M6 sowie M7 AAD/AAL); M2, M8 und die getrennte Parameterunsicherheit in
+M1 gehen über den Bericht hinaus.
 
 ## Übersicht (Best Value zuerst)
 
@@ -71,10 +72,11 @@ Kalenderjahr); die Ergebnisse sind ohne ausreichende Simulationszahl selbst verr
 
 ### M2 — Pool- und Parameterdiagnostik als Pflichtausgabe
 
-**Heute.** Der Bericht nennt die Parameterwahl als größte Herausforderung und verlangt, jeden
-Parameter einer Sensitivitätsanalyse zu unterziehen (3.2.6, S. 57); außerdem empfiehlt er, die
+**Heute.** Der Bericht nennt die Parameterwahl besonders herausfordernd und verlangt, jeden
+Parameter einer Sensitivitätsanalyse zu unterziehen (3.2.6, S. 57); die Einteilung in Reserveklassen
+bezeichnet er als größte Herausforderung (2.4.2, S. 14). Außerdem empfiehlt er, die
 Zusammensetzung des Bestands und die Repräsentativität der Pools zu prüfen (3.2.3, S. 55–56; 3.2.4,
-S. 56; 2.4.2, S. 14). `sicr` prüft Eingaben, liefert aber keine systematische Diagnose von Poolgrößen,
+S. 56). `sicr` prüft Eingaben, liefert aber keine systematische Diagnose von Poolgrößen,
 leeren oder aufgefüllten Zellen, Zusammensetzung oder Parameterempfindlichkeit. Leere Pools werden mit
 einer Dummy-Nullzeile gefüllt (`R/generate_pools.R:86-89, 122-125`), was eine Punktmasse bei 0 erzeugt
 und in den Diagnosen sichtbar sein sollte.
@@ -206,7 +208,8 @@ bleiben. Der Mittelwert darf sich nicht unbemerkt verschieben.
 **Heute.** Der Bericht hält fest, dass AAD/AAL grundsätzlich berücksichtigt werden können (2.6.3,
 S. 18–19); `sicr` implementiert sie nicht (dokumentiert, `C-H05`), und die Korrektur zu `E-F07`
 weist RV-Datensätze mit AAD/AAL-Spalten ausdrücklich ab. Für Bestände mit solchen Verträgen sind
-Netto- und RV-Sicht systematisch falsch. Ereignis-XLs, fakultative Abgaben und Summenexzedenten sind
+Netto- und RV-Sicht systematisch falsch. Ereignis-XLs sind ebenfalls möglich und können in der
+Bruttosicht zusammengefasst werden; (proportionale) fakultative Abgaben und Summenexzedenten sind
 ebenfalls möglich, aber deutlich komplexer (2.6.3, S. 19).
 
 **Empfehlung.** Zuerst den Vertragsbestand inventarisieren und die Materialität je Konstrukt
