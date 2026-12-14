@@ -9,19 +9,23 @@ Gegenrichtung hergestellt (Originalfunktion durch die vorgeschlagene Korrektur g
 wird rot), zusätzlich durch einen offensichtlich falschen Mutanten (der Test wird ebenfalls rot). Der
 Test `gegenpruefung/skripte/both_ways.R` und die Tabelle `gegenpruefung/both_ways.csv` zeigen das je ID.
 Alle 30 Tests unterscheiden also. Die Zahlen unten stammen aus `gegenpruefung/skripte/wirkung.R` und
-`wirkung_ef01.R` auf den Beispieldaten des Pakets.
+`wirkung_ef01.R` auf den Beispieldaten des Pakets. Die Both-ways-Prüfung patcht die Originalfunktion mit
+der vorgeschlagenen Korrektur; Runde 3 hat 10 der 30 Fehler zusätzlich mit eigenen Mutanten geprüft
+(`nachpruefung/bericht.md`).
 
 Zwei Dinge vorweg, die die Gewichte verschieben:
 
 - **E-F01 ist nicht kritisch.** Der XL-Anteil der Spätgroßschäden fehlt im Aggregat, das ist richtig;
   auf den Beispieldaten des Pakets ändert die Korrektur aber **0,0 %** der Reserve, weil dort kein
   IBNR-Schaden die Priorität (1,0–1,5 Mio.) übersteigt. Mit einer Priorität von 500.000 ändert sie
-  das zedierte XL um −7,07 % und die Nettoreserve um +2,85 %. Das ist „hoch“, nicht „kritisch“.
+  das zedierte XL um −7,07 % und die Nettoreserve um +2,85 % (Runde 3 mit n = 1: −7,04 % / +2,91 %).
+  Das ist „hoch“, nicht „kritisch“.
 - **Drei „fehlende Paper-Punkte“ sind keine Paketanforderungen.** Der Ergebnisbericht hat keinen
   Anhang D; die 46 Punkte sind die Gliederung des Prüfers. Die drei als „fehlt“ geführten Punkte
   (Großschadengrenze unter der Priorität, Ultimate-Backtesting, Ergebnisdokumentation) sind eine
-  Empfehlung („sollte“, S. 11), eine Anwendung der UAG (Kap. 3) und eine Pflicht des Anwenders. Sie
-  stehen deshalb unten unter „optional“, nicht als Lücke.
+  Empfehlung („sollte“, S. 11), eine Anwendung der UAG (Kap. 3) und kein Paperbezug (D.11.4; das Paper
+  enthält das Wort „Dokumentation“ nicht). Sie stehen deshalb unten unter „optional“ bzw.
+  „kein Paperbezug“, nicht als Lücke.
 
 Schweregrade: kritisch = Reserve im Normalfall falsch · hoch = falsch in realistischen Datenlagen ·
 mittel = Randfall oder Absturz · niedrig = Stil, Doku. Ich habe einen Schweregrad geändert (E-F01).
@@ -201,8 +205,8 @@ sum(a$large_ceded_xl_payments)   # 0, erwartet 400
 `ind_known_claims`).
 **Wirkung.** Auf den Beispieldaten mit dem mitgelieferten RV-Programm (Priorität 1,0–1,5 Mio.)
 **0,0 %**: kein IBNR-Schaden übersteigt die Priorität. Mit Priorität 500.000: zediertes XL −7,07 %,
-Nettoreserve +2,85 % (1,76 Mio. von 61,7 Mio.). Die Wirkung ist also programmabhängig; das ist der
-Grund, „kritisch“ auf „hoch“ zu setzen.
+Nettoreserve +2,85 % (1,76 Mio. von 61,7 Mio.; Runde 3 mit n = 1: −7,04 % / +2,91 %). Die Wirkung ist
+also programmabhängig; das ist der Grund, „kritisch“ auf „hoch“ zu setzen.
 **Vorschlag.** Im XL-Zweig die IBNR-Zeilen mitnehmen:
 ```r
 large_ceded_xl_prediction[ind_ibnr, ] <- convert_single2dev_year_prediction(
@@ -255,9 +259,11 @@ tf <- function(j) i$Transition_factor[match(j, i$Calendar_year)]
 tf(c(2024, 2028))    # 1.0912 1.2282 -> +9,1 % bzw. +22,8 %
 ```
 **Datei:** `R/plots.R:1239, 1466` (Ist-Wert) gegen `R/sicr.R:451` (nominale Prognose).
-**Wirkung.** Die Verzerrung ist genau der Übergangsfaktor des Ist-Jahres. Auf den Beispieldaten
-+9,1 % im ersten Folgejahr, +22,8 % nach fünf Jahren. Die im Audit genannten „~16 %“ treffen die
-Beispieldaten nicht; sie gelten nur bei fünf Jahren Abstand und 3 % Inflation.
+**Wirkung.** Die Verzerrung ist genau der Übergangsfaktor des Ist-Jahres relativ zum Indexjahr. Im
+Vignetten-Backtesting 2023 (Indexjahr 2022) hebt die Korrektur den Ist-Wert um den Faktor 1,0595 an
+(+5,95 %); für Jahre mit größerem Abstand wächst der Faktor entsprechend (z. B. +9,1 % / +22,8 % bei
+2024/2028, für die das Beispiel keine Daten hat). Die im Audit genannten „~16 %“ treffen den
+Vignettenfall nicht.
 **Vorschlag.** Ist-Wert nominal vergleichen (`Cl_payment_cal` statt `Ind_cl_payment_cal`) oder die
 Prognose auf das Indexjahr deflationieren — beides konsistent, nicht gemischt.
 **Test.** Bei Indexjahr = Ist-Jahr muss die Abweichung 0 sein.
@@ -488,9 +494,9 @@ bzw. Meldung.
 ## C) Fehlende Paper-Punkte
 
 **Keine.** Die drei im Audit als „fehlt“ geführten Punkte sind keine Anforderungen des Berichts an ein
-Paket (siehe unten). Von den 10 als „konform, aber durch einen Fehler beeinträchtigt“ geführten
-Punkten bleibt jeder gültig, weil der jeweilige Fehler oben bestätigt ist; die Zuordnung ist
-nachvollziehbar und wird nicht beanstandet.
+Paket (siehe unten); D.11.4 hat keinen Paperbezug. Von den 10 als „konform, aber durch einen Fehler
+beeinträchtigt“ geführten Punkten bleibt jeder gültig, weil der jeweilige Fehler oben bestätigt ist;
+die Zuordnung ist nachvollziehbar und wird nicht beanstandet.
 
 ## D) Optionale Hinweise (keine Fehler)
 

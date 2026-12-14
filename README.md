@@ -10,7 +10,7 @@ Skowasch (Version 1.1.1, Commit `c0ad2ad`) auf drei Fragen:
    lauffähigen Code, einen Gleichheitstest und bei Effizienzvorschlägen einen Benchmark. Der Gleichheitstest
    zeigt nur, dass das Ergebnis gleich bleibt; den Nutzen belegt der Benchmark.
 
-Die gesamte wissenschaftliche Arbeit ist in R gerechnet.
+Die Rechnungen sind in R umgesetzt; die Both-ways-Rohdaten aus Runde 2 wertet zusätzlich ein Python-Hilfsskript aus (`gegenpruefung/skripte/both_ways_auswerten.py`).
 
 **→ [Prüfbericht lesen](bericht/bericht.md)**
 **→ [Methoden-Artefakt](artefakt/sicr_methode.html)** (eine selbstenthaltene HTML-Seite zum Herunterladen,
@@ -25,7 +25,7 @@ Die gesamte wissenschaftliche Arbeit ist in R gerechnet.
 | Belegte Fehler | 30: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
 | Wirkung | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % · D-F07 −10,6 % · E-F01 −7,04 % zediertes XL / +2,91 % netto (Prio 500.000, n = 1) · F-F01 +5,95 % im Vignettenfall |
 | Verbesserungen | 12: 6 gemessen schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Tests | 76 `test_that`-Blöcke: 62 in `befunde/` (Fehler- und Korrekturbelege; C-F05 vereint beide in einem Block), 14 Gleichheitstests in `tests/verbesserungen/`; zusammen 200 `expect_`-Aufrufe (144 + 56); alle grün ([`ergebnisse/testergebnisse.csv`](ergebnisse/testergebnisse.csv)) |
+| Tests | 76 `test_that`-Blöcke: 62 in `befunde/` (Fehler- und Korrekturbelege; C-F05 vereint beide in einem Block), 14 Gleichheitstests in `tests/verbesserungen/`; zusammen 204 `expect_`-Aufrufe (148 + 56); alle grün ([`ergebnisse/testergebnisse.csv`](ergebnisse/testergebnisse.csv)) |
 
 Die wichtigsten Befunde:
 
@@ -49,7 +49,7 @@ Die wichtigsten Befunde:
 | Runde | Ordner | Ergebnis |
 |---|---|---|
 | 1 – Audit | `analyse/`, `befunde/`, `verbesserungen/`, `bericht/` | 30 Fehler, 12 Verbesserungen, 46 eigene Prüfpunkte; Bericht und Grafiken |
-| 2 – Gegenprüfung (seat oc1) | [`gegenpruefung/`](gegenpruefung/) | alle 30 Fehler both-ways bestätigt; E-F01 kritisch→hoch; „Anhang D“ widerlegt; F-F01-Zahl relativiert |
+| 2 – Gegenprüfung (seat oc1) | [`gegenpruefung/`](gegenpruefung/) | alle 30 Fehler both-ways geprüft (davon 10/30 in Runde 3 unabhängig gestichprobt; Grenzen in [`nachpruefung/bericht.md`](nachpruefung/bericht.md)); E-F01 kritisch→hoch; „Anhang D“ widerlegt; F-F01-Zahl relativiert |
 | 3 – Nachprüfung (cl1) | [`nachpruefung/`](nachpruefung/) | F-F01 im Vignettenfall +5,95 %; D.11.4 ohne Paperbezug; 10/10 eigene Mutanten, 12/12 Verbesserungsmutanten; Benchmark-Spannen aus 5 Läufen |
 
 ## Methoden-Artefakt
@@ -89,6 +89,7 @@ Datenlagen · *mittel*: Randfall oder Absturz · *niedrig*: Stil, Doku.
 
 ```sh
 docker build -t aktuar-r:1 docker
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/umgebung.R          # R- und Paketversionen
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/tests_ausfuehren.R   # alle Tests
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/einzeltest.R befunde/test-E-F01.R
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/benchmarks.R
@@ -106,7 +107,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v "$PW
 ```
 
 Wie Metriken und Bericht entstehen, steht im Abschnitt [Reproduktion](bericht/bericht.md#reproduktion) des
-Berichts. Die GitHub-Action [`r-tests.yml`](.github/workflows/r-tests.yml) führt alle Tests bei jedem Push aus.
+Berichts. Die GitHub-Action [`r-tests.yml`](.github/workflows/r-tests.yml) führt Tests, Wächterprüfungen und das Rendern bei jedem Push aus.
 
 ## Hinweise
 

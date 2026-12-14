@@ -65,4 +65,15 @@ test_that("D-F02: Korrektur liefert die dokumentierte Nullmatrix", {
    expect_equal(result$small_claims_payments, result_original$small_claims_payments)
    expect_equal(result$small_future_annuities_payments,
                 result_original$small_future_annuities_payments)
+
+   # Auch ein positionsbasierter Aufruf muss funktionieren, weil die
+   # Argumentliste der Originalfunktion entspricht.
+   result_positional <- compute_small_claims_v(
+      inputs$first_orig_year, inputs$last_orig_year, inputs$indices,
+      inputs$all_claims_paid, inputs$all_claims_reserved,
+      NULL, NULL,
+      inputs$large_claims_list, inputs$large_claims_results,
+      inputs$special_claims, inputs$special_claims_results)
+   expect_equal(result_positional$small_ceded_quota_payments,
+                result$small_ceded_quota_payments)
 })

@@ -204,6 +204,25 @@ grafik_methodenkette <- function(root = Sys.getenv("AKTUAR_ROOT", ".")) {
       ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())
 }
 
+# Waechter fuer daten/befunde_methodenschritt.csv: jede Zeile muss einen
+# gueltigen Methodenschritt D.1-D.11 und eine bekannte Fehler-ID/Schwere haben,
+# und die Zuordnung muss genau die Fehler aus analyse/ abdecken.
+pruefe_methodenschritt <- function(d, fehler) {
+   if (any(is.na(d$schwere))) {
+      stop("Schwere fehlt für: ", paste(d$ID[is.na(d$schwere)], collapse = ", "),
+           call. = FALSE)
+   }
+   schritte <- paste0("D.", 1:11)
+   if (!all(d$Schritt %in% schritte)) {
+      stop("Ungültiger Schritt in befunde_methodenschritt.csv: ",
+           paste(unique(d$Schritt[!d$Schritt %in% schritte]), collapse = ", "), call. = FALSE)
+   }
+   if (anyDuplicated(d$ID) || !setequal(d$ID, fehler$id)) {
+      stop("befunde_methodenschritt.csv deckt nicht genau die Fehler aus analyse/ ab", call. = FALSE)
+   }
+   invisible(TRUE)
+}
+
 grafik_fehler_nach_schritt <- function(root = Sys.getenv("AKTUAR_ROOT", ".")) {
    root <- standard_wurzel(root)
    d <- utils::read.csv(file.path(root, "daten", "befunde_methodenschritt.csv"),
@@ -211,19 +230,8 @@ grafik_fehler_nach_schritt <- function(root = Sys.getenv("AKTUAR_ROOT", ".")) {
    f <- daten_fehler(root)
    d <- merge(d, f[, c("id", "schwere")], by.x = "ID", by.y = "id",
               all.x = TRUE, sort = FALSE)
-   if (any(is.na(d$schwere))) {
-      stop("Schwere fehlt für: ", paste(d$ID[is.na(d$schwere)], collapse = ", "),
-           call. = FALSE)
-   }
-   # Die Zuordnung muss vollstaendig und gueltig sein, sonst faellt eine Zeile still aus der Grafik.
+   pruefe_methodenschritt(d, f)
    schritte <- paste0("D.", 1:11)
-   if (!all(d$Schritt %in% schritte)) {
-      stop("Ungültiger Schritt in befunde_methodenschritt.csv: ",
-           paste(unique(d$Schritt[!d$Schritt %in% schritte]), collapse = ", "), call. = FALSE)
-   }
-   if (anyDuplicated(d$ID) || !setequal(d$ID, f$id)) {
-      stop("befunde_methodenschritt.csv deckt nicht genau die Fehler aus analyse/ ab", call. = FALSE)
-   }
    d$Schritt <- factor(d$Schritt, levels = schritte)
    d$schwere <- factor(as.character(d$schwere),
                        levels = c("kritisch", "hoch", "mittel", "niedrig"))

@@ -96,8 +96,9 @@ if (mode != "orig") {
   }
 }
 
-logdir <- file.path(root, "gegenpruefung", "logs")
-dir.create(logdir, showWarnings = FALSE)
+logdir <- Sys.getenv("GEGENPRUEFUNG_LOG_DIR",
+                     file.path(root, ".scratch", "gegenpruefung_logs"))
+dir.create(logdir, recursive = TRUE, showWarnings = FALSE)
 txt <- capture.output(
   res <- tryCatch(
     as.data.frame(test_file(tf, reporter = SummaryReporter$new(max_reports = 100),

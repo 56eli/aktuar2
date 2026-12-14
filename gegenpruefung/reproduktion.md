@@ -17,7 +17,7 @@ docker build -t aktuar-gegen:1 -f audit/gegenpruefung/docker/Dockerfile.gegen .
 Prüfwert im Image (ein Kommando, eine Zeile Beleg):
 
 ```sh
-docker run --rm aktuar-r:1 Rscript -e 'library(sicr); cat(as.character(packageVersion("sicr")), packageDescription("sicr")$RemoteSha, R.version.string, "\n")'
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp aktuar-r:1 Rscript -e 'library(sicr); cat(as.character(packageVersion("sicr")), packageDescription("sicr")$RemoteSha, R.version.string, "\n")'
 # 1.1.1 c0ad2ade80dad83b1d6faec1bd4e34bd20233c92 R version 4.4.2 (2024-10-31)
 ```
 
@@ -39,8 +39,10 @@ Rscript skripte/tests_ausfuehren.R          # zweimal ausführen
 ```
 
 Erwartet: 76 `test_that`-Blöcke, 76 bestanden, 0 fehlgeschlagen, 0 Abbruch, 0 übersprungen; die
-Spalten `datei/test/ok` beider Läufe und von `ergebnisse/testergebnisse.csv` sind identisch, nur
-`sekunden` differiert. Nachzählen: `grep -rho "expect_[a-z_]*(" befunde tests | wc -l` → 200.
+Ergebnistabelle ist bei gleichem Inhalt byte-stabil (die Laufzeit steht nur auf der Konsole), beide
+Läufe sind mit `ergebnisse/testergebnisse.csv` identisch. Nachzählen:
+`grep -rho "expect_[a-z]*(" befunde tests | wc -l` → 204 (zwei Gleichheitschecks der Korrekturen kamen
+nach Runde 2 hinzu).
 
 ## 2. Both-ways: unterscheidet jeder Befundtest?
 
@@ -55,7 +57,8 @@ python3 gegenpruefung/skripte/both_ways_auswerten.py
 Ein Lauf je ID und Modus (`orig` = unverändertes sicr, `patch` = Originalfunktion durch die
 Korrektur aus `verbesserungen/<ID>.R` ersetzt, `mutant` = offensichtlich falsche Funktion). Erwartet
 in `gegenpruefung/both_ways.csv` für alle 30 Zeilen: `failed_original = 0`, `failed_patch ≥ 1`,
-`diskriminiert = ja`, `mutation_testet = ja`.
+`diskriminiert = ja`, `mutation_testet = ja`. Die Skripte schreiben ihre Protokolle standardmäßig nach
+`.scratch/gegenpruefung_logs/` (gitignored) statt in die eingecheckten `gegenpruefung/logs/`.
 
 ## 3. Reproduktion jedes Befunds in einem Prozess
 
@@ -103,7 +106,7 @@ Erwartet: `E-F04`, `E-F05`, `E-V01` und das **Original** `indices_ok` liefern in
 (gültig, ohne `Index_re`, `Calendar_year` als `double`, unsortiert) dasselbe; die Zeilen
 „gleich gleich gleich“ belegen, dass keine der drei Fassungen das Originalverhalten ändert
 (`gegenpruefung/indices_varianten.txt`). Benchmarks in `ergebnisse/benchmarks.csv`, dreimal gelaufen
-(`logs/benchmark_1..3`): Faktoren als Spanne, nicht als Median.
+(`logs/benchmark_1..3`, Host-Protokolle und nicht eingecheckt): Faktoren als Spanne, nicht als Median.
 
 ## 6. Metriken
 
@@ -112,7 +115,8 @@ Rscript skripte/metriken.R /sicr
 ```
 
 Erwartet für `R/plots.R`: 1301 Codezeilen, Duplikatanteil 0,390; lintr 770 Meldungen
-(`logs/metriken_lintr.csv`), höchste Komplexität `sicr()` 53.
+(`logs/metriken_lintr.csv` ist ein Host-Protokoll und nicht eingecheckt; die abgeleiteten Tabellen liegen
+in `ergebnisse/`), höchste Komplexität `sicr()` 53.
 
 ## 7. Paper als Primärquelle
 
@@ -125,7 +129,7 @@ grep -il "anhang\|prüfpunkt\|checkliste" gegenpruefung/paper/*.txt    # leer
 ```
 
 Erwartet: das Inhaltsverzeichnis (S. 4–5) endet bei 3.2.9, die letzte Seite ist 58, es gibt keinen
-Anhang D und keine Prüf-Checkliste D.1–D.11.
+Anhang D und keine Prüf-Checkliste D.1–D.11. Die Seitenextrakte sind gitignored und nicht eingecheckt.
 
 ## Aufräumen
 

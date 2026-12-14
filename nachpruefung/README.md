@@ -19,3 +19,7 @@ Die drei Permutationstests in `wirkung.R` benutzen Seed 42. Von den 12
 Verbesserungen haben nur 8 eine `bench/`-Datei; die übrigen vier erhalten in
 `benchmarks_spanne.csv` den Faktor `NA` und in der Zusammenfassung `Laeufe = 0`.
 `f_f01_vignette.R` misst F-F01 am Backtesting-Beispiel der Vignette.
+
+Die Tests in `befunde/` enthalten zusätzlich Gleichheitschecks der Korrekturen
+D-F02/D-F03 (positionsbasierter Aufruf), A-F01 (Standardgrenzen) und D-F07
+(`index_year = last_orig_year`).

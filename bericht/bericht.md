@@ -19,7 +19,8 @@ Dirk Skowasch in Version 1.1.1 (Commit `c0ad2ad`), und zwar alle 83
 Funktionen. Maßstab war der DAV-Ergebnisbericht [„Stochastische
 Einzelschadenreservierung“ vom
 04.02.2025](https://aktuar.de/content/PDF/Fachwissen/2025-02-04_DAV_SV_EB_Stochastische_Einzelschadenreservierung.pdf).
-Gerechnet wurde ausschließlich in R 4.4.2.
+Die Rechnungen sind in R 4.4.2 umgesetzt; die Both-ways-Rohdaten aus
+Runde 2 wertet zusätzlich ein Python-Hilfsskript aus.
 
 - **Paperkonformität:** Das Verfahren ist im Kern so umgesetzt, wie der
   Bericht es beschreibt: Ziehung aus Pools je Abwicklungsjahr und
@@ -40,7 +41,7 @@ Gerechnet wurde ausschließlich in R 4.4.2.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 76 `test_that`-Blöcke mit 200 `expect_`-Aufrufen, alle
+- **Belege:** 76 `test_that`-Blöcke mit 204 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -244,8 +245,8 @@ fester Punktwert.
 
 Von den 76 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block) und 14
-Gleichheitstests in `tests/verbesserungen/`; sie enthalten zusammen 200
-`expect_`-Aufrufe (144 + 56); alle sind grün. Runde 2 hat alle 30 Fehler
+Gleichheitstests in `tests/verbesserungen/`; sie enthalten zusammen 204
+`expect_`-Aufrufe (148 + 56); alle sind grün. Runde 2 hat alle 30 Fehler
 both-ways geprüft (Original grün, Korrektur rot, Mutant rot). Runde 3
 wiederholte das mit eigenen Mutanten für eine Stichprobe von 10 Befunden
 (10/10 ok) und prüfte zusätzlich alle 12 Verbesserungen mit einem
@@ -360,14 +361,17 @@ abfragt und das Ergebnis schönen würde.
 
 ``` sh
 docker build -t aktuar-r:1 docker
-docker run --rm -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/tests_ausfuehren.R
-docker run --rm -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/benchmarks.R
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/umgebung.R
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/tests_ausfuehren.R
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/benchmarks.R
 git clone https://github.com/dskowasch/sicr /tmp/sicr && git -C /tmp/sicr checkout c0ad2ad
-docker run --rm -v "$PWD":/work -v /tmp/sicr:/sicr:ro -w /work aktuar-r:1 Rscript skripte/metriken.R
-docker run --rm -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/render.R
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -v /tmp/sicr:/sicr:ro -w /work aktuar-r:1 Rscript skripte/metriken.R
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/render.R
 ```
 
-Das Image enthält R 4.4.2, sicr 1.1.1 an Commit `c0ad2ad` und die
-verwendeten Pakete in festen Versionen des Posit-Snapshots von rocker.
-Die GitHub-Action [`r-tests.yml`](../.github/workflows/r-tests.yml)
-führt die Tests bei jedem Push aus.
+Das Image enthält R 4.4.2, sicr 1.1.1 an Commit `c0ad2ad` und
+installiert die R-Pakete beim Bau aus dem Paketstand, den das
+Basis-Image `rocker/r-ver:4.4.2` bereitstellt; die Paketversionen sind
+nicht zusätzlich im Dockerfile gepinnt. Die GitHub-Action
+[`r-tests.yml`](../.github/workflows/r-tests.yml) führt Tests,
+Wächterprüfungen und das Rendern bei jedem Push aus.
