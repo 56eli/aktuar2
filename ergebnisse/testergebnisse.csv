@@ -88,3 +88,9 @@
 "tests/methode/test-M2.R","M2: pool_diagnostics() passt zu den Pools und IBNR-Daten des Beispiels",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M2.R","M2: sicr_scenario_run() koppelt Realisationen ueber den Seed",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M2.R","M2: sicr_scenarios(), sicr_tornado() und sicr_scenario_grid()",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M3.R","M3: ultimate_backtest() berechnet Ultimate, BE und Kennzahl",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M3.R","M3: ultimate_backtest() auf den Beispieldreiecken",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M3.R","M3: actual_payments_matrix() summiert und fuellt fehlende Zellen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M3.R","M3: distribution_coverage() berechnet Ueberdeckung, PIT und CRPS",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M3.R","M3: Verteilungsabdeckung im Vignettenbeispiel (Reservierung 2022, Ist 2023)",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M3.R","M3: Eingaben werden geprueft",TRUE,FALSE,FALSE,FALSE

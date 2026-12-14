@@ -12,7 +12,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 |---|---|---|
 | M1 Verteilung und Risikomaße | **erster Schritt umgesetzt:** Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; äußerer Bootstrap und Szenario-Ensemble offen | `M1.R` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
-| M3 Backtesting, Ultimate, Verteilungsabdeckung | Vorschlag, offen | – |
+| M3 Backtesting, Ultimate, Verteilungsabdeckung | **erster Schritt umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Paketversionen/Drift-Hinweis offen | `M3.R` |
 | M4 Poolstabilität | Vorschlag, offen | – |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | Vorschlag, offen | – |
 | M6 Spätgroßschadenzahlen stochastisch | Vorschlag, offen | – |
@@ -157,7 +157,83 @@ G und die Indexannahmen; die vollständigen Tabellen und Parameterstände stehen
 Die Szenarien sind Sensitivitäten bei festen Pools bzw. neu gebauten Pools, keine
 Wahrscheinlichkeitsaussage; die Monte-Carlo-Zahl `n` ist klein und die Werte daher verrauscht.
 Offen bleiben die Kalibrierung der Szenariobreiten auf Realbestände und die Validierung der
-Poolstabilität (M3/M4).
+Poolstabilität (M4).
+
+## M3 — Backtesting auf gleicher Preisbasis, Verteilungsabdeckung
+
+`source("methode/M3.R")` lädt drei Funktionen:
+
+- **`ultimate_backtest(paid, reserved, benchmarks = NULL)`** erwartet Kalenderjahr-Dreiecke
+  (Zeilen Anfalljahre, Spalten Kalenderjahre; Zahlungen inkrementell, Reserven am Ende des
+  Spaltenjahres) einzeln oder als benannte Liste je Bestand (z. B. Schadenzahlungen, Renten,
+  RV-Anteile). Pro Bewertungsstichtag t wird
+  `Ultimate_t = kumulierte Zahlungen bis t + Best Estimate (Reserve) t` gebildet und daraus
+  `(Ultimate_t - Ultimate_{t-1}) / BE_{t-1}` berechnet; Zahlungen und Reserven müssen auf
+  derselben Preisbasis stehen. Die Kennzahl wird je Jahr mit `benchmark` (Skalar oder benannter
+  Vektor je Bestand), der eigenen Historie (laufender Mittelwert der bisherigen Kennzahlen) und
+  deren Abweichungen ausgewiesen; `summary` fasst Mittel/Median/Min/Max, Benchmark-Abstand und
+  die Zahl der Jahre über Benchmark bzw. eigener Historie je Bestand zusammen. Das erste
+  Bewertungsjahr hat keine Kennzahl; bei `BE_{t-1} = 0` bleibt sie `NA`.
+- **`actual_payments_matrix(claims_data, claim_ids, calendar_years, columns = "Cl_payment_cal")`**
+  baut die tatsächlichen nominalen Zahlungen je Schaden und Kalenderjahr (fehlende Zellen 0,
+  mehrere Datensätze je Zelle werden summiert) passend zu `sicr_series()`.
+- **`distribution_coverage(sim, actual, levels = c(0.5, 0.9, 0.95), groups = c("reserve_class", "origin_year", "dev_year"))`**
+  wertet ein 3D-Array aus `sicr_series()` (`drop_ibnr_claims = TRUE`, Dimensionen Schäden ×
+  Kalenderjahre × Realisationen) gegen die Ist-Matrix auf derselben Preisbasis aus. Je Zelle
+  (Schaden × beobachtetes Kalenderjahr) werden die empirische Intervallüberdeckung zentraler
+  Intervalle (einschließende Grenzen), der PIT (Mid-Rank `(Anteil < y + 0,5 · Anteil = y)`) und
+  der empirische CRPS über die Realisationen berechnet und je Reserveklasse
+  (`Exit_reserve_class`), Anfalljahr (`Origin_year`) und Abwicklungsjahr
+  (`Kalenderjahr - Large_since + 1`) sowie insgesamt gemittelt. Die Kennzahlen sind nach
+  Empfehlung getrennt für Schadenzahlungen, Renten, brutto und RV-Anteil auswertbar.
+
+Die **Benchmark-Herkunft** ist im Code und in `attr(..., "benchmark_origin")` festgehalten:
+9 % (KH-Bestände) bzw. 10 % (Feuer, Sach) nach DAV-Ergebnisbericht S. 22, 43, 49, dokumentiert
+in [`analyse/F_plots_backtesting.md`](../analyse/F_plots_backtesting.md) (F-H01). Der
+Beispielbestand ist keiner Sparte zugeordnet; im Beispielskript wird der Benchmark 10 % nur
+illustrativ gesetzt.
+
+### Messung auf den Beispieldaten
+
+Aufruf aus der Repo-Wurzel (R 4.3.3, sicr 1.1.1, 2026-12-14 UTC):
+
+```sh
+Rscript skripte/methode_m3.R minimal 10
+Rscript skripte/methode_m3.R full 2
+```
+
+Ultimate-Backtesting auf `all_claims_*_xmpl` und `all_annuities_*_xmpl` (Benchmark 10 %
+illustrativ; Werte gerundet):
+
+| Bestand | Bewertungsjahre | Kennzahljahre | Mittel | Median | Min | Max | über Benchmark | über eigener Historie |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `claims` | 1989–2023 | 34 | 0,363 | 0,197 | 0,052 | 2,330 | 33 | 0 |
+| `annuities` | 1989–2023 | 29 | 0,101 | 0,072 | −0,011 | 0,607 | 8 | 3 |
+
+Die vollständigen Zeitreihen stehen unter `ergebnisse/methode_m3_ultimate.csv` und
+`ergebnisse/methode_m3_ultimate_summary.csv`.
+
+Verteilungsabdeckung im Vignettenbeispiel (Reservierung 2022, Ist 2023, Seed 12345; jeweils
+777 bzw. 15 Zellen/Schäden; CRPS in der Einheit der Zahlungen):
+
+| Datensatz | n | Sicht | Abdeckung 50/90/95 % | PIT | CRPS | Laufzeit Serien |
+|---|---:|---|---|---:|---:|---:|
+| `minimal` | 10 | Schadenzahlungen | 0,733 / 0,800 / 0,800 | 0,517 | 11.378,6 | 10,25 s |
+| `minimal` | 10 | Renten | 0,867 / 0,867 / 0,867 | 0,567 | 279,5 | |
+| `minimal` | 10 | brutto | 0,667 / 0,733 / 0,733 | 0,547 | 11.632,2 | |
+| `minimal` | 10 | RV-Anteil | 0,800 / 0,800 / 0,800 | 0,350 | 1.427,5 | |
+| `full` | 2 | Schadenzahlungen | 0,550 / 0,595 / 0,600 | 0,501 | 13.140,4 | 14,08 s |
+| `full` | 2 | Renten | 0,874 / 0,875 / 0,875 | 0,491 | 664,9 | |
+| `full` | 2 | brutto | 0,524 / 0,568 / 0,574 | 0,494 | 13.462,0 | |
+| `full` | 2 | RV-Anteil | 0,543 / 0,546 / 0,548 | 0,335 | 3.791,0 | |
+
+Alle Sichten nutzen dieselben Realisationsseeds; der RV-Ist-Wert 2023 wird über `xl_cashflow()`
+aus den gezahlten Beträgen bestimmt. Die vollständigen Tabellen je Reserveklasse, Anfalljahr
+und Abwicklungsjahr stehen unter `ergebnisse/methode_m3_coverage_*_<datensatz>.csv`. Die
+Zahl `n` ist klein, die Abdeckung damit verrauscht und keine Kalibrierung auf Realbestände;
+die PIT-Werte um 0,5 zeigen keine grobe Einseitigkeit, die Renten-Abdeckung liegt angesichts
+der kleinen Stichprobe hoch. Offen bleiben die Zeitreihe der Kennzahlen über Paketversionen
+mit Drift-Hinweis sowie die Kalibrierung der Benchmarks auf eigene Bestände.
 
 ## Tests
 
@@ -167,4 +243,8 @@ Realisation, die Summen je Anfall- und Kalenderjahr, Reproduzierbarkeit über de
 `tests/methode/test-M2.R` prüft die Dummy-/Leer-/Dünn-Kennzeichnung und Zusammensetzung an
 einem synthetischen Pool, den Abgleich mit den Pools und IBNR-Daten des Beispiels, die
 Seed-Kopplung und Wiederherstellung der Sitzungs-Zufallsseed in `sicr_scenario_run()` sowie
-Tornado und Standardraster. Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.
+Tornado und Standardraster. `tests/methode/test-M3.R` prüft die Ultimate-Kennzahl und
+ihre Benchmark-/Historienvergleiche an einem analytischen Dreieck und den Beispieldreiecken,
+`actual_payments_matrix()`, Intervallüberdeckung/PIT/CRPS an einem synthetischen Ensemble
+sowie die Verteilungsabdeckung im Vignettenbeispiel (Reservierung 2022, Ist 2023). Der Testlauf
+ist in `skripte/tests_ausfuehren.R` eingebunden.
