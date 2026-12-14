@@ -33,7 +33,12 @@ M1 gehen über den Bericht hinaus.
 - **M2:** umgesetzt in [`methode/M2.R`](../methode/M2.R); Poolbesetzung und -zusammensetzung,
   Parameterstand und Szenario-/Tornado-Hülle mit gekoppelten Seeds, Messung in
   [`methode/README.md`](../methode/README.md).
-- **M3–M6:** Vorschläge, noch nicht umgesetzt.
+- **M3 (erster Schritt):** umgesetzt in [`methode/M3.R`](../methode/M3.R): Ultimate-Kennzahl
+  aus vorhandenen Dreiecken gegen Benchmark/eigene Historie und Verteilungsabdeckung
+  (Intervallüberdeckung, PIT/CRPS) aus `sicr_series()`; Messung im Vignettenbeispiel in
+  [`methode/README.md`](../methode/README.md). Die Zeitreihe über Bewertungsstichtage und
+  Paketversionen mit Drift-Hinweis bleibt offen.
+- **M4–M6:** Vorschläge, noch nicht umgesetzt.
 - **M7, M8:** zurückgestellt; sie hängen von Materialität (M7) bzw. Residualevidenz nach M1/M3 (M8)
   ab und sollen die Methode nur bei Bedarf erweitern.
 
@@ -145,6 +150,15 @@ Benchmark-Herkunft dokumentieren.
 
 **Grenzen.** Backtesting validiert die Vergangenheit, nicht die Zukunft, und braucht ausreichende
 Historie. Parameter dürfen nicht so lange an das Backtesting angepasst werden, bis es gut aussieht.
+
+**Stand.** Der erste Schritt ist in [`methode/M3.R`](../methode/M3.R) umgesetzt:
+`ultimate_backtest()` berechnet die Ultimate-Kennzahl aus vorhandenen Kalenderjahr-Dreiecken
+gegen Benchmark und eigene Historie je Bestand; `distribution_coverage()` wertet
+Intervallüberdeckung, PIT und CRPS aus `sicr_series()` je Reserveklasse, Anfalljahr und
+Abwicklungsjahr aus, `actual_payments_matrix()` baut die Ist-Zahlungen auf derselben nominalen
+Preisbasis. Beispiel- und Messlauf: `skripte/methode_m3.R`; Messung und Benchmark-Herkunft
+(9 % KH bzw. 10 % Feuer/Sach, S. 22, 43, 49) stehen in [`methode/README.md`](../methode/README.md).
+Offen bleibt die Zeitreihe der Kennzahlen über Paketversionen mit Drift-Hinweis.
 
 ### M4 — Poolstabilität: späte IBNR-Jahre bündeln, Mindestpoolgröße, gekürzte Historien nutzen
 
