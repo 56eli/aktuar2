@@ -1,0 +1,5 @@
+"variant","group_from","min_pool_size","n_dev_years","n_groups","n_groups_multi_dev","n_groups_nonempty","n_groups_empty","n_groups_below_min","pool_n_min_nonempty","pool_n_median_nonempty","pool_n_max","n_pool_claims","n_expected_claims","sample_n_min_expected","sample_n_median_expected","sample_n_max_expected","n_excluded_by_origin"
+"baseline",NA,NA,34,34,0,15,19,NA,1,2,42,98,43,1,2,42,0
+"group_from_7",7,NA,34,6,1,6,0,NA,5,12,42,98,43,5,19,42,11
+"min_pool_size_5",NA,5,34,8,3,8,0,0,5,7.5,42,98,43,5,6,42,0
+"group_from_7_min_pool_size_5",7,5,34,6,1,6,0,0,5,12,42,98,43,5,19,42,11

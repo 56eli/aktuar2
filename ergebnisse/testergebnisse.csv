@@ -94,3 +94,5 @@
 "tests/methode/test-M3.R","M3: distribution_coverage() berechnet Ueberdeckung, PIT und CRPS",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M3.R","M3: Verteilungsabdeckung im Vignettenbeispiel (Reservierung 2022, Ist 2023)",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M3.R","M3: Eingaben werden geprueft",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M4.R","M4: ibnr_pool_groups() gruppiert spaete und duenne IBNR-Pools",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M4.R","M4: sicr_pool_stability() entspricht sicr() und nutzt gruppierte Pools",TRUE,FALSE,FALSE,FALSE
