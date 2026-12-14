@@ -1,0 +1,283 @@
+# Empfehlungen zur Weiterentwicklung der Methode
+
+Gegenstand ist die **Skowasch-Methode** der stochastischen Einzelschadenreservierung, wie sie der
+DAV-Ergebnisbericht [„Stochastische Einzelschadenreservierung“ vom 04.02.2025](https://aktuar.de/content/PDF/Fachwissen/2025-02-04_DAV_SV_EB_Stochastische_Einzelschadenreservierung.pdf)
+beschreibt und wie sie in `sicr` 1.1.1 (Commit `c0ad2ad`) umgesetzt ist.
+
+Dieses Dokument ergänzt die Befund- und Korrekturliste in
+[`bericht/bericht.md`](../bericht/bericht.md) und [`verbesserungen/`](../verbesserungen/) um
+**methodische** Vorschläge: was die Methode selbst robuster oder aussagekräftiger machen würde.
+Es sind keine neuen Befunde. Voraussetzung für jede Messung einer methodischen Änderung bleibt, dass
+die acht hohen Befunde (D-F07, A-F01, E-F01, B-F01, C-F03, D-F03, E-F02, F-F01) sowie C-F05 und D-F01
+behoben oder über die Korrekturen abgefangen sind; sonst misst man Methodenänderungen auf verzerrten
+Ergebnissen. Die Vorschläge sind Empfehlungen (oc1), keine Zusage des DAV-Berichts.
+
+## Bewertungsmaßstab
+
+- **Wert:** erwarteter Gewinn für Best Estimate, Verteilung und Risikomaße, Brutto/Netto- und
+  RV-Sicht, Robustheit bei dünner Datenlage oder Validierbarkeit.
+- **Aufwand:** Modellierungs-, Daten- und Implementierungsaufwand.
+- **Best Value:** hoher Wert bei niedrigem oder mittlerem Aufwand, möglichst aufbauend auf
+  vorhandenen Simulations- oder Poolobjekten.
+
+Die Einstufungen sind qualitativ aus dem DAV-Bericht und dem Prüfbericht abgeleitet und nicht an
+Realbeständen gemessen. Mehrere Vorschläge greifen ausdrücklich im Bericht genannte Punkte auf
+(M1 Verteilungsausgabe, M3–M6 sowie M7 AAD/AAL); M2, M8 und die getrennte Parameterunsicherheit in
+M1 gehen über den Bericht hinaus.
+
+## Übersicht (Best Value zuerst)
+
+| Rang | Stufe | Empfehlung | Wert | Aufwand | Kernbeleg |
+|---:|---|---|---|---|---|
+| 1 | Sofort | **M1 Verteilung und Risikomaße ausweisen, Unsicherheitsquellen trennen** | hoch | niedrig–mittel | Paper 3.2.2, S. 55; `R/sicr.R:266-281, 535-540` |
+| 2 | Sofort | **M2 Pool- und Parameterdiagnostik als Pflichtausgabe** | hoch | niedrig | Paper 3.2.3–3.2.6, S. 55–57; 2.4.2, S. 14 |
+| 3 | Sofort | **M3 Backtesting auf gleicher Preisbasis, Ultimate und Verteilungsabdeckung** | hoch | niedrig–mittel | Paper 3.1, S. 22/43/49; `F-H01`, `F-F01` |
+| 4 | Sofort/Kern | **M4 Poolstabilität: späte IBNR-Jahre bündeln, Mindestpoolgröße, gekürzte Historien nutzen** | hoch | niedrig–mittel | Paper 2.4.4, S. 15–16; 2.4.5, S. 16; 3.2.7, S. 57; `C-H03` |
+| 5 | Kern | **M5 Nachlauf kalibrieren, Renten-Nachlauf trennen, Langlebigkeit stressen** | hoch | mittel | Paper 2.4.4, S. 14–16; 3.2.3, S. 56; 3.2.7, S. 57; `R/sicr.R:475-487` |
+| 6 | Kern | **M6 Spätgroßschadenzahlen stochastisch modellieren** | hoch für Verteilung/RV | mittel | Paper 2.4.5, S. 16; `R/ibnr.R:189-201` |
+| 7 | Bedingt | **M7 AAD/AAL und weitere RV-Konstrukte bei Materialität** | hoch, wo relevant | mittel–hoch | Paper 2.6.3, S. 18–19; `C-H05`, `E-F07` |
+| 8 | Bedingt/später | **M8 Gemeinsame Kalenderjahr-Schocks und Abhängigkeit zwischen Schäden** | mittel–hoch | mittel–hoch | Paper 3.2.5, S. 56–57; 3.2.9, S. 58; 2.4.5, S. 16 |
+
+## Die Empfehlungen im Einzelnen
+
+### M1 — Verteilung und Risikomaße ausweisen, Unsicherheitsquellen trennen
+
+**Heute.** Der DAV-Bericht stellt die Simulationsverteilung als Grundlage für Konfidenzintervalle und
+VaR dar (3.2.2, S. 55). `sicr()` mittelt dagegen alle Realisationen zu Erwartungswerten
+(`R/sicr.R:535-540`) und gibt nur einen Standardfehler des Mittelwerts aus (`R/sicr.R:266-281,
+609-610`); Quantile, VaR/TVaR oder eine Verteilungsausgabe fehlen (siehe auch
+[`analyse/E_ausgabe_pruefungen.md`](E_ausgabe_pruefungen.md)). Zudem ist die Monte-Carlo-Verteilung
+eine **Prozess-/Sampling-Unsicherheit bei festen Pools, Parametern und Modell**. Parameterunsicherheit
+(Poolzusammensetzung, G, M, T, Reserveklassen, Indexierung, Historienfenster) und Modellunsicherheit
+sind darin nicht enthalten; bei dünnen Pools und im Nachlauf unterschätzt eine reine
+Prozessverteilung die Reserveunsicherheit und den Risikomargenbedarf.
+
+**Empfehlung.**
+1. Die Simulation Realisation für Realisation auswerten: Summen je Realisation (brutto, netto,
+   zediert und nach Schadengruppen/Anfalljahren) sowie Quantile, VaR/TVaR auf festgelegten Niveaus und
+   die Wahrscheinlichkeit einer Unterdeckung ausgeben. Den Monte-Carlo-Fehler der Quantile mitberichten.
+2. Parameter- und Modellunsicherheit getrennt quantifizieren: äußere Bootstrap-/Resampling-Schleife
+   über historische Schäden (Pools und Anzahlen neu schätzen) sowie ein Szenario-Ensemble über G, M, T,
+   Reserveklassen, Indexierung und Historienfenster. Die Komponenten getrennt ausweisen, nicht
+   stillschweigend zu einer Zahl addieren.
+
+**Erster Schritt.** Einen optionalen Rückgabeweg für die Realisationsvektoren (`gross_results`,
+`reinsurance_results`, Summen je Kalenderjahr/Anfalljahr) in `sicr()` oder einer dünnen Hülle
+ergänzen, daraus Quantile/VaR/TVaR berechnen und Laufzeit sowie Speicherbedarf auf den Beispieldaten
+messen. Die äußere Bootstrap-Schleife folgt als zweiter Schritt, sobald die Verteilungsausgabe
+(M1) und M3 stehen.
+
+**Grenzen.** Die äußere Schleife ist teurer und braucht eine klare Resampling-Einheit (Schaden oder
+Kalenderjahr); die Ergebnisse sind ohne ausreichende Simulationszahl selbst verrauscht.
+
+### M2 — Pool- und Parameterdiagnostik als Pflichtausgabe
+
+**Heute.** Der Bericht nennt die Parameterwahl besonders herausfordernd und verlangt, jeden
+Parameter einer Sensitivitätsanalyse zu unterziehen (3.2.6, S. 57); die Einteilung in Reserveklassen
+bezeichnet er als größte Herausforderung (2.4.2, S. 14). Außerdem empfiehlt er, die
+Zusammensetzung des Bestands und die Repräsentativität der Pools zu prüfen (3.2.3, S. 55–56; 3.2.4,
+S. 56). `sicr` prüft Eingaben, liefert aber keine systematische Diagnose von Poolgrößen,
+leeren oder aufgefüllten Zellen, Zusammensetzung oder Parameterempfindlichkeit. Leere Pools werden mit
+einer Dummy-Nullzeile gefüllt (`R/generate_pools.R:86-89, 122-125`), was eine Punktmasse bei 0 erzeugt
+und in den Diagnosen sichtbar sein sollte.
+
+**Empfehlung.** Ein standardmäßig mitlaufender, maschinenlesbarer Diagnose- und Sensitivitätsbericht:
+1. Poolbesetzung je Abwicklungsjahr und Reserveklasse inklusive Nachlauf- und IBNR-Pools, mit
+   Kennzeichnung dünn besetzter Zellen, Dummy-Zeilen und effektiver Stichprobengröße.
+2. Zusammensetzung der Pools: Zahlungsarten, Rate neuer Renten, Alter/Geschlecht soweit vorhanden,
+   Historienfenster, Ausreißergrenzen, Klassengrenzen und Indexjahr.
+3. Automatisierte Tornado-/Szenarioanalyse über G, M, T, Reserveklassen, Historienfenster,
+   Indexannahmen und Ausreißergrenzen bei gleichem Seed und gekoppelten Zufallszahlen.
+4. Versionierte Ablage der gewählten Parameter und der Datengrundlage.
+
+**Erster Schritt.** Die Pooltabelle aus den vorhandenen Poolobjekten und `large_claims_list` ohne
+neue Simulation aufbauen, im Beispielbericht ausgeben und gegen die bestehenden Guard-/Testmuster
+absichern. Die Szenario-Hülle um `sicr()` kommt danach.
+
+**Grenzen.** Diagnosen ersetzen keine Modellentscheidung; sie machen dünne Stellen und
+Parameterabhängigkeit sichtbar, beseitigen sie aber nicht.
+
+### M3 — Backtesting auf gleicher Preisbasis, Ultimate und Verteilungsabdeckung
+
+**Heute.** Das Cashflow-Backtesting ist vorhanden, vergleicht aber in zwei Funktionen nominale
+Erwartung mit indexiertem Ist-Wert (`F-F01`, Korrektur in `verbesserungen/F-F01.R`; das ist
+Voraussetzung). Das im Bericht beschriebene Ultimate-Backtesting gegen die Benchmarks 9 % bzw. 10 %
+(S. 22, 43, 49; Checkliste D.10.3) fehlt im Paket (`F-H01`). Die Quantilsbänder werden gezeichnet
+(`R/plots.R:1233, 1460`), aber nicht formal auf Abdeckung oder Kalibrierung geprüft. Der Bericht nennt
+das Backtesting ausdrücklich als wesentlichen Vorteil der Einzelschadensicht (1.4, S. 9).
+
+**Empfehlung.** Ein standardisiertes rollierendes Backtesting mit drei Teilen:
+1. Ultimate-Backtesting mit \((Ultimate_t - Ultimate_{t-1})/BE_{t-1}\) gegen Benchmark und eigene
+   Historie je Bestand.
+2. Verteilungsabdeckung statt nur Punktfehler: empirische Überdeckung der simulierten Intervalle,
+   PIT/CRPS je Reserveklasse, Anfalljahr und Abwicklungsjahr.
+3. Zeitreihe der Kennzahlen über Bewertungsstichtage und Paketversionen mit Drift-Hinweis.
+
+Alle Vergleiche auf derselben Preisbasis und getrennt für Schadenzahlungen, Renten und RV-Anteile.
+
+**Erster Schritt.** Eine Funktion für die Ultimate-Kennzahl aus vorhandenen Dreiecken sowie eine
+Abdeckungsauswertung aus `sicr_series()`-Ergebnissen ergänzen; im Vignettenbeispiel testen und die
+Benchmark-Herkunft dokumentieren.
+
+**Grenzen.** Backtesting validiert die Vergangenheit, nicht die Zukunft, und braucht ausreichende
+Historie. Parameter dürfen nicht so lange an das Backtesting angepasst werden, bis es gut aussieht.
+
+### M4 — Poolstabilität: späte IBNR-Jahre bündeln, Mindestpoolgröße, gekürzte Historien nutzen
+
+**Heute.** Der Bericht erlaubt ausdrücklich, bei wenigen bekannten Spätgroßschäden spätere
+Abwicklungsjahre zusammenzufassen (2.4.5, S. 16); `sicr` baut dagegen je Abwicklungsjahr einen eigenen
+IBNR-Pool (`R/ibnr.R:287-299`) und `C-H03` hält fest, dass die optionale Bündelung fehlt. Dünne
+Pools erhöhen die Sampling-Varianz; leere Pools werden nur mit einer Nullzeile aufgefüllt
+(`R/generate_pools.R:86-89, 122-125`). Der Bericht warnt vor zu kleinen Pools und zu wenig Daten im
+Nachlauf (2.4.4, S. 15–16; 3.2.4, S. 56) und schlägt vor, Schadenjahre mit gekürzter Historie
+einzubeziehen und das Jahr des Großwerdens aus den vollständigen Jahrgängen zu schätzen (3.2.7,
+S. 57).
+
+**Empfehlung.**
+1. Späte IBNR-Abwicklungsjahre und optional dünne Pretail-/Nachlaufklassen unterhalb einer
+   dokumentierten Mindestbesetzung bündeln.
+2. Eine Mindestpoolgröße mit Pooling oder Shrinkage zu benachbarten Abwicklungsjahren/Klassen
+   einführen, statt sich allein auf Dummy-Nullzeilen zu verlassen; die Nullmasse bei leeren Pools
+   explizit ausweisen oder modellieren.
+3. Schäden mit gekürzter Historie gemäß 3.2.7 einbeziehen, wenn das Jahr des Großwerdens über das
+   Modell der vollständigen Jahrgänge schätzbar ist.
+
+Die Schwellen und Bündelungen sind Parameter, die in M2 sichtbar und in M3 validiert werden.
+
+**Erster Schritt.** Optionale Schwellen `min_pool_size`/Gruppierung später Abwicklungsjahre in der
+IBNR-Poolbildung testen und die Wirkung auf Poolgrößen, Best Estimate und Verteilung im Beispiel
+zeigen; danach die Historien-Erweiterung nach 3.2.7 prüfen.
+
+**Grenzen.** Bündeln und Shrinkage verändern die Homogenität der Pools; der Gewinn muss gegen
+mögliche Verzerrung durch Backtesting und Sensitivität abgewogen werden.
+
+### M5 — Nachlauf kalibrieren, Renten-Nachlauf trennen, Langlebigkeit stressen
+
+**Heute.** Der Nachlauf ist im langabwickelnden Personengeschäft die größte Unbekannte (3.2.7,
+S. 57). Die Methode nimmt einen linearen Abfall zum festen T für alle Schäden und Klassen an
+(2.4.4, S. 14–16). Bei neuen Renten wird der gesamte 130-jährige Renten-Cashflow mit dem einen
+`tail_factor` des Entstehungsjahres multipliziert (`R/sicr.R:475-487`); die Analyse
+[`A_kernsimulation.md`](A_kernsimulation.md) hält als Verdacht fest, dass länger laufende vereinbarte
+Renten damit zu stark gekürzt werden, obwohl der Bericht sie länger berücksichtigen will (S. 20, 29,
+37). Außerdem weist der Bericht darauf hin, dass die historisch steigende Lebenserwartung zu einer
+Unterschätzung führen kann und Sensitivitäten bzw. Anpassungen von Sterbetafel/Alter nötig sein
+können (3.2.3, S. 56).
+
+**Empfehlung.**
+1. M, T, Nachlaufkrümmung und Tail-Faktoren je Klasse explizit anhand von Nachlaufdiagnosen und
+   externen Benchmarks kalibrieren; eine nichtlineare oder datenangepasste Nachlaufform als Option
+   anbieten, aber nicht als Default ohne Validierung. Eine Standard-Tail-Sensitivität ist Pflicht.
+2. Vereinbarte Renten nach Anerkennung mit ihrer eigenen Sterblichkeit und ihrem eigenen
+   Auszahlungsverlauf führen, statt den gesamten Rentenstrom mit einem einzigen Tail-Faktor des
+   Anerkennungsjahres zu skalieren; getrennte Tail-Behandlung für Schadenzahlungen und Renten prüfen.
+3. Langlebigkeitsstress ermöglichen: Generationstafel oder Altersverschiebung/Sterbetafel-Szenario
+   über die vorhandenen `mortality`-/`age_shift`-Strukturen, mit ausgewiesener Wirkung auf Best
+   Estimate und RV-Anteil.
+
+**Erster Schritt.** Den Verdacht zum Renten-Nachlauf mit einem vollständigen Rentenbeispiel in einem
+Test prüfen (bisher unbelegt) und parallel eine Szenario-Hülle für M/T/Tail-Form und
+Sterblichkeitstrend bauen; die Wirkung im Vignettenbeispiel berichten.
+
+**Grenzen.** Zusätzliche Tail-Parameter erhöhen die Modellwahl; Defaults sollten paperkonform bleiben;
+Abweichungen nur dokumentiert und sensitivitätsgeprüft.
+
+### M6 — Spätgroßschadenzahlen stochastisch modellieren
+
+**Heute.** Der Bericht bezeichnet eine stochastische Erweiterung der deterministischen
+Erwartungswerte für Spätgroßschäden als möglich (2.4.5, S. 16). `sicr` rundet die erwartete Anzahl
+deterministisch (`R/ibnr.R:189-201`) und sampelt nur die Schadenhöhe; Anzahlunsicherheit, Null- oder
+Mehrfachschäden je Jahr fehlen in der Verteilung. Das verengt Quantile und RV-Spitzen, besonders wenn
+der IBNR-Anteil materiell oder die späten Pools klein sind.
+
+**Empfehlung.** Eine Zählschicht um die additiven Erwartungswerte legen, zum Beispiel Poisson- oder
+Negativ-Binomial-Modell mit Exposure-Offset und Abwicklungsjahreffekten oder ein nichtparametrischer
+Bootstrap der additiven Faktoren/Residuen. Überdispersion prüfen; Erwartungswert und Streuung getrennt
+ausweisen und die deterministische Fassung als Vergleichsfall behalten. Anschließend je Realisation
+Anzahl ziehen und die Höhe wie bisher aus den IBNR-Pools sampeln.
+
+**Erster Schritt.** Einen Prototyp um die vorhandene Erwartungsmatrix bauen, der den Mittelwert nahe
+der deterministischen Anzahl hält und die Verteilung verbreitert; Wirkung auf Quantile und
+RV-Anteil im Beispiel mit gesetzter Priorität (z. B. 500 Tsd.) messen.
+
+**Grenzen.** Bei kleinen Anzahlen sind Trend- und Überdispersionsschätzung instabil; ohne
+ausreichende Daten sollte die Zählschicht auf die deterministische Anzahl schrumpfen oder optional
+bleiben. Der Mittelwert darf sich nicht unbemerkt verschieben.
+
+### M7 — AAD/AAL und weitere RV-Konstrukte bei Materialität
+
+**Heute.** Der Bericht hält fest, dass AAD/AAL grundsätzlich berücksichtigt werden können (2.6.3,
+S. 18–19); `sicr` implementiert sie nicht (dokumentiert, `C-H05`), und die Korrektur zu `E-F07`
+weist RV-Datensätze mit AAD/AAL-Spalten ausdrücklich ab. Für Bestände mit solchen Verträgen sind
+Netto- und RV-Sicht systematisch falsch. Ereignis-XLs sind ebenfalls möglich und können in der
+Bruttosicht zusammengefasst werden; (proportionale) fakultative Abgaben und Summenexzedenten sind
+ebenfalls möglich, aber deutlich komplexer (2.6.3, S. 19).
+
+**Empfehlung.** Zuerst den Vertragsbestand inventarisieren und die Materialität je Konstrukt
+bestimmen. Nur bei Materialität implementieren: AAD/AAL und Ereignis-XL als **simulationsweite
+Aggregat-Schicht** je Kalenderjahr/Vertrag über die Pfade (weil sie schadenübergreifend wirken),
+während der Kern je Schaden unverändert bleibt. Fakultative Abgaben/Summenexzedenten nur mit der im
+Bericht beschriebenen Vereinfachung und ausdrücklicher Anwendbarkeitsprüfung oder außerhalb des Modells
+führen. Sonst die klare Abgrenzung/Fehlermeldung beibehalten.
+
+**Erster Schritt.** Vertragsarten und Materialität erfassen, das Datenmodell für eine Aggregat-Schicht
+(z. B. Kalenderjahr, Wiederauffüllungen) festlegen und einen AAD/AAL-Fall gegen eine Handrechnung
+testen.
+
+**Grenzen.** Pfadabhängige Aggregateigenschaften brechen die bisherige Unabhängigkeit je Schaden und
+erhöhen die Komplexität deutlich; ohne wesentliche Verträge ist der Nutzen gering.
+
+### M8 — Gemeinsame Kalenderjahr-Schocks und Abhängigkeit zwischen Schäden
+
+**Heute.** Das Sampling zieht jeden Schadenpfad unabhängig; innerhalb eines Schadens bleiben Zahlung,
+Klassenwechsel und Rente korrekt gekoppelt (Paper 3.2.9, S. 58). Gemeinsame Schocks über Schäden
+hinweg – Rechtsänderungen, Inflation, Gerichts- oder Bearbeitungstrends – sind nicht modelliert; der
+Bericht nennt außerdem Restabhängigkeit zwischen Zahlungsstand und Folgejahreszahlung (3.2.5,
+S. 56–57) und „events not in data“ (2.4.5, S. 16). Für aggregierte Quantile, VaR und Risikomargen
+verengt Unabhängigkeit die Verteilung.
+
+**Empfehlung.** Nach M1/M3 prüfen, ob Backtesting-Residuen gemeinsame Kalenderjahr-Effekte zeigen.
+Falls ja, einen sparsamen gemeinsamen Faktor ergänzen, etwa einen Kalenderjahr-Inflations-/Trendschock
+aus historischen Residuen oder einen Block-Bootstrap nach Kalender-/Anfalljahr; zusätzlich explizite
+Stressszenarien/ENID-Overlay für Rechtsänderungen. Für den Zahlungsstand zuerst eine diagnostische
+Prüfung machen, bevor feinere Pools gebildet werden.
+
+**Erster Schritt.** Residualkorrelation über Schäden und Kalenderjahre auf den verfügbaren Daten
+messen und einen gemeinsamen Inflations-/Trendschock prototypisch auf die Beispielpfade legen; die
+Wirkung auf Quantile und RV-Spitze berichten.
+
+**Grenzen.** Die Identifikation braucht viele Schäden und Jahre; als optionale Sensitivität führen,
+nicht als Default, und nicht an einzelnen Kalenderjahren überanpassen.
+
+## Bewusst zurückgestellt (nicht zuerst)
+
+- **Multivariate Verteilungen statt Sampling:** Der Bericht sieht die Parametrisierung als in der
+  Praxis nicht realisierbar an, weil die Abhängigkeiten zwischen Zahlung, Klassenwechsel und Rente
+  sonst verloren gehen (3.2.9, S. 58). Kein Ersatz für das Sampling.
+- **Volle biometrische oder Zahlungsstands-Schichtung:** Der Bericht hält beides für datenhungrig;
+  feinere Pools senken die statistische Belastbarkeit (3.2.3, S. 56; 3.2.5, S. 56–57). Zuerst
+  Diagnose (M2), Schichtung nur bei ausreichend großen Pools.
+- **Aufteilung der Zahlung im Jahr des Großwerdens:** Der Bericht nennt die feinere Aufteilung als
+  mögliche Verbesserung, hat sie aber nicht getestet und im langabwickelnden Bereich als wenig
+  wirksam eingeordnet (2.2, S. 12). Nachrangig.
+- **Aufwendige fakultative/Summenexzedenten-Modelle** ohne nachgewiesene Materialität (2.6.3,
+  S. 19; siehe M7).
+- **Neue Nachlauf-Extrapolation ohne Validierung:** erst Kalibrierung, Sensitivität und Backtesting
+  (M3/M5), dann eine datenangepasste Form.
+
+## Offene methodische Fragen vor dem Ausbau
+
+- **C-H01 (Verdacht, unbelegt):** Der Cashflow der Sonderschäden wird in `compute_special_claims()`
+  nicht auf die Auszahlungsjahre indexiert, obwohl 2.1 (S. 10) die Hochrechnung aller Zahlungen auf
+  das Auszahlungsjahr verlangt. Vor einer methodischen Erweiterung klären, ob die Doku
+  („The sum is the desired best estimate“) die Gegenlesart stützt oder ob eine Lücke besteht.
+- **Nachlauf auf indexiertem vs. nominalem Niveau:** Die Analyse
+  [`A_kernsimulation.md`](A_kernsimulation.md) merkt an, dass die lineare Nachlaufskalierung auf
+  indexierten Beträgen erfolgt, die Paperformel aber auf Zahlungsbeträgen formuliert ist. Klären, ob
+  die Abweichung bei Inflation gewollt und zu dokumentieren ist.
+
+## Grenzen dieser Liste
+
+Die Priorisierung ist eine qualitative Einschätzung aus Paper, Code und Prüfbericht; sie ist nicht
+an einem Realbestand gemessen und ersetzt keine Machbarkeits- oder Nutzenmessung. Die Zahlen zu
+Befunden und Wirkungen stehen im [`bericht/bericht.md`](../bericht/bericht.md); die Umsetzung der
+vorhandenen Korrekturen in [`verbesserungen/README.md`](../verbesserungen/README.md).

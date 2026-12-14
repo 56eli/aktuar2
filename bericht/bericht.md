@@ -402,6 +402,16 @@ abfragt und das Ergebnis schönen würde.
   für den Paketautor steht in
   [`gegenpruefung/upstream.md`](../gegenpruefung/upstream.md).
 
+### Für die Weiterentwicklung der Methode
+
+Eine priorisierte Liste methodischer Verbesserungen (Best Value zuerst)
+steht in
+[`analyse/empfehlungen_methode.md`](../analyse/empfehlungen_methode.md):
+Verteilung und Risikomaße, Pool- und Parameterdiagnostik, Backtesting,
+Poolstabilität mit gekürzten Historien, Nachlauf und Renten,
+stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsame
+Kalenderschocks.
+
 ## Grenzen der Prüfung
 
 - Die Befunde gelten für sicr 1.1.1 (Commit `c0ad2ad`). Neuere Versionen
