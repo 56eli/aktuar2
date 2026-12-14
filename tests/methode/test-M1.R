@@ -39,7 +39,9 @@ baue_minimal_beispiel <- function() {
       indices = indices,
       history = generate_history_per_claim(extended, "Cl_payment_cal",
                                            first_orig_year, last_orig_year),
-      reinsurance = reinsurance_xmpl
+      reinsurance = reinsurance_xmpl,
+      exposure = exposure_xmpl,
+      years_for_ibnr_pools = 2014:2023
    )
 }
 
@@ -53,6 +55,8 @@ test_that("M1: sicr_realisations() entspricht sicr(n = 1) je Realisation", {
                   last_orig_year = b$last_orig_year,
                   pools = b$pools, indices = b$indices,
                   history = b$history, reinsurance = b$reinsurance,
+                  exposure = b$exposure,
+                  years_for_ibnr_pools = b$years_for_ibnr_pools,
                   seed = 77L, progress = FALSE, summary = FALSE)
 
    expect_equal(r$n, 2L)
@@ -73,6 +77,22 @@ test_that("M1: sicr_realisations() entspricht sicr(n = 1) je Realisation", {
    expect_equal(unname(rowSums(r$by_calendar_year$gross)), r$totals$gross)
    expect_equal(unname(rowSums(r$by_calendar_year$ceded)), r$totals$ceded)
    expect_equal(unname(rowSums(r$by_calendar_year$net)), r$totals$net)
+
+   # Anfalljahre: Labels und Werte inklusive IBNR-Zeilen
+   ibnr_list <- attr(direkt, "ibnr_list")
+   expect_true(NROW(ibnr_list) > 0L)
+   row_origins <- c(as.integer(b$large_claims_list$Origin_year),
+                    as.integer(ibnr_list$Origin_year))
+   expect_equal(length(row_origins), NROW(direkt))
+   expect_equal(colnames(r$by_origin_year$gross),
+                as.character(sort(unique(row_origins))))
+   erwartet_gross <- tapply(rowSums(direkt[, , "Gross_sum"]), row_origins, sum)
+   erwartet_ceded <- tapply(rowSums(direkt[, , "Reinsurance_sum"]),
+                            row_origins, sum)
+   expect_equal(unname(r$by_origin_year$gross[1, names(erwartet_gross)]),
+                unname(as.numeric(erwartet_gross)))
+   expect_equal(unname(r$by_origin_year$ceded[1, names(erwartet_ceded)]),
+                unname(as.numeric(erwartet_ceded)))
 
    # Kalendersummen der ersten Realisation stimmen mit sicr()-Matrix ueberein
    expect_equal(unname(colSums(direkt[, , "Gross_sum"])),
