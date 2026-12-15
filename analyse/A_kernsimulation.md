@@ -2,7 +2,7 @@
 
 Dateien: `sicr.R` (861 Zeilen), `sampling_preparation.R` (188 Zeilen), `generate_pools.R` (229 Zeilen) · Funktionen: 6
 
-Die Dateinamen und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf den Quellcode von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
+Die Dateinamen, Vignettenverweise und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf Quellcode und Vignette von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
 
 ## Überblick
 

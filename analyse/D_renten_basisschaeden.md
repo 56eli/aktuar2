@@ -2,7 +2,7 @@
 
 Dateien: `annuity_functions.R` (367 Zeilen), `small_claims.R` (626 Zeilen), `small_claims_future_annuities.R` (342 Zeilen) · Funktionen: 16
 
-Die Dateinamen und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf den Quellcode von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
+Die Dateinamen, Vignettenverweise und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf Quellcode und Vignette von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
 
 ## Überblick
 annuity_functions.R setzt die anerkannten Renten (2.4.6) und die zukünftigen Verrentungen aus Pools (2.4.7) um: getrennte Matrizen für vereinbarte Zahlungen und Sterblichkeit, danach deterministische oder stochastische Abwicklung mit zufälligem Sterbejahr. small_claims.R enthält die deterministische Basisschadenreservierung (Chain-Ladder, Pattern, Tail, Best Estimate, Cashflow) sowie die Zusammenführung in `compute_small_claims()` (2.3.1). small_claims_future_annuities.R schätzt den künftigen Rentenanteil der Basisschäden additiv über historische Anerkennungen und eine Durchschnittsrente (2.3.2). Die Rentenlogik ist im Kern paperkonform; gefunden wurden ein um ein Lebensjahr zu junges Sterbealter bei bekannten Renten (D-F01), zwei Fehler im Rückversicherungszweig von `compute_small_claims()` (D-F02, D-F03), drei Ein-Jahres-/Randfallabstürze (D-F04, D-F05, D-F06) und eine Indexjahrabhängigkeit der künftigen Basisrenten (D-F07). Die Basisschadenmethodik selbst ist sauber umgesetzt; die wichtigsten Verbesserungen betreffen Vektorisierung (D-V01, D-V02).

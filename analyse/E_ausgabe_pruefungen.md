@@ -2,7 +2,7 @@
 
 Dateien: `aggregate_large_claims_results.R` (207 Zeilen), `Excel_Output.R` (308), `data_checks.R` (760), `data.R` (313, nur Datendokumentation) · Funktionen: 14
 
-Die Dateinamen und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf den Quellcode von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
+Die Dateinamen, Vignettenverweise und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf Quellcode und Vignette von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
 
 ## Überblick
 

@@ -101,7 +101,7 @@ Die Matrix prüft das R-Paket sicr 1.1.1 gegen eine eigene Prüf-Checkliste D.1�
 | D.11.1 | G, M, T, Klassen, Historienlänge, Ausschlüsse, Indexreihe und Indexjahr dokumentieren (S. 57) | `prepare_data()`; `generate_pools()`; `add_transition_factor()`; `generate_claims_list()`; Vignette `vignettes/sicr.Rmd:145-166, 304, 417-421` | konform | – | – |
 | D.11.2 | Behandlung von Renten, Sonderschäden, Spätgroßschäden und Basisschäden dokumentieren (S. 13, 16–18) | `generate_annuity_probabilities()`; `compute_special_claims()`; `prepare_ibnr()`; `compute_small_claims()` | konform | C-H03 | – |
 | D.11.3 | RV-Programm und verwendete Vereinfachungen dokumentieren (S. 18–19) | `xl_cashflow()`; Dokumentation von `reinsurance_xmpl` | konform | C-H05 | – |
-| D.11.4 | Backtesting- und Sensitivitätsergebnisse je Bestand dokumentieren (S. 20–54) | Keine Ergebnissammlung im Paket; nur Backtesting-Funktionen `backtesting_1y_per_reserve_class()`, `backtesting_multiyears()` | kein Paperbezug | – | Das Paper enthält kein Wort „Dokumentation“; eine Ergebnissammlung je Bestand ist im Paper nicht geregelt, also weder Paket- noch Anwenderpflicht aus dem Paper. |
+| D.11.4 | Backtesting- und Sensitivitätsergebnisse je Bestand dokumentieren (S. 20–54) | Keine Ergebnissammlung im Paket; nur Backtesting-Funktionen `backtesting_1y_per_reserve_class()`, `backtesting_1y_per_origin_year()`, `backtesting_1y_single_per_dev_year()`, `backtesting_multiyears()` | kein Paperbezug | – | Das Paper enthält kein Wort „Dokumentation“; eine Ergebnissammlung je Bestand ist im Paper nicht geregelt, also weder Paket- noch Anwenderpflicht aus dem Paper. |
 
 ## Zusammenfassung
 

@@ -2,7 +2,7 @@
 
 Dateien: `ibnr.R` (394 Zeilen), `special_claims.R` (360 Zeilen), `reinsurance.R` (326 Zeilen) · Funktionen: 10
 
-Die Dateinamen und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf den Quellcode von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
+Die Dateinamen, Vignettenverweise und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf Quellcode und Vignette von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
 
 ## Überblick
 

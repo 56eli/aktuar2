@@ -2,7 +2,7 @@
 
 Dateien: `plots.R` (2120 Zeilen) · Funktionen: 9
 
-Die Dateinamen und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf den Quellcode von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
+Die Dateinamen, Vignettenverweise und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf Quellcode und Vignette von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
 
 ## Überblick
 

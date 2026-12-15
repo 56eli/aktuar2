@@ -2,7 +2,7 @@
 
 Dateien: `data_functions.R` (758 Zeilen), `basic.R` (515 Zeilen) · Funktionen: 28
 
-Die Dateinamen und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf den Quellcode von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
+Die Dateinamen, Vignettenverweise und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf Quellcode und Vignette von `sicr` 1.1.1 (Commit `c0ad2ad`), nicht auf dieses Repository.
 
 ## Überblick
 Die beiden Dateien enthalten die Datenaufbereitung für die stochastische Einzelschadenreservierung: Indexierung von Zahlungen, Reserven und Grenzen (2.1), die Trennung in Basis- und Großschäden nach Methode 3 einschließlich der Zahlung im Jahr des Großwerdens (2.2), die exakte Bestimmung des Großwerdens sowie der Abwicklungsjahre und Reserveklassen (2.4.1, 2.4.2) und zahlreiche Hilfsfunktionen für Cashflow- und Dreiecksmatrizen. Insgesamt ist die Umsetzung des UAG-Standards gut erkennbar: Die Indexierung erfolgt auf ein konstantes Indexjahr, die Trennung verwendet durchgehend Methode 3, und die Zahlung im Jahr des Großwerdens verbleibt durch `Dev_year_since_large >= 1` im Großschadenteil. Die größten Schwächen liegen weniger in der Reservierungslogik als in der robusten Behandlung von Indexreihen und leeren Dreiecken: `expand_historic_indices()` verarbeitet die historische Indexreihe positionsbasiert, und zwei Dreiecks-Hilfsfunktionen brechen bei leeren Eingaben ab. Kritische Fehler in der Reserve- oder Verteilungslogik wurden nicht gefunden.

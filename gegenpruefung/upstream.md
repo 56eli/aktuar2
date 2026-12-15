@@ -484,7 +484,7 @@ wiederhergestellt.
 
 ### F-F02 — Quantilslegende passt nicht zu den Balken
 Die Balken sind Inkremente (Q75 = q25…q75, Q90 = q75…q90, Q99 = q90…q99); beschriftet werden sie als
-„1%-99%“, „10%-90%“, „25%-75%“ in der Reihenfolge Q99/Q90/Q75 (`sicr::backtesting_1y_per_reserve_class()`).
+„1%-99%“, „10%-90%“, „25%-75%“ in der Reihenfolge Q99/Q90/Q75 (`sicr::backtesting_1y_single_per_dev_year()`).
 **Reproduktion:** Legende im Plot `backtesting_1y_single_per_dev_year()` ansehen; Q99 trägt
 „25% - 75%“. **Vorschlag:** Labels an die Faktorstufen binden (benannte Vektoren) und die
 Segment- oder Bandkonvention einheitlich wählen. **Test:** Labels je Stufe prüfen.
