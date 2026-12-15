@@ -17,7 +17,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit (Gamma-Zahlungen, Quote-RV), kanonische Normalisierung, Permutationsprüfung, Failure-Injection und Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang) mit maschinenlesbaren Tabellen; Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`), über den optionalen `backtest`-Block auch im Standardbericht maschinenlesbar; offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2 + adaptive Schwellen + 3.2.7-Schätzung):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`), Mindestpoolgröße (`min_pool_size`) oder adaptiver Schwelle aus der beobachteten Streuung (`adaptive_target_rel_se`, `adaptive_max_pool_size`, `adaptive_pool_threshold()`) bündeln; ebenso dünne Pretail-/Nachlaufklassen fest oder adaptiv bündeln, Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; feste und adaptive Varianten mit der M3-Verteilungsabdeckung validieren/kalibrieren (`sicr_pool_threshold_calibration()`, `distribution_coverage()`); gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); Alt-Schäden-Ausschluss als Entscheidungsvorlage (`M4_AltSchaeden.md`); offen: Schwellen und Schätzer auf Realbeständen prüfen | `M4.R`, `M4_AltSchaeden.md` |
-| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung/Default-Entscheidung auf Realbeständen | `M5.R` |
+| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe + Kalibrierungsdiagnose mit Entscheidungsvorlage umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung (auch über mehrere Ist-Horizonte) und führt das historische Ultimate-Backtesting mit; `sicr_tail_calibration_diagnostic()` liefert Ranking, Themenbelege, Empfehlung und Entscheidungsvorlage (`M5_Entscheidung.md`), auf Beispieldaten gemessen mit dokumentierter Grenze; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: reale Bestände und Default-Entscheidungen des Owners | `M5.R`, `M5_Entscheidung.md` |
 | M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; offen: Kalibrierung auf Realbeständen | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
@@ -1062,20 +1062,42 @@ Owner-Entscheidung zum Alt-Schäden-Ausschluss ([`M4_AltSchaeden.md`](M4_AltScha
 - **`sicr_tail_scenario_calibration(base, scenarios = NULL, n = 10, seed = 12345,
   valuation_year = NULL, levels = c(0.5, 0.9, 0.95), views = c("claims", "annuities",
   "gross", "rv"), groups = c("reserve_class", "origin_year", "dev_year"),
-  paid = NULL, reserved = NULL, benchmarks = NULL, include_baseline = TRUE, progress = FALSE)`**
+  paid = NULL, reserved = NULL, benchmarks = NULL, include_baseline = TRUE,
+  progress = FALSE, horizons = 1)`**
   wertet die M5-Szenarien im Vignettenbeispiel aus: `base` wird auf `valuation_year`
-  (Default `last_orig_year - 1`, im Beispiel 2022) gekürzt, Ist-Zahlungen des Folgejahres
-  (2023) werden wie in `skripte/methode_m3.R` aus `claims_data`, `An_payment_cal` und über
-  `xl_cashflow()` für den RV-Anteil gebildet; die Serien laufen wie dort ohne
-  Exposure/IBNR-Zeilen und werten die bekannten Schäden gegen die Ist-Zahlungen aus. Je Szenario laufen `sicr_series`-artige
+  (Default `last_orig_year - 1`, im Beispiel 2022) gekürzt, Ist-Zahlungen der
+  Folgejahre (`valuation_year + 1 .. valuation_year + horizons`, Default ein Jahr;
+  `horizons` wird als letztes Argument angehängt) werden wie in `skripte/methode_m3.R` aus
+  `claims_data`, `An_payment_cal` und über `xl_cashflow()` für den RV-Anteil gebildet;
+  die Serien laufen wie dort ohne Exposure/IBNR-Zeilen und werten die bekannten Schäden
+  gegen die Ist-Zahlungen über alle Horizonte aus. Je Szenario laufen `sicr_series`-artige
   Realisationen mit denselben gekoppelten Seeds `seed .. seed + n - 1` durch die
   M5-Tail-/Sterblichkeits-/Rentenhülle (je Realisation eine `sicr()`-Ziehung für alle Sichten);
-  `distribution_coverage()` aus `M3.R` liefert Abdeckung, PIT und CRPS je Sicht sowie
-  `delta_*` gegen die Baseline. Optional wird `ultimate_backtest()` aus `M3.R` auf die
-  übergebenen historischen Dreiecke angewandt und als `ultimate`/`ultimate_summary`
-  mitgeführt; das Ultimate-Backtesting hängt nicht vom Szenario ab und dient als historischer
-  Abgleich. Defaults bleiben unverändert paperkonform; `coverage_detail` hält die vollen
-  Gruppentabellen. Der Sitzungs-Zufallsseed wird wiederhergestellt.
+  `distribution_coverage()` aus `M3.R` liefert Abdeckung, PIT und CRPS je Sicht (Zellen
+  über alle Horizonte) sowie `delta_*` gegen die Baseline. Optional wird `ultimate_backtest()`
+  aus `M3.R` auf die übergebenen historischen Dreiecke angewandt und als
+  `ultimate`/`ultimate_summary` mitgeführt; das Ultimate-Backtesting hängt nicht vom
+  Szenario ab und dient als historischer Abgleich. Defaults bleiben unverändert
+  paperkonform; `coverage_detail` hält die vollen Gruppentabellen; `backtest_years` und
+  `horizons` stehen im Ergebnis und als Attribute. Der Sitzungs-Zufallsseed wird
+  wiederhergestellt.
+- **`sicr_tail_calibration_diagnostic(base, scenarios = NULL, n = 10, seed = 12345,
+  valuation_year = NULL, horizons = 1, levels = c(0.5, 0.9, 0.95), views = c("claims",
+  "annuities", "gross", "rv"), groups = c("reserve_class", "origin_year", "dev_year"),
+  paid = NULL, reserved = NULL, benchmarks = NULL, include_baseline = TRUE,
+  data_origin = NULL, portfolio_label = NULL, progress = FALSE)`**
+  baut auf `sicr_tail_scenario_calibration()` auf und macht die Diagnose als
+  Empfehlung/Entscheidungsvorlage lesbar. `data_origin` muss ausdrücklich `"synthetic"`,
+  `"example"` oder `"real"` sein; `portfolio_label` benennt den Bestand. Zurückgegeben
+  werden zusätzlich `ranking`/`ranking_by_view` (`coverage_error + pit_error` als
+  illustrativer Score, `mean_crps`, `mean_delta_crps`, `delta_score_vs_baseline`),
+  `recommended_scenario`, `topic_evidence` für `tail_m_t_form`, `annuity_tail` und
+  `mortality_generation`, `recommendation`, `decision_template` mit Optionen A/B/C
+  (`status = "owner_decision_required"`), `limitations`, `metadata`
+  (`default_changed = FALSE`, Herkunft und Horizonte) und die vollständige Kalibrierung
+  in `calibration`. Es wird kein Default geändert; auf Beispiel-/synthetischen Daten ist
+  die Ausgabe ausdrücklich `illustrativ`, auf `"real"` `diagnose_realbestand`. Die
+  Entscheidungsvorlage steht in [`M5_Entscheidung.md`](M5_Entscheidung.md).
 - **`sicr_tail_scenario_timeseries(base, specs, scenarios = NULL, n = 10,
   seed = 12345, levels = c(0.5, 0.9, 0.95), views = c("claims", "annuities",
   "gross", "rv"), groups = c("reserve_class", "origin_year", "dev_year"),
@@ -1268,8 +1290,44 @@ der Tabelle 0,0 bzw. kleine Änderungen), obwohl ihre langfristige Best-Estimate
 M5-Szenariotabelle sichtbar ist; für deren Kalibrierung braucht es mehrere Horizonte und
 Realbestände. Daher wird kein Default geändert: M, T, Tail-Form, gemeinsamer Renten-Tail-Faktor
 und unveränderte Sterbetafel/Altersverschiebung bleiben paperkonform; offen bleiben die
-Kalibrierung auf Realbeständen, eine Mehrjahres-/Nachlaufdiagnose und die Default-Entscheidung
-zur getrennten Renten-Nachlauf-Behandlung.
+Kalibrierung auf Realbeständen und die Default-Entscheidungen; das
+Diagnosewerkzeug mit Mehrjahres-Horizont und die Entscheidungsvorlage stehen
+in [`M5_Entscheidung.md`](M5_Entscheidung.md).
+
+### Kalibrierungsdiagnose, Empfehlung und Entscheidungsvorlage (Punkt 6)
+
+Aufruf aus der Repo-Wurzel (Seed 12345, gekoppelte Realisationsseeds, Bewertung
+2020, drei Ist-Horizonte 2021–2023, Szenario-Raster mit 15 Szenarien inklusive
+Baseline, Benchmark 10 % illustrativ; R 4.3.3, sicr 1.1.1, 2026-12-15 UTC):
+
+```sh
+Rscript skripte/methode_m5_kalibrierung.R minimal 5
+Rscript skripte/methode_m5_kalibrierung.R full 2
+```
+
+`skripte/methode_m5_kalibrierung.R` ruft `sicr_tail_calibration_diagnostic()`
+mit `data_origin = "example"` auf. Alle Werte sind wegen der Beispiel-/Dummy-Daten,
+der kurzen Historie und des kleinen `n` nur illustrativ; die
+Entscheidungsvorlage mit Optionen A/B/C und den Grenzen steht in
+[`M5_Entscheidung.md`](M5_Entscheidung.md). Auszug (Overall über alle drei
+Horizonte; vollständige Tabellen unter
+`ergebnisse/methode_m5_kalibrierung_<datensatz>_*.csv`):
+
+| Datensatz | n | Zellen | Baseline-Abdeckung 50/90/95 % (`claims`) | PIT | CRPS | bester Score | Baseline-Score | Themenbester `tail_m_t_form` | `annuity_tail` | `mortality_generation` |
+|---|---:|---:|---|---:|---:|---|---:|---|---|---|
+| `minimal` | 5 | 39 | 0,744 / 0,744 / 0,744 | 0,490 | 8.521,1 | `M_high` 0,2412 | 0,2472 | `M_high` (−0,0060) | `annuity_tail_separate` (0,0000) | `age_shift_adverse` (−0,0009) |
+| `full` | 2 | 2.034 | 0,508 / 0,547 / 0,556 | 0,499 | 11.884,9 | `T_low` 0,2832 | 0,2878 | `T_low` (−0,0046) | `annuity_tail_separate` (0,0000) | `mortality_adverse` (−0,0011) |
+
+Die Score-Unterschiede sind klein und nicht einheitlich (im `full`-Beispiel hat
+`T_low` den niedrigsten Abdeckungs-/PIT-Score, aber einen um 55,8 höheren
+mittleren CRPS als die Baseline); die getrennte Renten-Nachlauf-Behandlung und
+Sterblichkeits-/Generationstafel-Effekte werden auf drei Jahren kaum sichtbar.
+Die Empfehlung ist daher für alle drei Themen Option (A): paperkonforme
+Defaults beibehalten, keine Default-Änderung ohne Realbestand-Validierung und
+Owner-Entscheidung. Für reale Bestände wird derselbe Aufruf mit
+`data_origin = "real"`, `portfolio_label`, passenden `base`-Daten, Dreiecken und
+`horizons` verwendet; ohne Realbestände bleibt die Grenze ausdrücklich
+dokumentiert.
 
 ### Zeitreihe über Bewertungsstichtage und Versionssätze (M5-M3)
 
@@ -1656,7 +1714,10 @@ und nichtlineare Tail-Form unverändert), die Gleichheit der linearen Szenario-H
 `sicr_tail_scenario_calibration()` prüft es die Sichten/Delta-Spalten gegen Baseline,
 die Übereinstimmung der linearen Serie mit `sicr_series()` für `n = 2`, die Ist-Matrizen
 (Schadenzahlungen, Renten, brutto, RV) des Vignettenfalls, die Einbindung von
-`ultimate_backtest()`, die Wirkung eines starken Overrides und die Eingabeprüfungen. `tests/methode/test-M6.R` prüft `ibnr_count_model()` (Erwartungsmatrix
+`ultimate_backtest()`, die Wirkung eines starken Overrides und die Eingabeprüfungen;
+`sicr_tail_calibration_diagnostic()` prüft zusätzlich Ranking, Themenbelege,
+Empfehlung, Entscheidungsvorlage, Herkunfts-/Grenzenausweis (`example` vs. `real`),
+Mehrjahres-Horizont, fehlende Themen und die Eingabeprüfungen. `tests/methode/test-M6.R` prüft `ibnr_count_model()` (Erwartungsmatrix
 und deterministische Rundung aus `sicr`, Unabhängigkeit von der Exposure-Reihenfolge,
 Überdispersionskennzahlen und Methodenwahl Poissons/Negativ-Binomial/deterministisch,
 Eingabeprüfungen und Rückfall auf deterministisch bei zu wenigen Zellen), die optionalen

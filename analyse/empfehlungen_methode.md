@@ -86,7 +86,8 @@ M1 gehen über den Bericht hinaus.
   in [`methode/README.md`](../methode/README.md). Offen: Kalibrierung/Validierung der Schwellen und
   des Schätzers auf Realbeständen; Alt-Schäden-Ausschluss als Entscheidungsvorlage in
   [`methode/M4_AltSchaeden.md`](../methode/M4_AltSchaeden.md) (keine stille Änderung).
-- **M5 (erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel):** umgesetzt
+- **M5 (erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel +
+  Kalibrierungsdiagnose mit Entscheidungsvorlage):** umgesetzt
   in [`methode/M5.R`](../methode/M5.R):
   lineare Paper-Tailform als Default plus optionale Power-/Exponential-Formen, Szenario-Hülle für
   M/T/Tail-Form und Sterblichkeitstrend (`age_shift`/`mortality`) mit gekoppelten Seeds und
@@ -94,13 +95,17 @@ M1 gehen über den Bericht hinaus.
   Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante
   `annuity_tail = "none"` getrennt ausgewiesen (Default `"shared"` bleibt paperkonform),
   Kalibrierungs-/Diagnoseauswertung `sicr_tail_scenario_calibration()` vergleicht die
-  M5-Varianten über die M3-Verteilungsabdeckung im Vignettenbeispiel und führt das historische
-  Ultimate-Backtesting mit, optionale Generationstafel `generation_table()` als
-  kohortenspezifische Altersverschiebung über die vorhandene `age_shift`-Struktur, Messung in
-  Zeitreihe über mehrere Bewertungsstichtage/Versionssätze mit Drift-Hinweis
-  (`sicr_tail_scenario_timeseries()`), Messung in
-  [`methode/README.md`](../methode/README.md). Offen:
-  Kalibrierung/Default-Entscheidung auf Realbeständen (mehrere Horizonte, Nachlaufdiagnosen).
+  M5-Varianten über die M3-Verteilungsabdeckung im Vignettenbeispiel (optional über mehrere
+  Ist-Horizonte) und führt das historische Ultimate-Backtesting mit,
+  `sicr_tail_calibration_diagnostic()` liefert Ranking, Themenbelege, Empfehlung und
+  Entscheidungsvorlage mit ausdrücklicher Datenherkunft und dokumentierten Grenzen (Skript
+  `skripte/methode_m5_kalibrierung.R`, Vorlage
+  [`methode/M5_Entscheidung.md`](../methode/M5_Entscheidung.md)), optionale Generationstafel
+  `generation_table()` als kohortenspezifische Altersverschiebung über die vorhandene
+  `age_shift`-Struktur, Messung in Zeitreihe über mehrere Bewertungsstichtage/Versionssätze mit
+  Drift-Hinweis (`sicr_tail_scenario_timeseries()`), Messung in
+  [`methode/README.md`](../methode/README.md). Offen: Kalibrierung auf Realbeständen und
+  Default-Entscheidungen des Owners (keine Default-Änderung ohne Validierung).
 - **M6 (erster Schritt + Varianten + M3-Validierung):** umgesetzt in [`methode/M6.R`](../methode/M6.R):
   Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit
   Überdispersionsprüfung (Pearson-Statistik je historischer Zelle), deterministischer Fassung als
@@ -368,18 +373,28 @@ Schadenzahlungen ausgewiesen und im vollständigen Rentenbeispiel gemessen. Der 
 `annuity_tail = "shared"` bleibt unverändert paperkonform.
 `sicr_tail_scenario_calibration()` ergänzt die Kalibrierungs-/Diagnoseauswertung: Es kürzt die
 Basiskonfiguration auf ein Bewertungsjahr, simuliert die M5-Szenarien mit gekoppelten Seeds im
-Vignettenbeispiel und wertet die Intervallüberdeckung/PIT/CRPS je Sicht mit
-`distribution_coverage()` (M3) aus; das historische Ultimate-Backtesting aus
-`ultimate_backtest()` (M3) wird für die Beispiel-Dreiecke mitgeführt. `generation_table()`
-ergänzt die optionale Generationstafel als kohortenspezifische Altersverschiebung über die
-vorhandene `age_shift`-Struktur (lineare Neigung je Geburtsjahr, Default 0 = unverändert);
-das Szenario-Raster enthält dafür `generation_longevity`/`generation_adverse`. Die Abweichungen
-gegen die paperkonforme Baseline werden nur dokumentiert; keine Default-Änderung ohne Evidenz.
-Die Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis ist über das optionale
-`backtest`-Argument auch Teil des Standardberichts (`methode/Standard.R`); Messung und offene
-Teile stehen in [`methode/README.md`](../methode/README.md). Offen bleiben die
-Kalibrierung von M/T/Tail-Form und Sterblichkeitstrend auf Realbeständen (mehrere Horizonte,
-Nachlaufdiagnosen) und eine Default-Entscheidung zur Renten-Nachlauf-Behandlung.
+Vignettenbeispiel und wertet die Intervallüberdeckung/PIT/CRPS je Sicht über einen oder mehrere
+Ist-Horizonte mit `distribution_coverage()` (M3) aus; das historische Ultimate-Backtesting aus
+`ultimate_backtest()` (M3) wird für die Beispiel-Dreiecke mitgeführt.
+`sicr_tail_calibration_diagnostic()` baut darauf einen maschinenlesbaren
+Kalibrierungs-/Diagnosebericht mit Ranking, Themenbelegen je M/T/Tail-Form, Renten-Nachlauf
+und Sterblichkeit/Generationstafel, Empfehlung, Entscheidungsvorlage (Optionen A/B/C) und
+Grenzen; `data_origin` (`"synthetic"`, `"example"`, `"real"`) muss ausdrücklich genannt werden,
+damit Beispieldaten nicht als Realbestand gelten. Auf den Beispieldaten (Bewertung 2020, drei
+Horizonte, `n = 5`/`2`) sind die Score-Unterschiede klein und verrauscht; die Messung ist als
+illustrativ dokumentiert und ändert keinen Default. Die Entscheidungsvorlage
+[`methode/M5_Entscheidung.md`](../methode/M5_Entscheidung.md) empfiehlt für alle drei Themen
+Option (A): paperkonforme Defaults beibehalten und erst nach Realbestand-Validierung und
+Owner-Freigabe ändern. `generation_table()` ergänzt die optionale Generationstafel als
+kohortenspezifische Altersverschiebung über die vorhandene `age_shift`-Struktur (lineare Neigung
+je Geburtsjahr, Default 0 = unverändert); das Szenario-Raster enthält dafür
+`generation_longevity`/`generation_adverse`. Die Abweichungen gegen die paperkonforme Baseline
+werden nur dokumentiert; keine Default-Änderung ohne Evidenz. Die Zeitreihe über
+Bewertungsstichtage/Versionssätze mit Drift-Hinweis ist über das optionale `backtest`-Argument
+auch Teil des Standardberichts (`methode/Standard.R`); Messung und offene Teile stehen in
+[`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung von M/T/Tail-Form,
+Renten-Nachlauf und Sterblichkeitstrend auf Realbeständen (mehrere Horizonte,
+Nachlaufdiagnosen) und die Default-Entscheidungen des Owners.
 
 ### M6 — Spätgroßschadenzahlen stochastisch modellieren
 
@@ -494,6 +509,12 @@ nicht als Default, und nicht an einzelnen Kalenderjahren überanpassen.
 
 ## Offene methodische Fragen vor dem Ausbau
 
+- **M5-Kalibrierung/Default-Entscheidungen (Owner, /plainexplain):** Das
+  Kalibrierungs-/Diagnosewerkzeug ist umgesetzt und auf Beispieldaten illustrativ gemessen;
+  reale Bestände/Dreiecke und Vorgaben für Statistik/Fenster fehlen. Die Optionen für
+  M/T/Tail-Form, `annuity_tail` und Sterblichkeit/Generationstafel stehen in
+  [`methode/M5_Entscheidung.md`](../methode/M5_Entscheidung.md); bis zur Owner-Entscheidung
+  und Validierung auf Realbeständen bleiben die paperkonformen Defaults unverändert.
 - **C-H01 (Verdacht, unbelegt):** Der Cashflow der Sonderschäden wird in `compute_special_claims()`
   nicht auf die Auszahlungsjahre indexiert, obwohl 2.1 (S. 10) die Hochrechnung aller Zahlungen auf
   das Auszahlungsjahr verlangt. Vor einer methodischen Erweiterung klären, ob die Doku
