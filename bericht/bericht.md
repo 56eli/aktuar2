@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 138 `test_that`-Blöcke mit 1837 `expect_`-Aufrufen, alle
+- **Belege:** 141 `test_that`-Blöcke mit 1918 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,11 +252,11 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 138 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 141 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 56 in `tests/methode/`; sie enthalten
-zusammen 1837 `expect_`-Aufrufe (148 + 82 + 51 + 133 + 130 + 163 + 188 +
+und Validierungstests) und 59 in `tests/methode/`; sie enthalten
+zusammen 1918 `expect_`-Aufrufe (148 + 82 + 51 + 133 + 130 + 163 + 269 +
 290 + 270 + 60 + 156 + 166); alle sind grün. Die Both-ways-Prüfung hat
 alle 30 Fehler gegen Original, Korrektur und Mutant geprüft (Original
 grün, Korrektur rot, Mutant rot). Die Nachprüfung wiederholte das mit
@@ -423,8 +423,11 @@ Bewertungsstichtage/Versionssätze samt Drift-Hinweis) in
 [`methode/Standard.R`](../methode/Standard.R), M3 (Ultimate-Backtesting,
 Kalibrierung aus eigener Historie, Verteilungsabdeckung) in
 [`methode/M3.R`](../methode/M3.R), M4 (Poolstabilität mit gebündelten
-IBNR-Pools sowie Pretail-/Nachlaufklassen, Mindestpoolgröße und
-Schätzung des Jahres des Großwerdens aus vollständigen Jahrgängen) in
+IBNR-Pools sowie Pretail-/Nachlaufklassen, Mindestpoolgröße, festen oder
+adaptiven Schwellen mit M3-Abdeckungsvalidierung und Schätzung des
+Jahres des Großwerdens aus vollständigen Jahrgängen;
+Alt-Schäden-Ausschluss als Entscheidungsvorlage in
+[`methode/M4_AltSchaeden.md`](../methode/M4_AltSchaeden.md)) in
 [`methode/M4.R`](../methode/M4.R) und M5 (Nachlauf, Renten-Nachlauf mit
 belegtem Verdacht und optionaler getrennter Renten-Sensitivität,
 nichtlineare Tail-Form optional,
@@ -475,6 +478,7 @@ docker build -t aktuar-r:1 docker
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/umgebung.R
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/tests_ausfuehren.R
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/methode_e2e.R
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/methode_m4_adaptive.R minimal 5
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/benchmarks.R
 git clone https://github.com/dskowasch/sicr /tmp/sicr && git -C /tmp/sicr checkout c0ad2ad
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -v /tmp/sicr:/sicr:ro -w /work aktuar-r:1 Rscript skripte/metriken.R
