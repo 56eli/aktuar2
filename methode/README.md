@@ -717,6 +717,7 @@ und deterministische Rundung aus `sicr`, Unabhängigkeit von der Exposure-Reihen
 Eingabeprüfungen und Rückfall auf deterministisch bei zu wenigen Zellen), `draw_ibnr_counts()`
 (Dimensionsnamen, Reproduzierbarkeit, Unveränderlichkeit von `expected == 0`, Wiederherstellung
 des Sitzungs-Zufallsseeds, Mittelwertstabilität, höhere NB-Varianz) sowie
-`sicr_count_layer_run()` (Gleichheit der deterministischen Fassung mit `sicr()`, Kopplung von
-bekannten Schäden und Rentenpfaden über Seeds, abweichende Zählschicht bei Poisson, Metriken).
+`sicr_count_layer_run()` (Gleichheit der deterministischen Fassung mit `sicr()`, eigener Seed
+`seed + i - 1` je Realisation, Kopplung von bekannten Schäden und Rentenpfaden über Seeds,
+abweichende Zählschicht bei Poisson, Metriken).
 Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.

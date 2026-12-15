@@ -233,24 +233,27 @@ test_that("M6: sicr_count_layer_run() koppelt Seeds und entspricht sicr()", {
    expect_equal(det$method, "deterministic")
    expect_equal(attr(det$counts, "method"), "deterministic")
    case <- sicr_scenario_build(base)
-   direkt <- sicr::sicr(
-      n = 1L,
-      large_claims_list = case$large_claims_list,
-      first_orig_year = base$first_orig_year,
-      last_orig_year = base$last_orig_year,
-      pools = case$pools,
-      indices = case$indices,
-      history = case$history,
-      exposure = base$exposure,
-      years_for_ibnr_pools = base$years_for_ibnr_pools,
-      active_annuities = base$active_annuities,
-      age_shift = base$age_shift,
-      mortality = base$mortality,
-      reinsurance = base$reinsurance,
-      seed = 12345L,
-      progress = FALSE,
-      summary = FALSE
-   )
+   lauf_direkt <- function(s) {
+      sicr::sicr(
+         n = 1L,
+         large_claims_list = case$large_claims_list,
+         first_orig_year = base$first_orig_year,
+         last_orig_year = base$last_orig_year,
+         pools = case$pools,
+         indices = case$indices,
+         history = case$history,
+         exposure = base$exposure,
+         years_for_ibnr_pools = base$years_for_ibnr_pools,
+         active_annuities = base$active_annuities,
+         age_shift = base$age_shift,
+         mortality = base$mortality,
+         reinsurance = base$reinsurance,
+         seed = s,
+         progress = FALSE,
+         summary = FALSE
+      )
+   }
+   direkt <- lauf_direkt(12345L)
    expect_equal(det$realisations$gross[1L],
                 sum(direkt[, , "Gross_sum"]))
    expect_equal(det$realisations$ceded[1L],
@@ -258,6 +261,14 @@ test_that("M6: sicr_count_layer_run() koppelt Seeds und entspricht sicr()", {
    expect_equal(det$realisations$net[1L],
                 sum(direkt[, , "Gross_sum"]) -
                    sum(direkt[, , "Reinsurance_sum"]))
+   # Jede Realisation nutzt ihren eigenen Seed seed + i - 1.
+   direkt2 <- lauf_direkt(12346L)
+   expect_equal(det$realisations$gross[2L],
+                sum(direkt2[, , "Gross_sum"]))
+   expect_false(identical(det$realisations$gross[1L],
+                          det$realisations$gross[2L]))
+   expect_equal(det$seed_range, c(12345L, 12346L))
+   expect_equal(det$realisations$seed, c(12345L, 12346L))
    prep <- sicr::prepare_ibnr(case$large_claims_list,
                               base$first_orig_year, base$last_orig_year,
                               exposure = base$exposure,
@@ -275,6 +286,8 @@ test_that("M6: sicr_count_layer_run() koppelt Seeds und entspricht sicr()", {
                                 count_method = "poisson",
                                 count_seed = 54321L)
    expect_equal(pois$method, "poisson")
+   expect_equal(pois$realisations$seed, c(12345L, 12346L))
+   expect_equal(pois$seed_range, c(12345L, 12346L))
    # Bekannte Schaeden und Rentenpfade bleiben bei gleichem Seed gekoppelt.
    expect_equal(pois$realisations$claim_payments,
                 det$realisations$claim_payments)
