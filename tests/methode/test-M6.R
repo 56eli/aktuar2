@@ -53,10 +53,17 @@ test_that("M6: ibnr_count_model() baut Zaehlmodell und prueft Ueberdispersion", 
                 c("additive_model", "expected", "deterministic",
                   "deterministic_claims", "exposure", "first_orig_year",
                   "last_orig_year", "years_for_ibnr_pools", "overdispersion",
-                  "alpha_method", "cell_pooling", "cell_pool_width",
-                  "method_requested", "method", "method_reason", "alpha",
-                  "size", "expected_total", "deterministic_total",
-                  "rounding_difference"))
+                  "bootstrap", "alpha_method", "cell_pooling",
+                  "cell_pool_width", "method_requested", "method",
+                  "method_reason", "alpha", "size", "expected_total",
+                  "deterministic_total", "rounding_difference"))
+   expect_equal(m$bootstrap$n_cells, 21L)
+   expect_equal(m$bootstrap$n_dev_years, 3L)
+   expect_equal(m$bootstrap$ratio_mean, 1)
+   expect_equal(m$bootstrap$ratio_sd, 0)
+   expect_length(m$bootstrap$ratios, 21L)
+   expect_length(m$bootstrap$weights, 21L)
+   expect_equal(m$bootstrap$weights, m$bootstrap$cells$Expected)
    add <- sicr::get_additive_ibnr_model(fx$lcl, fx$first_orig_year,
                                         fx$last_orig_year, fx$exposure,
                                         fx$years_for_ibnr_pools)
@@ -305,6 +312,112 @@ test_that("M6: alpha-MLE und Zellbuendelung sind optionale Varianten", {
                 "ganze Zahl")
 })
 
+test_that("M6: nichtparametrischer Bootstrap der Faktoren/Residuen als Alternative", {
+   fx <- baue_m6_fixture(FALSE)
+   m <- ibnr_count_model(fx$lcl, fx$first_orig_year, fx$last_orig_year,
+                         exposure = fx$exposure,
+                         years_for_ibnr_pools = fx$years_for_ibnr_pools,
+                         method = "bootstrap")
+   expect_equal(m$method, "bootstrap")
+   expect_equal(m$method_reason, "explizit gewaehlt")
+   expect_equal(m$bootstrap$n_cells, 21L)
+   expect_equal(m$bootstrap$n_dev_years, 3L)
+   expect_equal(m$bootstrap$ratio_mean, 1)
+   expect_equal(m$bootstrap$ratio_sd, 0)
+   expect_length(m$bootstrap$ratios, 21L)
+   expect_length(m$bootstrap$weights, 21L)
+   expect_equal(m$bootstrap$weights, m$bootstrap$cells$Expected)
+   # Ohne Streuung der O/E-Verhaeltnisse schrumpft der Bootstrap auf die
+   # Erwartung.
+   db <- draw_ibnr_counts(m, n = 5L, seed = 42L)
+   expect_equal(attr(db, "method"), "bootstrap")
+   expect_equal(attr(db, "seed_range"), c(42L, 46L))
+   for (i in seq_len(5L)) expect_equal(sum(db[, , i]), 7L)
+
+   fxo <- baue_m6_fixture(TRUE)
+   mo <- ibnr_count_model(fxo$lcl, fxo$first_orig_year, fxo$last_orig_year,
+                          exposure = fxo$exposure,
+                          years_for_ibnr_pools = fxo$years_for_ibnr_pools,
+                          method = "bootstrap")
+   expect_equal(mo$method, "bootstrap")
+   expect_equal(mo$bootstrap$ratio_mean, 1)
+   expect_gt(mo$bootstrap$ratio_sd, 0)
+   for (d in unique(mo$bootstrap$cells$Dev_year)) {
+      idx <- mo$bootstrap$cells$Dev_year == d
+      expect_equal(
+         sum(mo$bootstrap$weights[idx] * mo$bootstrap$ratios[idx]) /
+            sum(mo$bootstrap$weights[idx]),
+         1
+      )
+   }
+   # Bei ungleicher Exposure unterscheidet sich das ungewichtete mittlere
+   # O/E-Verhaeltnis von 1; die Exposure-Gewichtung bleibt mittelwertstabil.
+   fxa <- fxo
+   fxa$exposure$Exposure <- seq(500, 1400, length.out = 10)
+   ma <- ibnr_count_model(fxa$lcl, fxa$first_orig_year, fxa$last_orig_year,
+                          exposure = fxa$exposure,
+                          years_for_ibnr_pools = fxa$years_for_ibnr_pools,
+                          method = "bootstrap")
+   expect_equal(ma$bootstrap$ratio_mean, 1)
+   expect_false(isTRUE(all.equal(mean(ma$bootstrap$ratios), 1)))
+   da <- draw_ibnr_counts(ma, n = 5000L, seed = 123L)
+   expect_lt(abs(mean(apply(da, 3L, sum)) - ma$expected_total), 0.5)
+
+   d <- draw_ibnr_counts(mo, n = 5000L, seed = 123L)
+   expect_equal(dim(d), c(nrow(mo$expected), ncol(mo$expected), 5000L))
+   expect_equal(dimnames(d)[[1]], rownames(mo$expected))
+   expect_equal(dimnames(d)[[2]], colnames(mo$expected))
+   expect_true(all(d == floor(d)))
+   expect_true(all(d >= 0L))
+   expect_true(all(d[mo$expected == 0] == 0L))
+   tot <- apply(d, 3L, sum)
+   expect_lt(abs(mean(tot) - mo$expected_total), 0.5)
+   expect_gt(stats::sd(tot), 5)
+   expect_true(any(tot == 0L))
+   expect_gt(max(tot), mo$expected_total)
+   dpo <- draw_ibnr_counts(mo, n = 5000L, seed = 123L, method = "poisson")
+   expect_gt(stats::var(tot), stats::var(apply(dpo, 3L, sum)))
+
+   d2 <- draw_ibnr_counts(mo, n = 5L, seed = 9L)
+   expect_equal(d2, draw_ibnr_counts(mo, n = 5L, seed = 9L,
+                                     method = "bootstrap"))
+   expect_gt(stats::sd(apply(d2, 3L, sum)), 0)
+   set.seed(99)
+   vorher <- .Random.seed
+   invisible(draw_ibnr_counts(mo, n = 2L, seed = 7L))
+   expect_identical(.Random.seed, vorher)
+
+   # Auch aus einem Poisson-Modell heraus ist der Bootstrap waehlbar.
+   mp <- ibnr_count_model(fxo$lcl, fxo$first_orig_year, fxo$last_orig_year,
+                          exposure = fxo$exposure,
+                          years_for_ibnr_pools = fxo$years_for_ibnr_pools,
+                          method = "poisson")
+   expect_equal(draw_ibnr_counts(mp, n = 2L, seed = 5L,
+                                 method = "bootstrap"),
+                draw_ibnr_counts(mo, n = 2L, seed = 5L,
+                                 method = "bootstrap"))
+   expect_error(draw_ibnr_counts(mo, n = 0L), "n")
+   expect_error(draw_ibnr_counts(mo, seed = NA_real_), "seed")
+   expect_error(draw_ibnr_counts(mo, method = "foo"), "method")
+
+   # Ohne historische Zellen mit positiver Erwartung ist der Bootstrap
+   # nicht schaetzbar.
+   leer <- fx$lcl[0, , drop = FALSE]
+   m0 <- ibnr_count_model(leer, fx$first_orig_year, fx$last_orig_year,
+                          exposure = fx$exposure,
+                          years_for_ibnr_pools = fx$years_for_ibnr_pools)
+   expect_equal(m0$bootstrap$n_cells, 0L)
+   expect_error(ibnr_count_model(leer, fx$first_orig_year,
+                                 fx$last_orig_year,
+                                 exposure = fx$exposure,
+                                 years_for_ibnr_pools =
+                                    fx$years_for_ibnr_pools,
+                                 method = "bootstrap"),
+                "bootstrap benoetigt")
+   expect_error(draw_ibnr_counts(m0, method = "bootstrap"),
+                "bootstrap benoetigt")
+})
+
 baue_m6_base <- function() {
    list(
       claims_data = minimal_claims_data_xmpl,
@@ -430,6 +543,34 @@ test_that("M6: sicr_count_layer_run() koppelt Seeds und entspricht sicr()", {
    expect_equal(variante$metrics$alpha_method, "mle")
    expect_equal(variante$metrics$cell_pooling, "origin_cohort")
    expect_equal(variante$metrics$cell_pool_width, 2L)
+
+   boot <- sicr_count_layer_run(base, n = 2L, seed = 12345L,
+                                count_method = "bootstrap",
+                                count_seed = 54321L)
+   expect_equal(boot$method, "bootstrap")
+   expect_equal(attr(boot$counts, "method"), "bootstrap")
+   expect_equal(boot$realisations$seed, c(12345L, 12346L))
+   expect_equal(boot$realisations$claim_payments,
+                det$realisations$claim_payments)
+   expect_equal(boot$realisations$active_annuities,
+                det$realisations$active_annuities)
+   expect_equal(boot$realisations$future_annuities,
+                det$realisations$future_annuities)
+   expect_equal(boot$realisations$known_gross,
+                det$realisations$known_gross)
+   expect_equal(boot$realisations$n_ibnr_claims,
+                as.integer(apply(boot$counts, 3L, sum)))
+   expect_true(all(boot$counts == floor(boot$counts)))
+   expect_true(all(boot$counts >= 0L))
+   expect_true(is.finite(boot$metrics$gross_tvar))
+   expect_true(is.finite(boot$metrics$ibnr_count_mean))
+   expect_equal(boot$metrics$method, "bootstrap")
+   expect_equal(boot$metrics$bootstrap_n_cells,
+                boot$count_model$bootstrap$n_cells)
+   expect_equal(boot$metrics$bootstrap_ratio_mean,
+                boot$count_model$bootstrap$ratio_mean)
+   expect_equal(boot$metrics$bootstrap_ratio_sd,
+                boot$count_model$bootstrap$ratio_sd)
 
    expect_error(sicr_count_layer_run(base, n = 0L), "n")
    expect_error(sicr_count_layer_run(base, count_method = "foo"), "arg")
