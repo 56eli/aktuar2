@@ -1,0 +1,304 @@
+library(testthat)
+library(sicr)
+
+source(file.path(Sys.getenv("AKTUAR_ROOT", "../.."), "methode", "M6.R"))
+
+baue_m6_fixture <- function(ueberdispersiert = FALSE) {
+   first_orig_year <- 2015L
+   last_orig_year <- 2024L
+   years <- 2018:2024
+   exposure <- data.frame(Origin_year = first_orig_year:last_orig_year,
+                          Exposure = rep(1000, 10))
+   dev_zahlen <- c(`2` = 14L, `3` = 7L, `4` = 7L)
+   zeilen <- list()
+   id <- 0L
+   for (d in 2:4) {
+      origins <- (first_orig_year:last_orig_year)[
+         ((first_orig_year:last_orig_year) + d - 1L) %in% years
+      ]
+      total <- dev_zahlen[[as.character(d)]]
+      if (ueberdispersiert) {
+         obs <- c(total, rep(0L, length(origins) - 1L))
+      } else {
+         obs <- rep(total %/% length(origins), length(origins))
+         rest <- total %% length(origins)
+         if (rest > 0L) obs[seq_len(rest)] <- obs[seq_len(rest)] + 1L
+      }
+      for (j in seq_along(origins)) {
+         for (k in seq_len(obs[j])) {
+            id <- id + 1L
+            zeilen[[length(zeilen) + 1L]] <- data.frame(
+               Claim_id = paste0("C", id),
+               Origin_year = as.integer(origins[j]),
+               Large_since = as.integer(origins[j] + d - 1L),
+               Dev_year_of_growing_large = as.integer(d),
+               Cl_reserve = 100,
+               stringsAsFactors = FALSE
+            )
+         }
+      }
+   }
+   list(lcl = do.call(rbind, zeilen), exposure = exposure,
+        first_orig_year = first_orig_year, last_orig_year = last_orig_year,
+        years_for_ibnr_pools = years)
+}
+
+test_that("M6: ibnr_count_model() baut Zaehlmodell und prueft Ueberdispersion", {
+   fx <- baue_m6_fixture(FALSE)
+   m <- ibnr_count_model(fx$lcl, fx$first_orig_year, fx$last_orig_year,
+                         exposure = fx$exposure,
+                         years_for_ibnr_pools = fx$years_for_ibnr_pools)
+   expect_s3_class(m, "m6_ibnr_count_model")
+   expect_equal(names(m),
+                c("additive_model", "expected", "deterministic",
+                  "deterministic_claims", "exposure", "first_orig_year",
+                  "last_orig_year", "years_for_ibnr_pools", "overdispersion",
+                  "method_requested", "method", "method_reason", "alpha",
+                  "size", "expected_total", "deterministic_total",
+                  "rounding_difference"))
+   add <- sicr::get_additive_ibnr_model(fx$lcl, fx$first_orig_year,
+                                        fx$last_orig_year, fx$exposure,
+                                        fx$years_for_ibnr_pools)
+   expect_equal(m$expected, sicr::get_expected_ibnr_numbers(add, fx$exposure))
+   expect_equal(m$deterministic,
+                sicr::round_expected_ibnr_numbers(m$expected))
+   expect_equal(m$deterministic_claims,
+                sicr::ibnr_transform2dataframe(m$deterministic))
+   expect_equal(m$expected_total, 7)
+   expect_equal(m$deterministic_total, 7)
+   expect_equal(m$rounding_difference, 0)
+   expect_equal(m$overdispersion$n_cells_positive, 21L)
+   expect_equal(m$overdispersion$df, 18L)
+   expect_equal(m$overdispersion$dispersion, 0)
+   expect_equal(m$overdispersion$p_value, 1)
+   expect_false(m$overdispersion$overdispersed)
+   expect_equal(m$overdispersion$alpha, 0)
+   expect_equal(m$method, "poisson")
+   expect_equal(m$method_requested, "auto")
+
+   # Reihenfolge der Exposure darf das Ergebnis nicht aendern (C-F03).
+   shuffled <- fx$exposure[rev(seq_len(nrow(fx$exposure))), , drop = FALSE]
+   ms <- ibnr_count_model(fx$lcl, fx$first_orig_year, fx$last_orig_year,
+                          exposure = shuffled,
+                          years_for_ibnr_pools = fx$years_for_ibnr_pools)
+   expect_equal(ms$expected, m$expected)
+   expect_equal(ms$deterministic, m$deterministic)
+
+   mdet <- ibnr_count_model(fx$lcl, fx$first_orig_year, fx$last_orig_year,
+                            exposure = fx$exposure,
+                            years_for_ibnr_pools = fx$years_for_ibnr_pools,
+                            method = "deterministic")
+   expect_equal(mdet$method, "deterministic")
+   expect_equal(mdet$deterministic_claims,
+                sicr::ibnr_transform2dataframe(mdet$deterministic))
+
+   fxo <- baue_m6_fixture(TRUE)
+   mo <- ibnr_count_model(fxo$lcl, fxo$first_orig_year, fxo$last_orig_year,
+                          exposure = fxo$exposure,
+                          years_for_ibnr_pools = fxo$years_for_ibnr_pools)
+   expect_true(mo$overdispersion$overdispersed)
+   expect_gt(mo$overdispersion$dispersion, 1)
+   expect_lt(mo$overdispersion$p_value, 0.05)
+   expect_gt(mo$overdispersion$alpha, 0)
+   expect_equal(mo$overdispersion$size, 1 / mo$overdispersion$alpha)
+   expect_equal(mo$method, "negbin")
+   expect_equal(mo$method_reason, "signifikante Ueberdispersion")
+   mo_p <- ibnr_count_model(fxo$lcl, fxo$first_orig_year,
+                            fxo$last_orig_year, exposure = fxo$exposure,
+                            years_for_ibnr_pools = fxo$years_for_ibnr_pools,
+                            method = "poisson")
+   expect_equal(mo_p$method, "poisson")
+
+   expect_error(ibnr_count_model(list(), 2015L, 2024L), "data.frame")
+   expect_error(ibnr_count_model(fx$lcl[, c("Claim_id", "Origin_year")],
+                                 2015L, 2024L), "fehlt")
+   expect_error(ibnr_count_model(fx$lcl, 2024L, 2015L), "last_orig_year")
+   expect_error(ibnr_count_model(fx$lcl, 2015L, 2024L,
+                                 method = "foo"), "arg")
+   expect_error(ibnr_count_model(fx$lcl, 2015L, 2024L,
+                                 exposure = fx$exposure[-1, ]), "Anfalljahr")
+   dup <- rbind(fx$exposure, fx$exposure[1, ])
+   expect_error(ibnr_count_model(fx$lcl, 2015L, 2024L,
+                                 exposure = dup), "doppelte")
+   falsch <- fx$exposure
+   falsch$Exposure[1] <- -1
+   expect_error(ibnr_count_model(fx$lcl, 2015L, 2024L,
+                                 exposure = falsch), "nichtnegativ")
+   expect_error(ibnr_count_model(fx$lcl, 2015L, 2024L,
+                                 dispersion_alpha = 1), "dispersion_alpha")
+   expect_error(ibnr_count_model(fx$lcl, 2015L, 2024L,
+                                 method = "negbin"), "alpha")
+
+   # Zu wenige historische Zellen: "auto" schrumpft auf deterministisch.
+   knapp <- data.frame(
+      Claim_id = "K1", Origin_year = 2023L, Large_since = 2024L,
+      Dev_year_of_growing_large = 2L, Cl_reserve = 100,
+      stringsAsFactors = FALSE
+   )
+   exp_knapp <- data.frame(Origin_year = 2020:2024,
+                           Exposure = rep(1000, 5))
+   mk <- ibnr_count_model(knapp, 2020L, 2024L, exposure = exp_knapp,
+                          years_for_ibnr_pools = 2024L)
+   expect_equal(mk$overdispersion$df, 0L)
+   expect_true(is.na(mk$overdispersion$dispersion))
+   expect_equal(mk$method, "deterministic")
+})
+
+test_that("M6: draw_ibnr_counts() zieht reproduzierbar und mittelwertstabil", {
+   fx <- baue_m6_fixture(FALSE)
+   m <- ibnr_count_model(fx$lcl, fx$first_orig_year, fx$last_orig_year,
+                         exposure = fx$exposure,
+                         years_for_ibnr_pools = fx$years_for_ibnr_pools)
+   d1 <- draw_ibnr_counts(m, n = 5L, seed = 42L, method = "poisson")
+   expect_equal(dim(d1), c(nrow(m$expected), ncol(m$expected), 5L))
+   expect_equal(dimnames(d1)[[1]], rownames(m$expected))
+   expect_equal(dimnames(d1)[[2]], colnames(m$expected))
+   expect_equal(attr(d1, "method"), "poisson")
+   expect_equal(attr(d1, "seed_range"), c(42L, 46L))
+   for (i in seq_len(5L)) {
+      expect_true(all(d1[, , i][m$expected == 0] == 0))
+   }
+   expect_equal(d1, draw_ibnr_counts(m, n = 5L, seed = 42L,
+                                     method = "poisson"))
+   expect_false(isTRUE(all.equal(
+      unname(d1[, , 1]),
+      unname(draw_ibnr_counts(m, n = 1L, seed = 43L,
+                              method = "poisson")[, , 1])
+   )))
+
+   dd <- draw_ibnr_counts(m, n = 3L, seed = 1L, method = "deterministic")
+   for (i in seq_len(3L)) expect_equal(dd[, , i], m$deterministic)
+
+   set.seed(99)
+   vorher <- .Random.seed
+   invisible(draw_ibnr_counts(m, n = 2L, seed = 7L, method = "poisson"))
+   expect_identical(.Random.seed, vorher)
+
+   dp <- draw_ibnr_counts(m, n = 5000L, seed = 123L, method = "poisson")
+   totals <- apply(dp, 3L, sum)
+   expect_lt(abs(mean(totals) - m$deterministic_total), 0.25)
+   expect_lt(abs(mean(totals) - m$expected_total), 0.25)
+
+   fxo <- baue_m6_fixture(TRUE)
+   mo <- ibnr_count_model(fxo$lcl, fxo$first_orig_year, fxo$last_orig_year,
+                          exposure = fxo$exposure,
+                          years_for_ibnr_pools = fxo$years_for_ibnr_pools)
+   dn <- draw_ibnr_counts(mo, n = 2000L, seed = 123L, method = "negbin")
+   dpo <- draw_ibnr_counts(mo, n = 2000L, seed = 123L, method = "poisson")
+   expect_gt(stats::var(apply(dn, 3L, sum)),
+             stats::var(apply(dpo, 3L, sum)))
+   expect_lt(abs(mean(apply(dn, 3L, sum)) - mo$expected_total), 1)
+   expect_equal(draw_ibnr_counts(mo, n = 5L, seed = 9L),
+                draw_ibnr_counts(mo, n = 5L, seed = 9L, method = "negbin"))
+
+   expect_error(draw_ibnr_counts(list()), "ibnr_count_model")
+   expect_error(draw_ibnr_counts(m, n = 0L), "n")
+   expect_error(draw_ibnr_counts(m, seed = NA_real_), "seed")
+   expect_error(draw_ibnr_counts(m, method = "foo"), "method")
+   expect_error(draw_ibnr_counts(m, method = "negbin"), "alpha")
+})
+
+baue_m6_base <- function() {
+   list(
+      claims_data = minimal_claims_data_xmpl,
+      historic_indices = historic_indices_xmpl,
+      first_orig_year = 1989L,
+      last_orig_year = 2023L,
+      threshold = 400000,
+      expected_year_of_growing_large = 3,
+      reserve_classes = c(1, 200001, 400001, 700001, 1400001),
+      pool_of_annuities = minimal_pool_of_annuities_xmpl,
+      index_year = 2022L,
+      index_gross_future = 0.03,
+      index_re_future = 0.02,
+      years_for_pools = 2014:2023,
+      years_for_ibnr_pools = 2014:2023,
+      start_of_tail = 17,
+      end_of_tail = 50,
+      lower_outlier_limit = -Inf,
+      upper_outlier_limit = Inf,
+      exposure = exposure_xmpl,
+      active_annuities = minimal_active_annuities_xmpl,
+      age_shift = age_shift_xmpl,
+      mortality = mortality_xmpl,
+      reinsurance = reinsurance_xmpl
+   )
+}
+
+test_that("M6: sicr_count_layer_run() koppelt Seeds und entspricht sicr()", {
+   base <- baue_m6_base()
+   det <- sicr_count_layer_run(base, n = 2L, seed = 12345L,
+                               count_method = "deterministic",
+                               count_seed = 54321L)
+   expect_equal(det$method, "deterministic")
+   expect_equal(attr(det$counts, "method"), "deterministic")
+   case <- sicr_scenario_build(base)
+   direkt <- sicr::sicr(
+      n = 1L,
+      large_claims_list = case$large_claims_list,
+      first_orig_year = base$first_orig_year,
+      last_orig_year = base$last_orig_year,
+      pools = case$pools,
+      indices = case$indices,
+      history = case$history,
+      exposure = base$exposure,
+      years_for_ibnr_pools = base$years_for_ibnr_pools,
+      active_annuities = base$active_annuities,
+      age_shift = base$age_shift,
+      mortality = base$mortality,
+      reinsurance = base$reinsurance,
+      seed = 12345L,
+      progress = FALSE,
+      summary = FALSE
+   )
+   expect_equal(det$realisations$gross[1L],
+                sum(direkt[, , "Gross_sum"]))
+   expect_equal(det$realisations$ceded[1L],
+                sum(direkt[, , "Reinsurance_sum"]))
+   expect_equal(det$realisations$net[1L],
+                sum(direkt[, , "Gross_sum"]) -
+                   sum(direkt[, , "Reinsurance_sum"]))
+   prep <- sicr::prepare_ibnr(case$large_claims_list,
+                              base$first_orig_year, base$last_orig_year,
+                              exposure = base$exposure,
+                              years_for_ibnr_pools =
+                                 base$years_for_ibnr_pools)
+   expect_equal(det$realisations$n_ibnr_claims,
+                rep(NROW(prep[[1L]]), 2L))
+   expect_equal(det$count_model$deterministic_claims, prep[[1L]])
+   expect_true(all(c("gross_var", "gross_tvar", "ceded_var", "ceded_tvar",
+                     "rv_share_var", "rv_share_tvar", "net_var", "net_tvar",
+                     "ibnr_count_mean", "ibnr_count_var") %in%
+                      names(det$metrics)))
+
+   pois <- sicr_count_layer_run(base, n = 2L, seed = 12345L,
+                                count_method = "poisson",
+                                count_seed = 54321L)
+   expect_equal(pois$method, "poisson")
+   # Bekannte Schaeden und Rentenpfade bleiben bei gleichem Seed gekoppelt.
+   expect_equal(pois$realisations$claim_payments,
+                det$realisations$claim_payments)
+   expect_equal(pois$realisations$active_annuities,
+                det$realisations$active_annuities)
+   expect_equal(pois$realisations$future_annuities,
+                det$realisations$future_annuities)
+   expect_equal(pois$realisations$known_gross,
+                det$realisations$known_gross)
+   expect_equal(pois$realisations$n_ibnr_claims,
+                as.integer(apply(pois$counts, 3L, sum)))
+   expect_false(identical(pois$counts, det$counts))
+   expect_true(is.finite(pois$metrics$gross_tvar))
+   expect_true(is.finite(pois$metrics$ceded_tvar))
+   expect_true(is.finite(pois$metrics$rv_share_tvar))
+
+   set.seed(77)
+   vorher <- .Random.seed
+   invisible(sicr_count_layer_run(base, n = 1L, seed = 12345L,
+                                  count_method = "deterministic"))
+   expect_identical(.Random.seed, vorher)
+
+   expect_error(sicr_count_layer_run(base, n = 0L), "n")
+   expect_error(sicr_count_layer_run(base, count_method = "foo"), "arg")
+   expect_error(sicr_count_layer_run(base, overrides = list(foo = 1)),
+                "Unbekannte")
+})

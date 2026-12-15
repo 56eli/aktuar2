@@ -1,0 +1,528 @@
+# Empfehlung M6: Spaetgrossschadenzahlen stochastisch modellieren.
+#
+# ibnr_count_model() legt eine Zaehlschicht um das additive Erwartungsmodell
+# aus sicr 1.1.1 (get_additive_ibnr_model(), get_expected_ibnr_numbers()).
+# Die erwartete Matrix bleibt der Mittelwertparameter; die deterministische
+# Fassung (round_expected_ibnr_numbers()) bleibt als Vergleichsfall erhalten.
+# Die Ueberdispersion wird an den historischen Zellen je Anfall- und
+# Abwicklungsjahr ueber die Pearson-Statistik geprueft; bei signifikanter
+# Ueberdispersion wird eine Negativ-Binomial-Verteilung (NB2, Momenten-
+# schaetzung) gewaehlt, sonst Poisson. Beide haben den Exposure-Offset bereits
+# in der erwarteten Matrix. draw_ibnr_counts() zieht Anzahlen je Realisation,
+# sicr_count_layer_run() speist die gezogenen Anzahlen in unveraendertem
+# sicr() ueber eine lokale Kind-Umgebung ein (ohne Paket-Namespace oder
+# sicr()-Quelltext zu aendern); die Hoehen werden wie bisher aus den
+# IBNR-Pools gesampelt. Ohne ausreichende Historienzellen schrumpft "auto"
+# auf die deterministische Anzahl.
+
+if (!exists("sicr_scenario_build", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M2.R"))
+}
+
+.m6_int_scalar <- function(x, name, min = NULL) {
+   if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) ||
+       x != floor(x)) {
+      stop(name, " muss eine ganze Zahl sein.", call. = FALSE)
+   }
+   if (!is.null(min) && x < min) {
+      stop(name, " muss mindestens ", min, " sein.", call. = FALSE)
+   }
+   as.integer(x)
+}
+
+.m6_num_scalar <- function(x, name) {
+   if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x)) {
+      stop(name, " muss eine endliche Zahl sein.", call. = FALSE)
+   }
+   as.numeric(x)
+}
+
+.m6_exposure <- function(exposure, first_orig_year, last_orig_year) {
+   orig_years <- seq.int(first_orig_year, last_orig_year)
+   if (is.null(exposure)) {
+      return(data.frame(Origin_year = orig_years,
+                        Exposure = rep(1, length(orig_years))))
+   }
+   if (!is.data.frame(exposure)) {
+      stop("exposure muss NULL oder ein data.frame sein.", call. = FALSE)
+   }
+   fehlt <- setdiff(c("Origin_year", "Exposure"), names(exposure))
+   if (length(fehlt)) {
+      stop("exposure fehlt: ", paste(fehlt, collapse = ", "), call. = FALSE)
+   }
+   if (anyDuplicated(exposure$Origin_year)) {
+      stop("exposure enthaelt doppelte Origin_year.", call. = FALSE)
+   }
+   if (!all(orig_years %in% exposure$Origin_year)) {
+      stop("exposure muss eine Zeile je Anfalljahr enthalten.", call. = FALSE)
+   }
+   werte <- as.numeric(exposure$Exposure[
+      match(orig_years, exposure$Origin_year)
+   ])
+   if (anyNA(werte) || any(!is.finite(werte)) || any(werte < 0)) {
+      stop("exposure$Exposure muss endlich und nichtnegativ sein.",
+           call. = FALSE)
+   }
+   data.frame(Origin_year = as.integer(orig_years), Exposure = werte)
+}
+
+.m6_overdispersion <- function(additive_model, large_claims_list,
+                               exposure, first_orig_year, last_orig_year,
+                               years_for_ibnr_pools, expected, alpha_level) {
+   dev_years <- as.integer(colnames(expected))
+   orig_years <- seq.int(first_orig_year, last_orig_year)
+   gefiltert <- large_claims_list[
+      large_claims_list$Large_since %in% years_for_ibnr_pools, , drop = FALSE
+   ]
+   zeilen <- list()
+   for (d in dev_years) {
+      faktor <- additive_model$Factor[additive_model$Dev_year == d]
+      if (!length(faktor) || !is.finite(faktor) || faktor <= 0) next
+      kandidaten <- orig_years[
+         (orig_years + d - 1L) %in% years_for_ibnr_pools
+      ]
+      for (oy in kandidaten) {
+         beobachtet <- sum(
+            gefiltert$Origin_year == oy &
+               gefiltert$Dev_year_of_growing_large == d
+         )
+         erwartet <- exposure$Exposure[exposure$Origin_year == oy] * faktor
+         zeilen[[length(zeilen) + 1L]] <- data.frame(
+            Origin_year = as.integer(oy),
+            Dev_year = as.integer(d),
+            Observed = as.integer(beobachtet),
+            Expected = as.numeric(erwartet),
+            stringsAsFactors = FALSE
+         )
+      }
+   }
+   cells <- if (length(zeilen)) {
+      do.call(rbind, zeilen)
+   } else {
+      data.frame(Origin_year = integer(0), Dev_year = integer(0),
+                 Observed = integer(0), Expected = numeric(0))
+   }
+   positiv <- cells[cells$Expected > 0, , drop = FALSE]
+   n_params <- length(unique(positiv$Dev_year))
+   df <- nrow(positiv) - n_params
+   if (df > 0L) {
+      chi2 <- sum((positiv$Observed - positiv$Expected)^2 /
+                     positiv$Expected)
+      dispersion <- chi2 / df
+      p_value <- stats::pchisq(chi2, df = df, lower.tail = FALSE)
+   } else {
+      chi2 <- NA_real_
+      dispersion <- NA_real_
+      p_value <- NA_real_
+   }
+   nenner <- sum(positiv$Expected^2)
+   alpha_roh <- if (nenner > 0) {
+      sum((positiv$Observed - positiv$Expected)^2 - positiv$Expected) / nenner
+   } else {
+      0
+   }
+   alpha <- max(0, alpha_roh)
+   overdispersed <- !is.na(p_value) && dispersion > 1 && p_value < alpha_level
+   size <- if (alpha > 0) 1 / alpha else Inf
+   list(
+      cells = cells,
+      n_cells = nrow(cells),
+      n_cells_positive = nrow(positiv),
+      df = as.integer(df),
+      chi2 = chi2,
+      dispersion = dispersion,
+      p_value = p_value,
+      alpha_raw = alpha_roh,
+      alpha = alpha,
+      size = size,
+      overdispersed = overdispersed,
+      alpha_level = alpha_level
+   )
+}
+
+ibnr_count_model <- function(large_claims_list,
+                             first_orig_year,
+                             last_orig_year,
+                             exposure = NULL,
+                             years_for_ibnr_pools = NULL,
+                             method = c("auto", "poisson", "negbin",
+                                        "deterministic"),
+                             dispersion_alpha = 0.05) {
+   if (!is.data.frame(large_claims_list)) {
+      stop("large_claims_list muss ein data.frame sein.", call. = FALSE)
+   }
+   fehlt <- setdiff(c("Origin_year", "Large_since",
+                      "Dev_year_of_growing_large"),
+                    names(large_claims_list))
+   if (length(fehlt)) {
+      stop("large_claims_list fehlt: ", paste(fehlt, collapse = ", "),
+           call. = FALSE)
+   }
+   first_orig_year <- .m6_int_scalar(first_orig_year, "first_orig_year")
+   last_orig_year <- .m6_int_scalar(last_orig_year, "last_orig_year")
+   if (last_orig_year <= first_orig_year) {
+      stop("last_orig_year muss groesser als first_orig_year sein.",
+           call. = FALSE)
+   }
+   method <- match.arg(method)
+   dispersion_alpha <- .m6_num_scalar(dispersion_alpha, "dispersion_alpha")
+   if (dispersion_alpha <= 0 || dispersion_alpha >= 1) {
+      stop("dispersion_alpha muss im Bereich (0, 1) liegen.", call. = FALSE)
+   }
+   orig_years <- seq.int(first_orig_year, last_orig_year)
+   if (is.null(years_for_ibnr_pools)) {
+      years <- orig_years
+   } else {
+      if (!is.numeric(years_for_ibnr_pools) || anyNA(years_for_ibnr_pools) ||
+          any(!is.finite(years_for_ibnr_pools))) {
+         stop("years_for_ibnr_pools muss endliche Jahreszahlen enthalten.",
+              call. = FALSE)
+      }
+      years <- sort(unique(as.integer(years_for_ibnr_pools)))
+   }
+   exp_sorted <- .m6_exposure(exposure, first_orig_year, last_orig_year)
+
+   additive_model <- sicr::get_additive_ibnr_model(
+      large_claims_list = large_claims_list,
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      exposure = exp_sorted,
+      years_for_ibnr_pools = years
+   )
+   expected <- sicr::get_expected_ibnr_numbers(additive_model, exp_sorted)
+   deterministic <- sicr::round_expected_ibnr_numbers(expected)
+   over <- .m6_overdispersion(
+      additive_model = additive_model,
+      large_claims_list = large_claims_list,
+      exposure = exp_sorted,
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      years_for_ibnr_pools = years,
+      expected = expected,
+      alpha_level = dispersion_alpha
+   )
+   if (method == "auto") {
+      if (is.na(over$df) || over$df <= 0L) {
+         selected <- "deterministic"
+         reason <- "zu wenige historische Zellen fuer eine Ueberdispersionspruefung"
+      } else if (over$overdispersed && over$alpha > 0) {
+         selected <- "negbin"
+         reason <- "signifikante Ueberdispersion"
+      } else {
+         selected <- "poisson"
+         reason <- "keine signifikante Ueberdispersion"
+      }
+   } else {
+      selected <- method
+      reason <- "explizit gewaehlt"
+      if (selected == "negbin" && !(over$alpha > 0)) {
+         stop("negbin benoetigt eine positive Ueberdispersion (alpha > 0).",
+              call. = FALSE)
+      }
+   }
+
+   structure(list(
+      additive_model = additive_model,
+      expected = expected,
+      deterministic = deterministic,
+      deterministic_claims = sicr::ibnr_transform2dataframe(deterministic),
+      exposure = exp_sorted,
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      years_for_ibnr_pools = years,
+      overdispersion = over,
+      method_requested = method,
+      method = selected,
+      method_reason = reason,
+      alpha = over$alpha,
+      size = over$size,
+      expected_total = sum(expected),
+      deterministic_total = sum(deterministic),
+      rounding_difference = sum(expected) - sum(deterministic)
+   ), class = c("m6_ibnr_count_model", "list"))
+}
+
+.m6_resolve_method <- function(model, method) {
+   if (!inherits(model, "m6_ibnr_count_model")) {
+      stop("model muss aus ibnr_count_model() stammen.", call. = FALSE)
+   }
+   if (is.null(method)) method <- model$method
+   if (!is.character(method) || length(method) != 1L || is.na(method)) {
+      stop("method muss ein einzelner Text sein.", call. = FALSE)
+   }
+   if (method == "auto") method <- model$method
+   if (!(method %in% c("poisson", "negbin", "deterministic"))) {
+      stop("method muss 'auto', 'poisson', 'negbin' oder 'deterministic' sein.",
+           call. = FALSE)
+   }
+   if (method == "negbin" && !(model$overdispersion$alpha > 0)) {
+      stop("negbin benoetigt eine positive Ueberdispersion (alpha > 0).",
+           call. = FALSE)
+   }
+   method
+}
+
+draw_ibnr_counts <- function(model, n = 1L, seed = 12345L, method = NULL) {
+   method <- .m6_resolve_method(model, method)
+   n <- .m6_int_scalar(n, "n", min = 1L)
+   if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
+       !is.finite(seed)) {
+      stop("seed muss eine endliche Zahl sein.", call. = FALSE)
+   }
+   seed <- as.integer(seed)
+   expected <- model$expected
+   dims <- dim(expected)
+   dn <- list(rownames(expected), colnames(expected),
+              paste0("realisation_", seq_len(n)))
+   counts <- array(0L, dim = c(dims, n), dimnames = dn)
+   if (method == "deterministic") {
+      for (i in seq_len(n)) counts[, , i] <- model$deterministic
+   } else {
+      had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+      old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
+                                    inherits = FALSE) else NULL
+      on.exit({
+         if (had_seed) {
+            assign(".Random.seed", old_seed, envir = .GlobalEnv)
+         } else if (exists(".Random.seed", envir = .GlobalEnv,
+                           inherits = FALSE)) {
+            rm(".Random.seed", envir = .GlobalEnv)
+         }
+      }, add = TRUE)
+      set.seed(seed)
+      mu <- as.vector(expected)
+      for (i in seq_len(n)) {
+         werte <- if (method == "poisson") {
+            stats::rpois(length(mu), lambda = mu)
+         } else {
+            stats::rnbinom(length(mu), mu = mu,
+                           size = model$overdispersion$size)
+         }
+         werte[mu <= 0] <- 0L
+         counts[, , i] <- matrix(werte, nrow = dims[1L], ncol = dims[2L])
+      }
+   }
+   attr(counts, "method") <- method
+   attr(counts, "seed") <- seed
+   attr(counts, "seed_range") <- c(seed, seed + n - 1L)
+   attr(counts, "expected") <- expected
+   attr(counts, "deterministic") <- model$deterministic
+   counts
+}
+
+.m6_make_prepare <- function(ibnr_list, ibnr_pools) {
+   force(ibnr_list)
+   force(ibnr_pools)
+   function(...) list(ibnr_list, ibnr_pools)
+}
+
+sicr_count_layer_run <- function(base,
+                                 overrides = list(),
+                                 n = 10L,
+                                 seed = 12345L,
+                                 count_method = c("auto", "poisson", "negbin",
+                                                  "deterministic"),
+                                 count_seed = NULL,
+                                 dispersion_alpha = 0.05,
+                                 level = 0.95,
+                                 progress = FALSE) {
+   n <- .m6_int_scalar(n, "n", min = 1L)
+   if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
+       !is.finite(seed)) {
+      stop("seed muss eine endliche Zahl sein.", call. = FALSE)
+   }
+   seed <- as.integer(seed)
+   if (is.null(count_seed)) count_seed <- seed + 100000L
+   if (!is.numeric(count_seed) || length(count_seed) != 1L ||
+       is.na(count_seed) || !is.finite(count_seed)) {
+      stop("count_seed muss eine endliche Zahl sein.", call. = FALSE)
+   }
+   count_seed <- as.integer(count_seed)
+   count_method <- match.arg(count_method)
+   if (!is.numeric(level) || length(level) != 1L || is.na(level) ||
+       !is.finite(level) || level <= 0 || level >= 1) {
+      stop("level muss im Bereich (0, 1) liegen.", call. = FALSE)
+   }
+   if (!is.logical(progress) || length(progress) != 1L) {
+      stop("progress muss TRUE oder FALSE sein.", call. = FALSE)
+   }
+   if (!is.list(overrides)) {
+      stop("overrides muss eine Liste sein.", call. = FALSE)
+   }
+   merged <- .m2_merge_config(base, overrides)
+   case <- sicr_scenario_build(merged)
+   model <- ibnr_count_model(
+      large_claims_list = case$large_claims_list,
+      first_orig_year = merged$first_orig_year,
+      last_orig_year = merged$last_orig_year,
+      exposure = merged$exposure,
+      years_for_ibnr_pools = merged$years_for_ibnr_pools,
+      method = count_method,
+      dispersion_alpha = dispersion_alpha
+   )
+   counts <- draw_ibnr_counts(model, n = n, seed = count_seed,
+                              method = model$method)
+   prep <- sicr::prepare_ibnr(
+      large_claims_list = case$large_claims_list,
+      first_orig_year = merged$first_orig_year,
+      last_orig_year = merged$last_orig_year,
+      exposure = model$exposure,
+      years_for_ibnr_pools = model$years_for_ibnr_pools
+   )
+   ibnr_pools <- prep[[2L]]
+
+   had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+   old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
+                                 inherits = FALSE) else NULL
+   on.exit({
+      if (had_seed) {
+         assign(".Random.seed", old_seed, envir = .GlobalEnv)
+      } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+         rm(".Random.seed", envir = .GlobalEnv)
+      }
+   }, add = TRUE)
+
+   start_time <- Sys.time()
+   n_known <- NROW(case$large_claims_list)
+   realisations <- vector("list", n)
+   for (i in seq_len(n)) {
+      if (progress) {
+         cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
+         utils::flush.console()
+      }
+      ibnr_list_i <- sicr::ibnr_transform2dataframe(counts[, , i])
+      lauf <- sicr::sicr
+      env <- new.env(parent = asNamespace("sicr"))
+      env$prepare_ibnr <- .m6_make_prepare(ibnr_list_i, ibnr_pools)
+      environment(lauf) <- env
+      sim <- lauf(
+         n = 1L,
+         large_claims_list = case$large_claims_list,
+         first_orig_year = merged$first_orig_year,
+         last_orig_year = merged$last_orig_year,
+         pools = case$pools,
+         indices = case$indices,
+         history = case$history,
+         exposure = model$exposure,
+         years_for_ibnr_pools = model$years_for_ibnr_pools,
+         active_annuities = merged$active_annuities,
+         age_shift = merged$age_shift,
+         mortality = merged$mortality,
+         reinsurance = merged$reinsurance,
+         seed = seed - 1L + i,
+         progress = FALSE,
+         summary = FALSE
+      )
+      n_rows <- dim(sim)[1L]
+      known_rows <- if (n_known > 0L) seq_len(min(n_known, n_rows)) else integer(0)
+      ibnr_rows <- if (n_rows > n_known) {
+         seq.int(n_known + 1L, n_rows)
+      } else {
+         integer(0)
+      }
+      gross <- sum(sim[, , "Gross_sum"])
+      ceded <- sum(sim[, , "Reinsurance_sum"])
+      known_gross <- if (length(known_rows)) {
+         sum(sim[known_rows, , "Gross_sum", drop = FALSE])
+      } else {
+         0
+      }
+      claim <- if (length(known_rows)) {
+         sum(sim[known_rows, , "Claim_payments", drop = FALSE])
+      } else {
+         0
+      }
+      active <- if (length(known_rows)) {
+         sum(sim[known_rows, , "Active_annuities_payments", drop = FALSE])
+      } else {
+         0
+      }
+      future <- if (length(known_rows)) {
+         sum(sim[known_rows, , "Future_annuities_payments", drop = FALSE])
+      } else {
+         0
+      }
+      ibnr_gross <- if (length(ibnr_rows)) {
+         sum(sim[ibnr_rows, , "Gross_sum", drop = FALSE])
+      } else {
+         0
+      }
+      realisations[[i]] <- data.frame(
+         realisation = i,
+         seed = seed + i - 1L,
+         count_seed = count_seed,
+         gross = gross,
+         known_gross = known_gross,
+         ibnr = ibnr_gross,
+         ceded = ceded,
+         net = gross - ceded,
+         claim_payments = claim,
+         active_annuities = active,
+         future_annuities = future,
+         rv_share = if (gross != 0) ceded / gross else NA_real_,
+         n_ibnr_claims = as.integer(NROW(ibnr_list_i)),
+         n_ibnr_expected = model$expected_total,
+         stringsAsFactors = FALSE
+      )
+   }
+   if (progress) cat("\n")
+   realisations <- do.call(rbind, realisations)
+   totals <- function(x) {
+      out <- .m2_risk_summary(x, level)
+      data.frame(
+         mean = out[["mean"]], sd = out[["sd"]], median = out[["median"]],
+         var = out[["var"]], tvar = out[["tvar"]], stringsAsFactors = FALSE
+      )
+   }
+   gs <- totals(realisations$gross)
+   cs <- totals(realisations$ceded)
+   rs <- totals(realisations$rv_share)
+   ns <- totals(realisations$net)
+   ib <- totals(realisations$ibnr)
+   ibc <- .m2_risk_summary(realisations$n_ibnr_claims, level)
+   metrics <- data.frame(
+      method = model$method,
+      gross_mean = gs$mean, gross_sd = gs$sd, gross_median = gs$median,
+      gross_var = gs$var, gross_tvar = gs$tvar,
+      known_gross_mean = mean(realisations$known_gross),
+      ibnr_mean = ib$mean, ibnr_sd = ib$sd, ibnr_var = ib$var,
+      ibnr_tvar = ib$tvar,
+      claim_mean = mean(realisations$claim_payments),
+      active_annuities_mean = mean(realisations$active_annuities),
+      future_annuities_mean = mean(realisations$future_annuities),
+      ceded_mean = cs$mean, ceded_sd = cs$sd, ceded_var = cs$var,
+      ceded_tvar = cs$tvar,
+      rv_share_mean = rs$mean, rv_share_sd = rs$sd,
+      rv_share_var = rs$var, rv_share_tvar = rs$tvar,
+      net_mean = ns$mean, net_sd = ns$sd, net_median = ns$median,
+      net_var = ns$var, net_tvar = ns$tvar,
+      ibnr_count_mean = ibc[["mean"]], ibnr_count_sd = ibc[["sd"]],
+      ibnr_count_var = ibc[["var"]],
+      ibnr_count_min = min(realisations$n_ibnr_claims),
+      ibnr_count_max = max(realisations$n_ibnr_claims),
+      expected_claims = model$expected_total,
+      deterministic_claims = model$deterministic_total,
+      dispersion = model$overdispersion$dispersion,
+      dispersion_p_value = model$overdispersion$p_value,
+      overdispersion_alpha = model$overdispersion$alpha,
+      stringsAsFactors = FALSE
+   )
+   list(
+      realisations = realisations,
+      metrics = metrics,
+      n = n,
+      seed = seed,
+      seed_range = c(seed, seed + n - 1L),
+      count_seed = count_seed,
+      count_method_requested = count_method,
+      method = model$method,
+      method_reason = model$method_reason,
+      level = level,
+      overrides = overrides,
+      config = merged,
+      count_model = model,
+      counts = counts,
+      elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
+                                             units = "secs"))
+   )
+}

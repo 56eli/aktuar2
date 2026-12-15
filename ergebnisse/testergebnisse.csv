@@ -104,3 +104,6 @@
 "tests/methode/test-M5.R","M5: vollstaendiges Rentenbeispiel belegt den Renten-Nachlauf",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M5.R","M5: sicr_tail_scenario_run() koppelt Seeds und Defaults bleiben linear",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M5.R","M5: sicr_tail_scenarios() und Szenario-Raster M/T/Tail/Sterblichkeit",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M6.R","M6: ibnr_count_model() baut Zaehlmodell und prueft Ueberdispersion",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M6.R","M6: draw_ibnr_counts() zieht reproduzierbar und mittelwertstabil",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M6.R","M6: sicr_count_layer_run() koppelt Seeds und entspricht sicr()",TRUE,FALSE,FALSE,FALSE
