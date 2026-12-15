@@ -40,11 +40,13 @@ M1 gehen über den Bericht hinaus.
   (Intervallüberdeckung, PIT/CRPS) aus `sicr_series()`; Messung im Vignettenbeispiel in
   [`methode/README.md`](../methode/README.md). Die Zeitreihe über Bewertungsstichtage und
   Paketversionen mit Drift-Hinweis bleibt offen.
-- **M4 (erster Schritt):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
+- **M4 (Schritte 1–2):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
   IBNR-Abwicklungsjahre (`group_from`) und dünner Pools (`min_pool_size`) mit Anfalljahrsgrenze,
-  dünne Hülle um `sicr()`, Messung der Wirkung auf Poolgrößen, Best Estimate und Verteilung sowie
-  Prüfung gekürzter Historien nach 3.2.7 in [`methode/README.md`](../methode/README.md). Offen:
-  Bündelung dünner Pretail-/Nachlaufklassen und Kalibrierung der Schwellen.
+  Bündelung dünner Pretail-Zellen entlang Abwicklungsjahren und dünner Nachlaufklassen entlang
+  Reserveklassen (`pretail_tail_pool_groups()`, `min_pretail_tail_pool_size`), dünne Hülle um
+  `sicr()`, Messung der Wirkung auf Poolgrößen, Best Estimate und Verteilung sowie Prüfung
+  gekürzter Historien nach 3.2.7 in [`methode/README.md`](../methode/README.md). Offen:
+  Kalibrierung/Validierung der Schwellen mit M3 und 3.2.7-Schätzung des Jahres des Großwerdens.
 - **M5 (erster Schritt):** umgesetzt in [`methode/M5.R`](../methode/M5.R): lineare Paper-Tailform
   als Default plus optionale Power-/Exponential-Formen, Szenario-Hülle für M/T/Tail-Form und
   Sterblichkeitstrend (`age_shift`/`mortality`) mit gekoppelten Seeds und Wirkung auf Best
@@ -213,13 +215,18 @@ zeigen; danach die Historien-Erweiterung nach 3.2.7 prüfen.
 **Grenzen.** Bündeln und Shrinkage verändern die Homogenität der Pools; der Gewinn muss gegen
 mögliche Verzerrung durch Backtesting und Sensitivität abgewogen werden.
 
-**Stand.** Der erste Schritt ist in [`methode/M4.R`](../methode/M4.R) umgesetzt:
+**Stand.** Die ersten beiden Schritte sind in [`methode/M4.R`](../methode/M4.R) umgesetzt:
 `ibnr_pool_groups()` bündelt IBNR-Pools optional über `group_from` (späte Abwicklungsjahre) und
 `min_pool_size` (dünne Gruppen mit Nachbarn) und berücksichtigt dabei die Anfalljahresgrenze von
-`sample_ibnr()`; `sicr_pool_stability()` ist die dünne Hülle um `sicr()`. Beispiel- und Messlauf
-sowie die Prüfung gekürzter Historien nach 3.2.7 stehen in
-[`methode/README.md`](../methode/README.md). Offen bleiben die Bündelung dünner
-Pretail-/Nachlaufklassen sowie die Kalibrierung der Schwellen und die Validierung mit M3.
+`sample_ibnr()`; `pretail_tail_pool_groups()` bündelt dünne Pretail-Zellen innerhalb der
+Reserveklasse entlang Abwicklungsjahren und dünne Nachlaufklassen entlang benachbarter
+Reserveklassen, entfernt Dummy-Nullzeilen aus Gruppen mit echten Zeilen und behält nur für ganz
+leere Gruppen eine Dummy-Zeile; `sicr_pool_stability()` ist die dünne Hülle um `sicr()` (mit
+`min_pool_size`/`group_from` für IBNR und `min_pretail_tail_pool_size` für Pretail/Nachlauf).
+Beispiel- und Messlauf sowie die Prüfung gekürzter Historien nach 3.2.7 stehen in
+[`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung/Validierung der
+Schwellen mit M3, die 3.2.7-Schätzung des Jahres des Großwerdens aus vollständigen Jahrgängen und
+die Klärung des Ausschlusses der Alt-Schäden aus `large_claims_list`/IBNR-Pools.
 
 ### M5 — Nachlauf kalibrieren, Renten-Nachlauf trennen, Langlebigkeit stressen
 

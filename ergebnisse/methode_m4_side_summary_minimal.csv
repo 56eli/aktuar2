@@ -1,0 +1,5 @@
+"variant","min_pretail_tail_pool_size","pretail_groups","pretail_groups_multi_dev","pretail_groups_empty","pretail_groups_below_min","pretail_n_eff_min_real","pretail_n_eff_median_real","pretail_n_eff_max_real","tail_groups","tail_groups_multi_class","tail_groups_empty","tail_groups_below_min","tail_n_eff_min_real","tail_n_eff_median_real","tail_n_eff_max_real"
+"baseline",NA,90,0,44,NA,1,2,4,6,0,2,NA,1,22.5,38
+"side_min_pool_size_5",5,14,14,1,2,2,6,10,3,1,0,0,12,34,38
+"side_min_pool_size_10",10,9,9,1,3,2,10,19,3,1,0,0,12,34,38
+"all_min_pool_size_5",5,14,14,1,2,2,6,10,3,1,0,0,12,34,38

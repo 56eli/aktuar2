@@ -195,9 +195,19 @@ sicr_pool_stability <- function(n,
                                 summary = TRUE,
                                 detailed_export = FALSE,
                                 min_pool_size = NULL,
-                                group_from = NULL) {
+                                group_from = NULL,
+                                min_pretail_tail_pool_size = NULL) {
    grouping <- NULL
+   side_grouping <- NULL
    lauf <- sicr::sicr
+   pools_use <- pools
+   if (!is.null(min_pretail_tail_pool_size)) {
+      side_grouping <- pretail_tail_pool_groups(
+         pools = pools,
+         min_pool_size = min_pretail_tail_pool_size
+      )
+      pools_use <- side_grouping$pools
+   }
    if (!is.null(min_pool_size) || !is.null(group_from)) {
       grouping <- ibnr_pool_groups(
          large_claims_list = large_claims_list,
@@ -219,7 +229,7 @@ sicr_pool_stability <- function(n,
       large_claims_list = large_claims_list,
       first_orig_year = first_orig_year,
       last_orig_year = last_orig_year,
-      pools = pools,
+      pools = pools_use,
       indices = indices,
       history = history,
       exposure = exposure,
@@ -237,5 +247,271 @@ sicr_pool_stability <- function(n,
       attr(out, "ibnr_pool_groups") <- grouping$summary
       attr(out, "ibnr_grouping") <- grouping$groups
    }
+   if (!is.null(side_grouping)) {
+      attr(out, "pretail_tail_pool_groups") <- list(
+         pretail = side_grouping$pretail_summary,
+         tail = side_grouping$tail_summary,
+         min_pool_size = side_grouping$min_pool_size
+      )
+      attr(out, "pretail_tail_grouping") <- list(
+         pretail = side_grouping$pretail,
+         tail = side_grouping$tail
+      )
+   }
    out
+}
+
+# --- Bundelung duenner Pretail-/Nachlaufklassen (M4 zweiter Schritt) ---------
+
+.m4_is_dummy_row <- function(df, reserve_class) {
+   n <- NROW(df)
+   if (n != 1L) return(FALSE)
+   payment <- if ("Ind_cl_payment_cal" %in% names(df)) {
+      as.numeric(df$Ind_cl_payment_cal[1L])
+   } else {
+      NA_real_
+   }
+   ann_cols <- grep("^New_annuity_", names(df), value = TRUE)
+   ann_ok <- if (!length(ann_cols)) {
+      TRUE
+   } else {
+      all(vapply(ann_cols, function(nm) {
+         value <- df[[nm]][1L]
+         !is.na(value) && as.numeric(value) == 0
+      }, logical(1)))
+   }
+   exit_ok <- "Exit_reserve_class" %in% names(df) &&
+      !is.na(df$Exit_reserve_class[1L]) &&
+      as.numeric(df$Exit_reserve_class[1L]) == reserve_class
+   entry_ok <- "Ind_entry_cl_reserve" %in% names(df) &&
+      !is.na(df$Ind_entry_cl_reserve[1L]) &&
+      as.numeric(df$Ind_entry_cl_reserve[1L]) == 0
+   !is.na(payment) && payment == 0 && ann_ok && exit_ok && entry_ok
+}
+
+.m4_empty_pool <- function(prototype, reserve_class) {
+   out <- prototype[1L, , drop = FALSE]
+   for (nm in names(out)) out[[nm]] <- 0
+   if ("Exit_reserve_class" %in% names(out)) {
+      out$Exit_reserve_class <- reserve_class
+   }
+   rownames(out) <- NULL
+   out
+}
+
+.m4_merge_thin_labels <- function(labels, sizes, min_pool_size) {
+   if (is.null(min_pool_size)) return(match(labels, unique(labels)))
+   repeat {
+      ids <- unique(labels)
+      if (length(ids) <= 1L) break
+      group_sizes <- vapply(ids, function(id) sum(sizes[labels == id]),
+                            numeric(1))
+      under <- which(group_sizes < min_pool_size)
+      if (!length(under)) break
+      pos <- under[1L]
+      target <- if (pos < length(ids)) pos + 1L else pos - 1L
+      labels[labels == ids[pos]] <- ids[target]
+   }
+   match(labels, unique(labels))
+}
+
+pretail_tail_pool_groups <- function(pools, min_pool_size = NULL) {
+   if (!is.list(pools) || length(pools) < 3L ||
+       is.null(attr(pools, "reserve_classes")) ||
+       is.null(attr(pools, "start_of_tail"))) {
+      stop("pools muss die Ausgabe von generate_pools() sein.", call. = FALSE)
+   }
+   if (!is.null(min_pool_size)) {
+      min_pool_size <- .m4_int_scalar(min_pool_size, "min_pool_size", min = 1L)
+   }
+   reserve_classes <- attr(pools, "reserve_classes")
+   n_classes <- length(reserve_classes) + 1L
+   pretail <- pools[[1L]]
+   tail <- pools[[2L]]
+   if (!is.list(pretail) || !is.list(tail) ||
+       length(pretail) != n_classes || length(tail) != n_classes) {
+      stop("pools hat nicht die erwartete Pretail-/Nachlaufstruktur.",
+           call. = FALSE)
+   }
+   n_pretail_dev <- if (n_classes > 0L) length(pretail[[1L]]) else 0L
+   dev_years <- seq_len(n_pretail_dev) + 1L
+
+   new_pretail <- pretail
+   new_tail <- tail
+   pretail_rows <- list()
+   pretail_summary_rows <- list()
+   pretail_offset <- 0L
+   if (!is.null(min_pool_size)) new_pretail <- vector("list", n_classes)
+   for (ci in seq_len(n_classes)) {
+      cells <- pretail[[ci]]
+      if (length(cells) != n_pretail_dev) {
+         stop("Pretail-Pools haben unterschiedlich viele Abwicklungsjahre.",
+              call. = FALSE)
+      }
+      rc <- ci - 1L
+      m <- length(cells)
+      if (m == 0L) {
+         if (!is.null(min_pool_size)) new_pretail[[ci]] <- cells
+         next
+      }
+      n_raw <- vapply(cells, NROW, integer(1))
+      n_dummy <- vapply(cells, function(df) {
+         sum(.m4_is_dummy_row(df, rc))
+      }, integer(1))
+      n_eff <- as.integer(n_raw - n_dummy)
+      local <- .m4_merge_thin_labels(seq_along(cells), n_eff, min_pool_size)
+      n_groups <- max(local)
+      group_pool_n <- integer(n_groups)
+      if (!is.null(min_pool_size)) {
+         new_class <- vector("list", m)
+         for (g in seq_len(n_groups)) {
+            members <- which(local == g)
+            reals <- lapply(members, function(d) {
+               df <- cells[[d]]
+               df[!.m4_is_dummy_row(df, rc), , drop = FALSE]
+            })
+            reals <- Filter(function(z) NROW(z) > 0L, reals)
+            if (length(reals)) {
+               combined <- do.call(rbind, reals)
+               rownames(combined) <- NULL
+            } else {
+               combined <- .m4_empty_pool(cells[[members[1L]]], rc)
+            }
+            for (d in members) new_class[[d]] <- combined
+            group_pool_n[g] <- NROW(combined)
+         }
+         new_pretail[[ci]] <- new_class
+      } else {
+         group_pool_n <- n_raw[match(seq_len(n_groups), local)]
+      }
+      base <- pretail_offset
+      pretail_offset <- base + n_groups
+      for (g in seq_len(n_groups)) {
+         members <- which(local == g)
+         pretail_summary_rows[[length(pretail_summary_rows) + 1L]] <-
+            data.frame(
+               group_id = as.integer(base + g),
+               reserve_class = as.integer(rc),
+               first_dev_year = as.integer(min(dev_years[members])),
+               last_dev_year = as.integer(max(dev_years[members])),
+               n_dev_years = as.integer(length(members)),
+               n = as.integer(sum(n_raw[members])),
+               n_dummy = as.integer(sum(n_dummy[members])),
+               n_eff = as.integer(sum(n_eff[members])),
+               pool_n = as.integer(group_pool_n[g]),
+               has_real = sum(n_eff[members]) > 0L,
+               stringsAsFactors = FALSE
+            )
+      }
+      for (d in seq_len(m)) {
+         g <- local[d]
+         members <- which(local == g)
+         pretail_rows[[length(pretail_rows) + 1L]] <- data.frame(
+            reserve_class = as.integer(rc),
+            dev_year = as.integer(dev_years[d]),
+            n = as.integer(n_raw[d]),
+            n_dummy = as.integer(n_dummy[d]),
+            n_eff = as.integer(n_eff[d]),
+            group_id = as.integer(base + g),
+            group_first_dev_year = as.integer(min(dev_years[members])),
+            group_last_dev_year = as.integer(max(dev_years[members])),
+            group_pool_n = as.integer(group_pool_n[g]),
+            group_n_eff = as.integer(sum(n_eff[members])),
+            stringsAsFactors = FALSE
+         )
+      }
+   }
+
+   tail_raw <- vapply(tail, NROW, integer(1))
+   tail_dummy <- vapply(seq_len(n_classes), function(ci) {
+      sum(.m4_is_dummy_row(tail[[ci]], ci - 1L))
+   }, integer(1))
+   tail_eff <- as.integer(tail_raw - tail_dummy)
+   tail_local <- .m4_merge_thin_labels(seq_len(n_classes), tail_eff,
+                                       min_pool_size)
+   tail_groups <- max(tail_local)
+   tail_pool_n <- integer(tail_groups)
+   if (!is.null(min_pool_size)) {
+      new_tail <- vector("list", n_classes)
+      for (g in seq_len(tail_groups)) {
+         members <- which(tail_local == g)
+         reals <- lapply(members, function(ci) {
+            df <- tail[[ci]]
+            df[!.m4_is_dummy_row(df, ci - 1L), , drop = FALSE]
+         })
+         reals <- Filter(function(z) NROW(z) > 0L, reals)
+         if (length(reals)) {
+            combined <- do.call(rbind, reals)
+            rownames(combined) <- NULL
+            for (ci in members) new_tail[[ci]] <- combined
+            tail_pool_n[g] <- NROW(combined)
+         } else {
+            for (ci in members) {
+               new_tail[[ci]] <- .m4_empty_pool(tail[[ci]], ci - 1L)
+            }
+            tail_pool_n[g] <- 1L
+         }
+      }
+   } else {
+      tail_pool_n <- tail_raw[match(seq_len(tail_groups), tail_local)]
+   }
+   tail_rows <- list()
+   tail_summary_rows <- list()
+   for (g in seq_len(tail_groups)) {
+      members <- which(tail_local == g)
+      tail_summary_rows[[length(tail_summary_rows) + 1L]] <-
+         data.frame(
+            group_id = as.integer(g),
+            first_reserve_class = as.integer(min(members) - 1L),
+            last_reserve_class = as.integer(max(members) - 1L),
+            n_classes = as.integer(length(members)),
+            n = as.integer(sum(tail_raw[members])),
+            n_dummy = as.integer(sum(tail_dummy[members])),
+            n_eff = as.integer(sum(tail_eff[members])),
+            pool_n = as.integer(tail_pool_n[g]),
+            has_real = sum(tail_eff[members]) > 0L,
+            stringsAsFactors = FALSE
+         )
+   }
+   for (ci in seq_len(n_classes)) {
+      g <- tail_local[ci]
+      members <- which(tail_local == g)
+      tail_rows[[ci]] <- data.frame(
+         reserve_class = as.integer(ci - 1L),
+         n = as.integer(tail_raw[ci]),
+         n_dummy = as.integer(tail_dummy[ci]),
+         n_eff = as.integer(tail_eff[ci]),
+         group_id = as.integer(g),
+         group_first_reserve_class = as.integer(min(members) - 1L),
+         group_last_reserve_class = as.integer(max(members) - 1L),
+         group_pool_n = as.integer(tail_pool_n[g]),
+         group_n_eff = as.integer(sum(tail_eff[members])),
+         stringsAsFactors = FALSE
+      )
+   }
+
+   grouped_pools <- if (is.null(min_pool_size)) {
+      pools
+   } else {
+      out <- pools
+      out[[1L]] <- new_pretail
+      out[[2L]] <- new_tail
+      out
+   }
+   pretail_tbl <- do.call(rbind, pretail_rows)
+   tail_tbl <- do.call(rbind, tail_rows)
+   pretail_sum <- do.call(rbind, pretail_summary_rows)
+   tail_sum <- do.call(rbind, tail_summary_rows)
+   rownames(pretail_tbl) <- NULL
+   rownames(tail_tbl) <- NULL
+   rownames(pretail_sum) <- NULL
+   rownames(tail_sum) <- NULL
+   list(
+      pretail = pretail_tbl,
+      tail = tail_tbl,
+      pretail_summary = pretail_sum,
+      tail_summary = tail_sum,
+      pools = grouped_pools,
+      min_pool_size = min_pool_size
+   )
 }
