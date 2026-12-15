@@ -121,3 +121,6 @@
 "tests/methode/test-M6.R","M6: sicr_count_layer_run() koppelt Seeds und entspricht sicr()",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M6.R","M6: Kalibrierung speist Zaehlschicht in M3-Abdeckung ein",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M6.R","M6: Kalibrierung nutzt negbin bei Ueberdispersion",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Standard.R","Standard: sicr_standard_report() orchestriert M1/M1b/M2 getrennt",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Standard.R","Standard: sicr_standard_write() schreibt und liest Tabellen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Standard.R","Standard: Optionen werden durchgereicht und Eingaben geprueft",TRUE,FALSE,FALSE,FALSE
