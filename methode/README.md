@@ -447,7 +447,8 @@ verrauscht, die Werte sind Illustration, keine Kalibrierung):
 Die vollständigen Pool- und Wirkungstabellen stehen unter `ergebnisse/methode_m4_pools_*.csv`,
 `ergebnisse/methode_m4_pool_summary_*.csv`, `ergebnisse/methode_m4_pretail_pools_*.csv`,
 `ergebnisse/methode_m4_pretail_summary_*.csv`, `ergebnisse/methode_m4_tail_pools_*.csv`,
-`ergebnisse/methode_m4_tail_summary_*.csv` und `ergebnisse/methode_m4_effect_*.csv`.
+`ergebnisse/methode_m4_tail_summary_*.csv`, `ergebnisse/methode_m4_side_summary_*.csv` und
+`ergebnisse/methode_m4_effect_*.csv`.
 
 ### Gekürzte Historien nach 3.2.7
 

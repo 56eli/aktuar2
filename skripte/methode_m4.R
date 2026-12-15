@@ -288,6 +288,9 @@ write.csv(tail_summaries,
 write.csv(effekt,
           file.path("ergebnisse", paste0("methode_m4_effect_", datensatz, ".csv")),
           row.names = FALSE)
+write.csv(side_uebersicht,
+          file.path("ergebnisse", paste0("methode_m4_side_summary_", datensatz, ".csv")),
+          row.names = FALSE)
 
 # Gekuerzte Historien nach 3.2.7: Alt-Schaeden mit Origin_year vor
 # first_orig_year tragen ueber die geschaetzte Large_since zu den Pools bei.
