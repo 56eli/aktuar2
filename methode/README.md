@@ -12,24 +12,28 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 |---|---|---|
 | M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt ausgewiesen; Regeln für eine kombinierte Unsicherheitsaussage als Entscheidungsvorlage (`M1_Regeln.md`) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
-| M1 + M2 Standardausgabe | **umgesetzt:** dünne Orchestrierungsfunktion `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten (Prozess, Parameter-Bootstrap, Szenario-Ensemble) und Pool-/Parameterdiagnostik maschinenlesbar zusammen; CSV-Writer `sicr_standard_write()`; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
+| M1 + M2 Standardausgabe (Punkt 1, mit optionalem M3/M5-Backtest) | **umgesetzt:** dünne Orchestrierungsfunktion `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten (Prozess, Parameter-Bootstrap, Szenario-Ensemble) und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler Block `backtest` bindet `sicr_tail_scenario_timeseries()` (Coverage, Ultimate-Backtesting, Drift-Hinweis) samt Ultimate-Historie aus `ultimate_backtest()` maschinenlesbar ein; CSV-Writer `sicr_standard_write()`; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit (Gamma-Zahlungen, Quote-RV), kanonische Normalisierung, Permutationsprüfung, Failure-Injection und Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang) mit maschinenlesbaren Tabellen; Grenzen dokumentiert | `E2E.R` |
-| M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
+| M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`), über den optionalen `backtest`-Block auch im Standardbericht maschinenlesbar; offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2 plus 3.2.7-Schätzung):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); offen: Schwellen mit M3 kalibrieren/validieren und Schätzung auf Realbeständen prüfen | `M4.R` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung/Default-Entscheidung auf Realbeständen | `M5.R` |
 | M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; offen: Kalibrierung auf Realbeständen | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
 
-## Standardlauf: M1 + M2 in einem Aufruf
+## Standardlauf: M1 + M2 (und optionaler M3/M5-Backtest) in einem Aufruf
 
 `source("methode/Standard.R")` lädt die dünne Orchestrierungsfunktion
 **`sicr_standard_report(base, ...)`** und den CSV-Writer
 **`sicr_standard_write(report, output_dir, prefix, suffix)`**. Der Standardlauf
 ruft unverändert `sicr_uncertainty_report()` (M1/M1b) und `pool_diagnostics()`
-(M2) auf; `sicr`, die Defaults der Einzelfunktionen und die getrennte
-Ausweisung bleiben unverändert. Es gibt weiterhin keine Gesamtzahl und keine
-Spalte `total` oder `combined`.
+(M2) auf; mit dem optionalen Argument `backtest` bindet er zusätzlich
+`sicr_tail_scenario_timeseries()` (M5/M3: Coverage-Auswertung über mehrere
+Bewertungsstichtage/Versionssätze mit Drift-Hinweis) und bei übergebenen
+Dreiecken `ultimate_backtest()` (M3: rollierende Ultimate-Historie samt
+Zusammenfassung) ein. `sicr`, die Defaults der Einzelfunktionen und die
+getrennte Ausweisung bleiben unverändert. Es gibt weiterhin keine Gesamtzahl und
+keine Spalte `total` oder `combined`.
 
 - **Rückgabe von `sicr_standard_report()`** ist eine Liste mit Klasse
   `sicr_standard_report`:
@@ -43,23 +47,44 @@ Spalte `total` oder `combined`.
   - `diagnostics`: `occupancy`, `composition`, `parameters` und `thin_below`
     aus `pool_diagnostics()` auf denselben aus `base` gebauten Pools, ohne
     neue Simulation;
+  - `backtest`: `NULL` ohne Backtest-Konfiguration, sonst die Auswertung aus
+    `sicr_tail_scenario_timeseries()` und optional `ultimate_backtest()`:
+    `coverage` (je Versionssatz/Szenario/Sicht mit `prev_version_set`,
+    `drift_*`, `drift_hint` und `drift_detail`), `ultimate` (Ultimate-Kennzahl
+    je Stichtag/Portfolio mit Drift), bei gesetzten Dreiecken zusätzlich
+    `ultimate_series` und `ultimate_summary` (vollständige rollierende
+    Ultimate-Historie und Zusammenfassung), `runs` (ohne Laufzeit),
+    `coverage_detail`, `specs`, `note` und Laufzeit;
   - `metadata`: Einstellungen (`n`, `n_boot`, `n_scenario`, Seeds, `level`,
     `probs`, `unit`, `components_separate = TRUE`, Hinweis) sowie `thin_below`,
-    `diagnostics_separate = TRUE` und `diagnostics_note`;
+    `diagnostics_separate = TRUE` und `diagnostics_note`; mit Backtest
+    zusätzlich `backtest_present`, `backtest_n`, Seeds, `backtest_seed_start/end`,
+    `backtest_drift_tolerance`, `backtest_levels/views/groups`,
+    `backtest_version_sets`, `backtest_has_ultimate` und `backtest_note`
+    (Abgrenzung: Drift-Hinweis ist keine Signifikanzaussage);
   - `elapsed_seconds` und `elapsed_components` (Prozess, Bootstrap,
-    Szenarien, Diagnose);
+    Szenarien, Diagnose; mit Backtest zusätzlich `backtest`);
   - mit gesetztem `output_dir` zusätzlich `written_files`: die vom Writer
     zurückgegebenen CSV-Pfade.
 - **`sicr_standard_write()`** schreibt die Tabellen als CSV nach `output_dir`
   (Standard `ergebnisse`) mit Dateinamen `<prefix>_<tabelle>[_<suffix>].csv`
   und gibt die Pfade unsichtbar zurück. Der Standardlauf kann mit
   `output_dir`/`prefix`/`suffix` direkt schreiben und legt die Pfade dann in
-  `written_files` ab.
+  `written_files` ab. Mit Backtest kommen die Tabellen `backtest_coverage`,
+  `backtest_ultimate`, `backtest_ultimate_series`, `backtest_ultimate_summary`
+  (die letzten drei nur bei gesetzten Dreiecken) und `backtest_runs` hinzu; die
+  Backtest-Laufzeit steht nur im R-Objekt, nicht in der versionierten `backtest_runs`-CSV.
 - Alle Argumente von `sicr_uncertainty_report()` (`n`, `n_boot`,
   `n_scenario`, `seed`, `process_seed`, `scenario_seed`, `level`, `probs`,
   `scenarios`, `n_boot_mc`, `progress`, `unit`) werden durchgereicht; zusätzlich
-  `thin_below` (Standard 5) für die Pool-Diagnose. Die Defaults der Simulation
-  und von `sicr()` bleiben paperkonform unverändert.
+  `thin_below` (Standard 5) für die Pool-Diagnose. Der optionale Parameter
+  `backtest = NULL` erwartet eine benannte Liste mit `specs` (an
+  `sicr_tail_scenario_timeseries()` durchgereicht) und optional `scenarios`,
+  `n` (Standard `n_scenario`), `seed` (Standard `seed`), `levels`, `views`,
+  `groups`, `paid`, `reserved` (nur gemeinsam), `benchmarks`,
+  `include_baseline` und `drift_tolerance` (Standard 0,05); unbekannte Felder
+  werden abgelehnt. Die Defaults der Simulation und von `sicr()` bleiben
+  paperkonform unverändert.
 
 Beispiel aus der Repo-Wurzel:
 
@@ -92,10 +117,10 @@ Aufruf wie oben (Seed 12345, gekoppelte Seeds, `thin_below = 5`, R 4.3.3,
 `sicr` 1.1.1, 2026-12-15 UTC); die Werte sind Illustration mit kleinem
 `n`/`B` und Monte-Carlo-verrauscht:
 
-| Datensatz | n / B / Szenarien | Laufzeit gesamt | Prozess | Bootstrap | Szenarien | Diagnose | Zellen (Pretail/Nachlauf/IBNR) | Dummy / leer / dünn |
-|---|---|---:|---:|---:|---:|---:|---|---|
-| `minimal` | 5 / 5 × 5 / 2 | 17,37 s | 1,15 s | 6,59 s | 8,05 s | 1,48 s | 130 (90/6/34) | 46 / 77 / 50 |
-| `full` | 2 / 3 × 2 / 2 | 35,04 s | 2,71 s | 8,42 s | 21,98 s | 1,83 s | 130 (90/6/34) | 1 / 20 / 15 |
+| Datensatz | n / B / Szenarien | Laufzeit gesamt | Prozess | Bootstrap | Szenarien | Diagnose | Backtest | Zellen (Pretail/Nachlauf/IBNR) | Dummy / leer / dünn |
+|---|---|---:|---:|---:|---:|---:|---:|---|---|
+| `minimal` | 5 / 5 × 5 / 2 | 18,50 s | 0,68 s | 2,61 s | 4,63 s | 0,91 s | 9,58 s | 130 (90/6/34) | 46 / 77 / 50 |
+| `full` | 2 / 3 × 2 / 2 | 56,29 s | 1,80 s | 4,67 s | 19,37 s | 1,55 s | 28,81 s | 130 (90/6/34) | 1 / 20 / 15 |
 
 Prozessverteilung (feste Pools/Parameter):
 
@@ -118,12 +143,30 @@ Szenarien bleiben Sensitivität/Stressband, keine Wahrscheinlichkeitsverteilung,
 und die drei Unsicherheitsquellen werden nicht addiert oder gemischt (Regeln
 und offene Owner-Entscheidungen E1–E3 siehe `M1_Regeln.md`).
 
+Der Standardlauf führt zusätzlich die M3/M5-Zeitreihe mit drei Stichtagen
+2020–2022 (Basisdaten und Seed 12345 wie im M5-Messlauf, Szenarien `tail_fast`,
+`M_high`, `annuity_tail_separate`, `generation_longevity` plus Baseline,
+Benchmark 10 %, Toleranz 0,05) aus. Die Coverage-Baseline `claims` (50/90/95 %
+sind in diesem Beispiel gleich) beträgt bei `minimal` 0,769 / 0,692 / 0,733 mit
+PIT 0,400 / 0,508 / 0,533 und 35 von 40 Drift-Hinweisen, bei `full`
+0,497 / 0,496 / 0,550 mit PIT 0,492 / 0,510 / 0,501 und 40 von 40
+Drift-Hinweisen. Die Ultimate-Kennzahl `claims` steigt über die Stichtage
+0,052 / 0,104 / 0,117 (Drift +0,052 / +0,013; nur der erste Sprung überschreitet
+die Schwelle), `annuities` fällt 0,069 / 0,044 / 0,016 (Drift −0,025 / −0,028,
+unterhalb der Schwelle); die vollständige rollierende Ultimate-Historie hat
+`claims` 34 Kennzahljahre (Mittel 0,363, Median 0,197, 33 über Benchmark 10 %,
+0 über eigener Historie) und `annuities` 29 Kennzahljahre (Mittel 0,101, Median
+0,072, 8 über Benchmark, 3 über eigener Historie). Die Werte entsprechen der
+M5-Messung; der Drift-Hinweis ist eine Schwellenmarkierung, keine
+Signifikanzaussage, und die Defaults bleiben paperkonform.
+
 Die maschinenlesbaren Tabellen stehen versioniert unter
 `ergebnisse/methode_standard_<tabelle>_<datensatz>.csv` mit den Tabellen
 `risk_measures`, `process_realisations`, `parameter_bootstrap`,
 `parameter_summary`, `parameter_realisations`, `scenario_ensemble`,
-`scenario_tornado`, `pool_occupancy`, `pool_composition`, `pool_parameters`
-und `metadata`.
+`scenario_tornado`, `pool_occupancy`, `pool_composition`, `pool_parameters`,
+`backtest_coverage`, `backtest_ultimate`, `backtest_ultimate_series`,
+`backtest_ultimate_summary`, `backtest_runs` und `metadata`.
 
 ## End-to-End-Validierung mit synthetischer Wahrheit (Punkt 2)
 
@@ -578,9 +621,11 @@ Zahl `n` ist klein, die Abdeckung damit verrauscht und keine Kalibrierung auf Re
 die PIT-Werte um 0,5 zeigen keine grobe Einseitigkeit, die Renten-Abdeckung liegt angesichts
 der kleinen Stichprobe hoch. Die Zeitreihe der Kennzahlen über Bewertungsstichtage und
 Versionssätze mit Drift-Hinweis ist in `M5.R` als
-`sicr_tail_scenario_timeseries()` umgesetzt und im M5-Abschnitt gemessen; die Benchmark lässt
-sich je Bestand aus der eigenen Historie kalibrieren (`ultimate_history_benchmark()`), offen
-bleibt die Kalibrierung auf reale Bestände und die Festlegung von Statistik/Fenster.
+`sicr_tail_scenario_timeseries()` umgesetzt, im M5-Abschnitt gemessen und über den optionalen
+`backtest`-Block Teil des Standardlaufs (`Standard.R`/`skripte/methode_standard.R`, Tabellen
+`methode_standard_backtest_*`); die Benchmark lässt sich je Bestand aus der eigenen Historie
+kalibrieren (`ultimate_history_benchmark()`), offen bleibt die Kalibrierung auf reale Bestände
+und die Festlegung von Statistik/Fenster.
 
 ## M4 — Poolstabilität
 
@@ -1073,6 +1118,12 @@ kleinen `n` und des Beispielbestands sind die Hinweise Illustration und keine Ka
 Für echte Paketversions-Drift wird je Lauf in der jeweiligen `sicr`-Umgebung gearbeitet und
 das `package_version`-Label gesetzt; die übrigen Ergebnisse stehen unter
 `ergebnisse/methode_m5_timeseries_{coverage,ultimate,runs}_<datensatz>.csv`.
+Dieselbe Zeitreihe ist über das optionale Argument `backtest` Teil des Standardlaufs
+(`sicr_standard_report()`/`skripte/methode_standard.R`): Der Standardbericht führt Coverage,
+Drift-Hinweis und Ultimate-Backtesting in `backtest` und schreibt
+`methode_standard_backtest_{coverage,ultimate,ultimate_series,ultimate_summary,runs}_<datensatz>.csv`
+sowie die Abgrenzung `backtest_note` in der Metadatentabelle; an den Ergebnissen und Defaults
+ändert sich dadurch nichts.
 
 ## M6 — Spätgroßschadenzahlen stochastisch modellieren
 
@@ -1426,13 +1477,17 @@ sowie `sicr_count_layer_calibration()` (IBNR-Zellen und Ist-Schäden im Vignette
 `distribution_coverage()`-Kennzahlen je Methode/Sicht, Unterschiede zwischen deterministisch,
 Poisson und Bootstrap, `negbin` nur bei Überdispersion, Wiederherstellung des
 Sitzungs-Zufallsseeds, Eingabeprüfungen).
-`tests/methode/test-Standard.R` prüft den Standardlauf: die getrennte
-Zusammenführung der M1/M1b-Komponenten und der M2-Diagnose gegen die
-Einzelfunktionen bei identischen Seeds (inklusive gekoppelter Baseline,
-wiederhergestelltem Sitzungsseed und ohne `total`/`combined`), das Schreiben und
-Zurücklesen der CSV-Tabellen über `sicr_standard_write()` samt
-Eingabeprüfungen sowie die Durchreichung von `unit`, Szenarien und
-`thin_below`.
+`tests/methode/test-Standard.R` prüft den Standardlauf in fünf Blöcken
+(141 Erwartungen): die getrennte Zusammenführung der M1/M1b-Komponenten und der
+M2-Diagnose gegen die Einzelfunktionen bei identischen Seeds (inklusive
+gekoppelter Baseline, wiederhergestelltem Sitzungsseed und ohne
+`total`/`combined`), das Schreiben und Zurücklesen der CSV-Tabellen über
+`sicr_standard_write()` samt Eingabeprüfungen, die Durchreichung von `unit`,
+Szenarien und `thin_below`, die optionale Integration von M3/M5-Backtest und
+Zeitreihe (Coverage-/Drift-Spalten, Ultimate-Historie und -Zusammenfassung gegen
+`ultimate_backtest()`, `backtest_runs` ohne Laufzeit, Metadaten-Abgrenzung zur
+Signifikanz, Writer-Tabellen mit und ohne Dreiecke, wiederhergestellter
+Sitzungsseed) sowie die Ablehnung ungültiger `backtest`-Konfigurationen.
 `tests/methode/test-E2E.R` prüft den synthetischen DGP (bekannte Wahrheit, Sichten brutto/zediert/
 netto, Reproduzierbarkeit, wiederhergestellter Sitzungsseed, Eingabeprüfungen), die Normalisierung
 und die Permutationsprüfung (zeilenweise gemischte Tabellen ergeben denselben Bericht), die

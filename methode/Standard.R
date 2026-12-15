@@ -1,17 +1,28 @@
 # Standardlauf: M1 (Verteilung, Risikomaße, getrennte Unsicherheitskomponenten)
-# und M2 (Pool-/Parameterdiagnostik) in einer duennen Orchestrierungsfunktion.
+# und M2 (Pool-/Parameterdiagnostik) in einer duennen Orchestrierungsfunktion;
+# optional M3/M5-Backtesting und Zeitreihe ueber Bewertungsstichtage/Versionssaetze.
 #
 # sicr_standard_report() ruft unveraendert sicr_uncertainty_report() (M1/M1b)
 # und pool_diagnostics() (M2) auf und fuehrt die maschinenlesbaren Tabellen in
 # einer benannten Liste zusammen. Die Unsicherheitskomponenten bleiben getrennt
 # ausgewiesen (kein total/combined), und die Defaults von sicr sowie der Huelle
-# bleiben unveraendert. sicr_standard_write() schreibt die Tabellen als CSV.
+# bleiben unveraendert. Mit backtest = list(specs = ...) wird zusaetzlich
+# sicr_tail_scenario_timeseries() (M5/M3: Coverage, Ultimate-Backtesting,
+# Drift-Hinweis) samt optionaler Ultimate-Historie aus ultimate_backtest() (M3)
+# maschinenlesbar in den Bericht und die CSV-Ausgabe aufgenommen.
+# sicr_standard_write() schreibt die Tabellen als CSV.
 
 if (!exists("sicr_uncertainty_report", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M1b.R"))
 }
 if (!exists("pool_diagnostics", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M2.R"))
+}
+if (!exists("sicr_tail_scenario_timeseries", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M5.R"))
+}
+if (!exists("ultimate_backtest", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M3.R"))
 }
 
 .standard_check_text <- function(x, name, allow_null = FALSE) {
@@ -20,6 +31,121 @@ if (!exists("pool_diagnostics", mode = "function")) {
       stop(name, " muss ein nichtleerer Text sein.", call. = FALSE)
    }
    invisible(NULL)
+}
+
+.standard_backtest_fields <- c("specs", "scenarios", "n", "seed", "levels",
+                              "views", "groups", "paid", "reserved",
+                              "benchmarks", "include_baseline",
+                              "drift_tolerance")
+
+.standard_backtest_check <- function(backtest) {
+   if (!is.list(backtest) || !length(backtest)) {
+      stop("backtest muss eine benannte Liste mit specs sein.", call. = FALSE)
+   }
+   if (is.null(names(backtest)) || any(!nzchar(names(backtest)))) {
+      stop("backtest muss benannt sein.", call. = FALSE)
+   }
+   if (anyDuplicated(names(backtest))) {
+      stop("Namen in backtest muessen eindeutig sein.", call. = FALSE)
+   }
+   unbekannt <- setdiff(names(backtest), .standard_backtest_fields)
+   if (length(unbekannt)) {
+      stop("Unbekannte Parameter in backtest: ",
+           paste(unbekannt, collapse = ", "), call. = FALSE)
+   }
+   if (is.null(backtest[["specs"]])) {
+      stop("backtest braucht specs.", call. = FALSE)
+   }
+   if (xor(is.null(backtest[["paid"]]), is.null(backtest[["reserved"]]))) {
+      stop("paid und reserved muessen gemeinsam gesetzt oder NULL sein.",
+           call. = FALSE)
+   }
+   invisible(NULL)
+}
+
+.standard_backtest_report <- function(base, backtest, n_scenario, seed,
+                                      progress) {
+   .standard_backtest_check(backtest)
+   bt_n <- if (!is.null(backtest[["n"]])) backtest[["n"]] else n_scenario
+   bt_seed <- if (!is.null(backtest[["seed"]])) backtest[["seed"]] else seed
+   bt_levels <- if (!is.null(backtest[["levels"]])) {
+      backtest[["levels"]]
+   } else {
+      c(0.5, 0.9, 0.95)
+   }
+   bt_views <- if (!is.null(backtest[["views"]])) {
+      backtest[["views"]]
+   } else {
+      c("claims", "annuities", "gross", "rv")
+   }
+   bt_groups <- if (!is.null(backtest[["groups"]])) {
+      backtest[["groups"]]
+   } else {
+      c("reserve_class", "origin_year", "dev_year")
+   }
+   bt_include_baseline <- if (!is.null(backtest[["include_baseline"]])) {
+      backtest[["include_baseline"]]
+   } else {
+      TRUE
+   }
+   bt_tolerance <- if (!is.null(backtest[["drift_tolerance"]])) {
+      backtest[["drift_tolerance"]]
+   } else {
+      0.05
+   }
+
+   t0 <- Sys.time()
+   ts <- sicr_tail_scenario_timeseries(
+      base,
+      specs = backtest[["specs"]],
+      scenarios = backtest[["scenarios"]],
+      n = bt_n,
+      seed = bt_seed,
+      levels = bt_levels,
+      views = bt_views,
+      groups = bt_groups,
+      paid = backtest[["paid"]],
+      reserved = backtest[["reserved"]],
+      benchmarks = backtest[["benchmarks"]],
+      include_baseline = bt_include_baseline,
+      drift_tolerance = bt_tolerance,
+      progress = progress
+   )
+   ult <- NULL
+   if (!is.null(backtest[["paid"]]) && !is.null(backtest[["reserved"]])) {
+      ult <- ultimate_backtest(
+         backtest[["paid"]], backtest[["reserved"]],
+         benchmarks = backtest[["benchmarks"]]
+      )
+   }
+   runs <- ts$runs[, setdiff(names(ts$runs), "elapsed_seconds"), drop = FALSE]
+   rownames(runs) <- NULL
+   seconds <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
+   note <- attr(ts$coverage, "note")
+   list(
+      coverage = ts$coverage,
+      coverage_detail = ts$coverage_detail,
+      ultimate = ts$ultimate,
+      ultimate_series = if (!is.null(ult)) ult$series else NULL,
+      ultimate_summary = if (!is.null(ult)) ult$summary else NULL,
+      ultimate_formula = if (!is.null(ult)) attr(ult, "formula") else NULL,
+      ultimate_benchmark_origin = if (!is.null(ult)) {
+         attr(ult, "benchmark_origin")
+      } else {
+         NULL
+      },
+      runs = runs,
+      specs = ts$specs,
+      n = ts$n,
+      seed = ts$seed,
+      seed_range = ts$seed_range,
+      levels = ts$levels,
+      views = ts$views,
+      groups = ts$groups,
+      drift_tolerance = ts$drift_tolerance,
+      note = note,
+      elapsed_seconds = seconds
+   )
 }
 
 sicr_standard_report <- function(base,
@@ -36,6 +162,7 @@ sicr_standard_report <- function(base,
                                  progress = FALSE,
                                  unit = "claim",
                                  thin_below = 5L,
+                                 backtest = NULL,
                                  output_dir = NULL,
                                  prefix = "standard",
                                  suffix = NULL) {
@@ -46,6 +173,9 @@ sicr_standard_report <- function(base,
    .standard_check_text(suffix, "suffix", allow_null = TRUE)
    if (!is.null(output_dir)) {
       .standard_check_text(output_dir, "output_dir")
+   }
+   if (!is.null(backtest)) {
+      .standard_backtest_check(backtest)
    }
 
    start_time <- Sys.time()
@@ -90,6 +220,36 @@ sicr_standard_report <- function(base,
       )
    ))
 
+   elapsed_components <- c(unc$elapsed_components,
+                           diagnostics = diagnostics_seconds)
+   backtest_report <- NULL
+   if (!is.null(backtest)) {
+      backtest_report <- .standard_backtest_report(
+         base, backtest, n_scenario = n_scenario, seed = seed,
+         progress = progress
+      )
+      elapsed_components <- c(
+         elapsed_components,
+         backtest = backtest_report$elapsed_seconds
+      )
+      metadata <- c(metadata, list(
+         backtest_present = TRUE,
+         backtest_n = backtest_report$n,
+         backtest_seed = backtest_report$seed,
+         backtest_seed_start = backtest_report$seed_range[1L],
+         backtest_seed_end = backtest_report$seed_range[2L],
+         backtest_drift_tolerance = backtest_report$drift_tolerance,
+         backtest_levels = backtest_report$levels,
+         backtest_views = backtest_report$views,
+         backtest_groups = backtest_report$groups,
+         backtest_version_sets = vapply(
+            backtest_report$specs, `[[`, character(1L), "label"
+         ),
+         backtest_has_ultimate = !is.null(backtest_report$ultimate_series),
+         backtest_note = backtest_report$note
+      ))
+   }
+
    report <- list(
       risk_measures = unc$process,
       process = unc$process,
@@ -105,11 +265,11 @@ sicr_standard_report <- function(base,
          parameters = diag$parameters,
          thin_below = diag$thin_below
       ),
+      backtest = backtest_report,
       metadata = metadata,
       elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
                                               units = "secs")),
-      elapsed_components = c(unc$elapsed_components,
-                             diagnostics = diagnostics_seconds)
+      elapsed_components = elapsed_components
    )
    class(report) <- c("sicr_standard_report", "list")
 
@@ -149,6 +309,13 @@ sicr_standard_write <- function(report,
       stop("report$diagnostics fehlt: ", paste(diag_fehlt, collapse = ", "),
            call. = FALSE)
    }
+   if (!is.null(report$backtest)) {
+      if (!is.list(report$backtest) ||
+          is.null(report$backtest$coverage) ||
+          is.null(report$backtest$runs)) {
+         stop("report$backtest braucht coverage und runs.", call. = FALSE)
+      }
+   }
    if (!dir.exists(output_dir)) {
       dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
    }
@@ -165,6 +332,20 @@ sicr_standard_write <- function(report,
       pool_composition = report$diagnostics$composition,
       pool_parameters = report$diagnostics$parameters
    )
+   if (!is.null(report$backtest)) {
+      tabellen$backtest_coverage <- report$backtest$coverage
+      if (!is.null(report$backtest$ultimate)) {
+         tabellen$backtest_ultimate <- report$backtest$ultimate
+      }
+      if (!is.null(report$backtest$ultimate_series)) {
+         tabellen$backtest_ultimate_series <- report$backtest$ultimate_series
+      }
+      if (!is.null(report$backtest$ultimate_summary)) {
+         tabellen$backtest_ultimate_summary <-
+            report$backtest$ultimate_summary
+      }
+      tabellen$backtest_runs <- report$backtest$runs
+   }
    pfad <- function(nm) {
       teile <- c(prefix, nm, suffix)
       file.path(output_dir, paste0(paste(teile, collapse = "_"), ".csv"))

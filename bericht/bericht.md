@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 129 `test_that`-Blöcke mit 1575 `expect_`-Aufrufen, alle
+- **Belege:** 131 `test_that`-Blöcke mit 1653 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,12 +252,12 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 129 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 131 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 47 in `tests/methode/`; sie enthalten
-zusammen 1575 `expect_`-Aufrufe (148 + 82 + 51 + 133 + 130 + 163 + 188 +
-290 + 270 + 60 + 60); alle sind grün. Die Both-ways-Prüfung hat alle 30
+und Validierungstests) und 49 in `tests/methode/`; sie enthalten
+zusammen 1653 `expect_`-Aufrufe (148 + 82 + 51 + 133 + 130 + 163 + 188 +
+290 + 270 + 60 + 138); alle sind grün. Die Both-ways-Prüfung hat alle 30
 Fehler gegen Original, Korrektur und Mutant geprüft (Original grün,
 Korrektur rot, Mutant rot). Die Nachprüfung wiederholte das mit eigenen
 Mutanten für eine Stichprobe von 10 Befunden (10/10 ok) und prüfte
@@ -418,12 +418,13 @@ Szenario-Ensemble mit getrennten Komponenten) ist in
 [`methode/M1b.R`](../methode/M1b.R) umgesetzt, M2 (Pool- und
 Parameterdiagnostik, Szenario-/Tornado-Hülle) in
 [`methode/M2.R`](../methode/M2.R), der gemeinsame Standardlauf M1 + M2
-in [`methode/Standard.R`](../methode/Standard.R), M3
-(Ultimate-Backtesting, Kalibrierung aus eigener Historie,
-Verteilungsabdeckung) in [`methode/M3.R`](../methode/M3.R), M4
-(Poolstabilität mit gebündelten IBNR-Pools sowie
-Pretail-/Nachlaufklassen, Mindestpoolgröße und Schätzung des Jahres des
-Großwerdens aus vollständigen Jahrgängen) in
+(mit optionalem M3/M5-Backtest und Zeitreihe über
+Bewertungsstichtage/Versionssätze samt Drift-Hinweis) in
+[`methode/Standard.R`](../methode/Standard.R), M3 (Ultimate-Backtesting,
+Kalibrierung aus eigener Historie, Verteilungsabdeckung) in
+[`methode/M3.R`](../methode/M3.R), M4 (Poolstabilität mit gebündelten
+IBNR-Pools sowie Pretail-/Nachlaufklassen, Mindestpoolgröße und
+Schätzung des Jahres des Großwerdens aus vollständigen Jahrgängen) in
 [`methode/M4.R`](../methode/M4.R) und M5 (Nachlauf, Renten-Nachlauf mit
 belegtem Verdacht und optionaler getrennter Renten-Sensitivität,
 nichtlineare Tail-Form optional,
@@ -437,9 +438,9 @@ Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix,
 multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als
 explizite Alternative, deterministische Fassung als Vergleichsfall,
 Validierung mit der M3-Abdeckung im Vignetten-/Beispielszenario) in
-[`methode/M6.R`](../methode/M6.R) und die End-to-End-Validierung mit
+[`methode/M6.R`](../methode/M6.R), die End-to-End-Validierung mit
 synthetischer Wahrheit (Gamma-DGP, Normalisierung, Permutations- und
-Failure-Injection-Prüfung, Bias-/Abdeckungs-/SBC-Lauf) in
+Failure-Injection-Prüfung, Bias-/Abdeckungs-/ SBC-Lauf) in
 [`methode/E2E.R`](../methode/E2E.R); Messung und offene Teile stehen in
 [`methode/README.md`](../methode/README.md).
 
