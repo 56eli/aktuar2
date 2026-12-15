@@ -90,12 +90,12 @@ M1 gehen über den Bericht hinaus.
 
 | Rang | Stufe | Empfehlung | Wert | Aufwand | Kernbeleg |
 |---:|---|---|---|---|---|
-| 1 | Sofort | **M1 Verteilung und Risikomaße ausweisen, Unsicherheitsquellen trennen** | hoch | niedrig–mittel | Paper 3.2.2, S. 55; `R/sicr.R:266-281, 535-540` |
+| 1 | Sofort | **M1 Verteilung und Risikomaße ausweisen, Unsicherheitsquellen trennen** | hoch | niedrig–mittel | Paper 3.2.2, S. 55; `sicr::sicr()` |
 | 2 | Sofort | **M2 Pool- und Parameterdiagnostik als Pflichtausgabe** | hoch | niedrig | Paper 3.2.3–3.2.6, S. 55–57; 2.4.2, S. 14 |
 | 3 | Sofort | **M3 Backtesting auf gleicher Preisbasis, Ultimate und Verteilungsabdeckung** | hoch | niedrig–mittel | Paper 3.1, S. 22/43/49; `F-H01`, `F-F01` |
 | 4 | Sofort/Kern | **M4 Poolstabilität: späte IBNR-Jahre bündeln, Mindestpoolgröße, gekürzte Historien nutzen** | hoch | niedrig–mittel | Paper 2.4.4, S. 15–16; 2.4.5, S. 16; 3.2.7, S. 57; `C-H03` |
-| 5 | Kern | **M5 Nachlauf kalibrieren, Renten-Nachlauf trennen, Langlebigkeit stressen** | hoch | mittel | Paper 2.4.4, S. 14–16; 3.2.3, S. 56; 3.2.7, S. 57; `R/sicr.R:475-487` |
-| 6 | Kern | **M6 Spätgroßschadenzahlen stochastisch modellieren** | hoch für Verteilung/RV | mittel | Paper 2.4.5, S. 16; `R/ibnr.R:189-201` |
+| 5 | Kern | **M5 Nachlauf kalibrieren, Renten-Nachlauf trennen, Langlebigkeit stressen** | hoch | mittel | Paper 2.4.4, S. 14–16; 3.2.3, S. 56; 3.2.7, S. 57; `sicr::sicr()` |
+| 6 | Kern | **M6 Spätgroßschadenzahlen stochastisch modellieren** | hoch für Verteilung/RV | mittel | Paper 2.4.5, S. 16; `sicr::round_expected_ibnr_numbers()` |
 | 7 | Bedingt | **M7 AAD/AAL und weitere RV-Konstrukte bei Materialität** | hoch, wo relevant | mittel–hoch | Paper 2.6.3, S. 18–19; `C-H05`, `E-F07` |
 | 8 | Bedingt/später | **M8 Gemeinsame Kalenderjahr-Schocks und Abhängigkeit zwischen Schäden** | mittel–hoch | mittel–hoch | Paper 3.2.5, S. 56–57; 3.2.9, S. 58; 2.4.5, S. 16 |
 
@@ -104,9 +104,9 @@ M1 gehen über den Bericht hinaus.
 ### M1 — Verteilung und Risikomaße ausweisen, Unsicherheitsquellen trennen
 
 **Heute.** Der DAV-Bericht stellt die Simulationsverteilung als Grundlage für Konfidenzintervalle und
-VaR dar (3.2.2, S. 55). `sicr()` mittelt dagegen alle Realisationen zu Erwartungswerten
-(`R/sicr.R:535-540`) und gibt nur einen Standardfehler des Mittelwerts aus (`R/sicr.R:266-281,
-609-610`); Quantile, VaR/TVaR oder eine Verteilungsausgabe fehlen (siehe auch
+VaR dar (3.2.2, S. 55). `sicr()` mittelt dagegen alle Realisationen zu Erwartungswerten und gibt
+in der Konsolen-Zusammenfassung nur einen Standardfehler des Mittelwerts aus; Quantile, VaR/TVaR
+oder eine Verteilungsausgabe fehlen (siehe auch
 [`analyse/E_ausgabe_pruefungen.md`](E_ausgabe_pruefungen.md)). Zudem ist die Monte-Carlo-Verteilung
 eine **Prozess-/Sampling-Unsicherheit bei festen Pools, Parametern und Modell**. Parameterunsicherheit
 (Poolzusammensetzung, G, M, T, Reserveklassen, Indexierung, Historienfenster) und Modellunsicherheit
@@ -151,7 +151,7 @@ bezeichnet er als größte Herausforderung (2.4.2, S. 14). Außerdem empfiehlt e
 Zusammensetzung des Bestands und die Repräsentativität der Pools zu prüfen (3.2.3, S. 55–56; 3.2.4,
 S. 56). `sicr` prüft Eingaben, liefert aber keine systematische Diagnose von Poolgrößen,
 leeren oder aufgefüllten Zellen, Zusammensetzung oder Parameterempfindlichkeit. Leere Pools werden mit
-einer Dummy-Nullzeile gefüllt (`R/generate_pools.R:86-89, 122-125`), was eine Punktmasse bei 0 erzeugt
+einer Dummy-Nullzeile gefüllt (`sicr::generate_pools()`), was eine Punktmasse bei 0 erzeugt
 und in den Diagnosen sichtbar sein sollte.
 
 **Empfehlung.** Ein standardmäßig mitlaufender, maschinenlesbarer Diagnose- und Sensitivitätsbericht:
@@ -183,8 +183,9 @@ Parameterabhängigkeit sichtbar, beseitigen sie aber nicht.
 **Heute.** Das Cashflow-Backtesting ist vorhanden, vergleicht aber in zwei Funktionen nominale
 Erwartung mit indexiertem Ist-Wert (`F-F01`, Korrektur in `verbesserungen/F-F01.R`; das ist
 Voraussetzung). Das im Bericht beschriebene Ultimate-Backtesting gegen die Benchmarks 9 % bzw. 10 %
-(S. 22, 43, 49; Checkliste D.10.3) fehlt im Paket (`F-H01`). Die Quantilsbänder werden gezeichnet
-(`R/plots.R:1233, 1460`), aber nicht formal auf Abdeckung oder Kalibrierung geprüft. Der Bericht nennt
+(S. 22, 43, 49; Checkliste D.10.3) fehlt im Paket (`F-H01`). Die Quantilsbänder werden in
+`sicr::backtesting_1y_per_reserve_class()` und `sicr::backtesting_1y_per_origin_year()` gezeichnet,
+aber nicht formal auf Abdeckung oder Kalibrierung geprüft. Der Bericht nennt
 das Backtesting ausdrücklich als wesentlichen Vorteil der Einzelschadensicht (1.4, S. 9).
 
 **Empfehlung.** Ein standardisiertes rollierendes Backtesting mit drei Teilen:
@@ -226,9 +227,9 @@ auf reale Bestände und die Festlegung von Statistik/Fenster.
 
 **Heute.** Der Bericht erlaubt ausdrücklich, bei wenigen bekannten Spätgroßschäden spätere
 Abwicklungsjahre zusammenzufassen (2.4.5, S. 16); `sicr` baut dagegen je Abwicklungsjahr einen eigenen
-IBNR-Pool (`R/ibnr.R:287-299`) und `C-H03` hält fest, dass die optionale Bündelung fehlt. Dünne
+IBNR-Pool (`sicr::generate_ibnr_pools()`) und `C-H03` hält fest, dass die optionale Bündelung fehlt. Dünne
 Pools erhöhen die Sampling-Varianz; leere Pools werden nur mit einer Nullzeile aufgefüllt
-(`R/generate_pools.R:86-89, 122-125`). Der Bericht warnt vor zu kleinen Pools und zu wenig Daten im
+(`sicr::generate_pools()`). Der Bericht warnt vor zu kleinen Pools und zu wenig Daten im
 Nachlauf (2.4.4, S. 15–16; 3.2.4, S. 56) und schlägt vor, Schadenjahre mit gekürzter Historie
 einzubeziehen und das Jahr des Großwerdens aus den vollständigen Jahrgängen zu schätzen (3.2.7,
 S. 57).
@@ -273,7 +274,7 @@ die Klärung des Ausschlusses der Alt-Schäden aus `large_claims_list`/IBNR-Pool
 **Heute.** Der Nachlauf ist im langabwickelnden Personengeschäft die größte Unbekannte (3.2.7,
 S. 57). Die Methode nimmt einen linearen Abfall zum festen T für alle Schäden und Klassen an
 (2.4.4, S. 14–16). Bei neuen Renten wird der gesamte 130-jährige Renten-Cashflow mit dem einen
-`tail_factor` des Entstehungsjahres multipliziert (`R/sicr.R:475-487`); die Analyse
+`tail_factor` des Entstehungsjahres multipliziert (`sicr::sicr()`); die Analyse
 [`A_kernsimulation.md`](A_kernsimulation.md) hält als Verdacht fest, dass länger laufende vereinbarte
 Renten damit zu stark gekürzt werden, obwohl der Bericht sie länger berücksichtigen will (S. 20, 29,
 37). Außerdem weist der Bericht darauf hin, dass die historisch steigende Lebenserwartung zu einer
@@ -329,7 +330,7 @@ Nachlaufdiagnosen) und eine Default-Entscheidung zur Renten-Nachlauf-Behandlung.
 
 **Heute.** Der Bericht bezeichnet eine stochastische Erweiterung der deterministischen
 Erwartungswerte für Spätgroßschäden als möglich (2.4.5, S. 16). `sicr` rundet die erwartete Anzahl
-deterministisch (`R/ibnr.R:189-201`) und sampelt nur die Schadenhöhe; Anzahlunsicherheit, Null- oder
+deterministisch (`sicr::round_expected_ibnr_numbers()`) und sampelt nur die Schadenhöhe; Anzahlunsicherheit, Null- oder
 Mehrfachschäden je Jahr fehlen in der Verteilung. Das verengt Quantile und RV-Spitzen, besonders wenn
 der IBNR-Anteil materiell oder die späten Pools klein sind.
 
