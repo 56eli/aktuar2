@@ -693,6 +693,11 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
          min_pretail_tail_pool_size = 5L,
          adaptive_target_rel_se = 0.5,
          adaptive_max_pool_size = 10L
+      ),
+      mixed_adaptive_side_cap = list(
+         min_pool_size = 5L,
+         adaptive_pretail_tail_target_rel_se = 0.5,
+         adaptive_max_pool_size = 10L
       )
    )
    set.seed(999)
@@ -709,17 +714,17 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
    expect_equal(res$seed_range, c(12345L, 12345L))
    expect_equal(names(res$variants),
                 c("baseline", "fixed_min_pool_size_5", "adaptive",
-                  "mixed_adaptive_ibnr_cap"))
+                  "mixed_adaptive_ibnr_cap", "mixed_adaptive_side_cap"))
    cov <- res$coverage
    expect_equal(unique(cov$variant),
                 c("baseline", "fixed_min_pool_size_5", "adaptive",
-                  "mixed_adaptive_ibnr_cap"))
+                  "mixed_adaptive_ibnr_cap", "mixed_adaptive_side_cap"))
    expect_true(all(c("scope", "view", "coverage_50", "coverage_90",
                      "coverage_95", "pit_mean", "crps_mean",
                      "delta_crps_mean") %in% names(cov)))
    expect_equal(sort(unique(cov$scope)), "known_claims")
    expect_equal(unique(cov$view), c("claims", "gross"))
-   expect_equal(nrow(cov), 8L)
+   expect_equal(nrow(cov), 10L)
    basis <- cov[cov$variant == "baseline", , drop = FALSE]
    expect_true(all(basis$delta_crps_mean == 0))
    expect_equal(res$ranking$variant,
@@ -727,7 +732,7 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
    expect_true(all(c("coverage_error", "pit_error", "score", "mean_crps",
                      "rank") %in% names(res$ranking)))
    expect_true(res$recommended_variant %in% names(res$variants))
-   expect_equal(nrow(res$pool_summary), 4L)
+   expect_equal(nrow(res$pool_summary), 5L)
    expect_true(all(c("ibnr_groups", "pretail_groups", "tail_groups",
                      "side_adaptive_threshold_max") %in%
                       names(res$pool_summary)))
@@ -736,6 +741,12 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
    expect_equal(mixed$side$min_pool_size, 5L)
    expect_null(mixed$side$adaptive_thresholds)
    expect_true(all(mixed$ibnr$adaptive_thresholds$threshold <= 10L))
+   mixed_side <- res$pool_groups$mixed_adaptive_side_cap
+   expect_null(mixed_side$ibnr$adaptive_thresholds)
+   expect_true(all(mixed_side$side$adaptive_thresholds$pretail$threshold <=
+                      10L))
+   expect_true(all(mixed_side$side$adaptive_thresholds$tail$threshold <=
+                      10L))
    expect_true(is.data.frame(res$coverage_detail$baseline$known_claims$claims))
    expect_match(res$note, "Defaults")
 
