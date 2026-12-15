@@ -15,7 +15,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **erster Schritt umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Paketversionen/Drift-Hinweis offen | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft; offen: Schwellen kalibrieren/validieren und 3.2.7-Schätzung des Jahres des Großwerdens prüfen | `M4.R` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt; offen: Kalibrierung von M/T/Tail-Form und getrennte Renten-Nachlauf-Behandlung | `M5.R` |
-| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung benachbarter Anfalljahre, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; offen: Kalibrierung auf Realbeständen, nichtparametrischer Bootstrap der Faktoren, Validierung mit M3 | `M6.R` |
+| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; offen: Kalibrierung auf Realbeständen, nichtparametrischer Bootstrap der Faktoren, Validierung mit M3 | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
 
@@ -625,7 +625,7 @@ unverändert und die deterministische Erwartung bleibt Vergleichsfall:
   `p`-Wert der Chi-Quadrat-Verteilung. Standardmäßig sind die Schätzellen die positiven
   historischen Zellen (`cell_pooling = "none"`, dann wird `cell_pool_width` als 1 zurückgegeben
   und ist ohne Wirkung); mit `cell_pooling = "origin_cohort"` werden je
-  Abwicklungsjahr aufeinanderfolgende Anfalljahre in Blöcken der Breite `cell_pool_width`
+  Abwicklungsjahr aufeinanderfolgende positive Anfalljahrszellen in Blöcken der Breite `cell_pool_width`
   gebündelt (Summe von `Observed` und `Expected` je Block). Der `alpha`-Schätzer ist optional
   der Momentenschätzer `max(0, sum((O - E)^2 - E) / sum(E^2))` (`alpha_method = "moments"`,
   Default) oder die Maximum-Likelihood-Schätzung der NB2-Loglikelihood

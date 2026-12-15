@@ -57,7 +57,7 @@ M1 gehen über den Bericht hinaus.
   Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit
   Überdispersionsprüfung (Pearson-Statistik je historischer Zelle), deterministischer Fassung als
   Vergleichsfall, Seed-Kopplung und Wirkung auf Verteilung, VaR/TVaR und RV-Anteil; optional sind
-  `alpha`-MLE und Zellbündelung benachbarter Anfalljahre (`alpha_method`, `cell_pooling`,
+  `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen (`alpha_method`, `cell_pooling`,
   `cell_pool_width`) mit Vergleich auf Beispieldaten und Vignette; Messung in
   [`methode/README.md`](../methode/README.md). Offen: Kalibrierung von Überdispersionsprüfung,
   Zellbündelung und `alpha`-Schätzer auf Realbeständen, nichtparametrischer Bootstrap der additiven
@@ -302,7 +302,7 @@ unveränderte Erwartungsmatrix aus `sicr` 1.1.1 (Exposure nach Anfalljahr sortie
 NB2 (`alpha > 0`) oder bei zu wenigen Zellen die deterministische Fassung;
 `round_expected_ibnr_numbers()` bleibt als Vergleichsfall erhalten. Optional lassen sich der
 `alpha`-Schätzer (Momentenschätzer als Default oder Maximum-Likelihood, `alpha_method`) und die
-Zellbündelung benachbarter Anfalljahre je Abwicklungsjahr (`cell_pooling = "origin_cohort"`,
+Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen je Abwicklungsjahr (`cell_pooling = "origin_cohort"`,
 `cell_pool_width`) wählen. `draw_ibnr_counts()` zieht die Anzahlen reproduzierbar, und
 `sicr_count_layer_run()` speist sie je Realisation in unverändertes `sicr()` ein (gekoppelte
 Seeds, Höhen weiter aus den IBNR-Pools). Auf den Beispieldaten und im Vignettenbeispiel

@@ -6,7 +6,7 @@
 # Fassung (round_expected_ibnr_numbers()) bleibt als Vergleichsfall erhalten.
 # Die Ueberdispersion wird an den historischen Zellen je Anfall- und
 # Abwicklungsjahr ueber die Pearson-Statistik geprueft; optional lassen sich
-# benachbarte Anfalljahre je Abwicklungsjahr buendeln (cell_pooling =
+# aufeinanderfolgende positive Anfalljahrszellen je Abwicklungsjahr buendeln (cell_pooling =
 # "origin_cohort") und alpha per Momenten- oder Maximum-Likelihood-Schaetzer
 # bestimmen (alpha_method). Bei signifikanter Ueberdispersion wird eine
 # Negativ-Binomial-Verteilung (NB2) gewaehlt, sonst Poisson. Beide haben den
