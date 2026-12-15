@@ -335,6 +335,13 @@ sicr_e2e_report <- function(base, ...) {
 sicr_e2e_process <- function(base, n = 1L, seed = 12345L) {
    n <- .e2e_int_scalar(n, "n", min = 1L)
    seed <- .e2e_int_scalar(seed, "seed")
+   had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+   old_seed <- if (had_seed) {
+      get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+   } else {
+      NULL
+   }
+   on.exit(.e2e_restore_seed(had_seed, old_seed), add = TRUE)
    b <- sicr_e2e_normalize_base(base)
    case <- sicr_scenario_build(b)
    sicr_realisations(
@@ -472,7 +479,7 @@ sicr_e2e_permutation_check <- function(base,
    )
 }
 
-.e2e_failure_cases <- function() {
+sicr_e2e_failure_cases <- function() {
    list(
       list(
          name = "claims_missing_column",
@@ -577,15 +584,19 @@ sicr_e2e_failure_check <- function(base,
                                    n_scenario = 1L,
                                    seed = 12345L,
                                    scenarios = list(),
-                                   thin_below = 5L) {
+                                   thin_below = 5L,
+                                   cases = sicr_e2e_failure_cases()) {
    n <- .e2e_int_scalar(n, "n", min = 1L)
    n_boot <- .e2e_int_scalar(n_boot, "n_boot", min = 1L)
    n_scenario <- .e2e_int_scalar(n_scenario, "n_scenario", min = 1L)
    seed <- .e2e_int_scalar(seed, "seed")
    if (!is.list(base)) stop("base muss eine benannte Liste sein.",
                             call. = FALSE)
+   if (!is.list(cases) || length(cases) == 0L) {
+      stop("cases muss eine nichtleere Liste sein.", call. = FALSE)
+   }
 
-   faelle <- .e2e_failure_cases()
+   faelle <- cases
    zeilen <- lapply(faelle, function(fall) {
       b <- fall$mutate(base)
       args <- c(

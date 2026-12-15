@@ -148,9 +148,10 @@ Prozessrealisationen und Rückversicherung gegen einen bekannten Daten erzeugend
 - **`sicr_e2e_permutation_check()`** vergleicht den normalisierten Standardlauf mit zeilenweise
   gemischten Eingabetabellen (einzeln und gemeinsam) über den vollständigen Bericht ohne das
   Laufzeit-Attribut (`n`, `n_boot`, `n_scenario`, Seeds identisch).
-- **`sicr_e2e_failure_check()`** injiziert elf Eingabefehler (fehlende Spalte, doppelter Schlüssel,
-  Kalenderjahr vor Anfalljahr, leere Schäden, fehlende/doppelte Jahre in Exposure oder Indizes,
-  fehlendes RV-Jahr, fehlende Renten-Spalte, ungültige Einheit/Schwelle) und prüft, dass der
+- **`sicr_e2e_failure_check()`** injiziert die elf Fälle aus `sicr_e2e_failure_cases()`
+  (fehlende Spalte, doppelter Schlüssel, Kalenderjahr vor Anfalljahr, leere Schäden,
+  fehlende/doppelte Jahre in Exposure oder Indizes, fehlendes RV-Jahr, fehlende Renten-Spalte,
+  ungültige Einheit/Schwelle; eigene Fälle sind über `cases` möglich) und prüft, dass der
   Standardlauf mit der erwarteten Meldung abbricht, statt still zu korrigieren.
 - **`sicr_e2e_calibration()`** wiederholt den synthetischen DGP (`R` Datensätze mit Seeds
   `seed + r - 1`), schickt jeden durch die Prozesskette (`sicr_e2e_process()`, Seeds
@@ -1435,7 +1436,9 @@ Eingabeprüfungen sowie die Durchreichung von `unit`, Szenarien und
 `tests/methode/test-E2E.R` prüft den synthetischen DGP (bekannte Wahrheit, Sichten brutto/zediert/
 netto, Reproduzierbarkeit, wiederhergestellter Sitzungsseed, Eingabeprüfungen), die Normalisierung
 und die Permutationsprüfung (zeilenweise gemischte Tabellen ergeben denselben Bericht), die
-Failure-Injection (alle elf Fälle erwartet erkannt, kürzbare Fehlermeldungen) sowie den
+Failure-Injection (alle elf Fälle erwartet erkannt, Zeilenabgleich `matched` gegen `grepl()`,
+absichtlich falsche Erwartung schlägt fehl, kürzbare Fehlermeldungen) sowie den
 Kalibrierungslauf (Bias-, Abdeckungs- und SBC-Kennzahlen stimmen mit den Replikaten überein,
-Reproduzierbarkeit, getrennte Komponenten, Eingabeprüfungen).
+Reproduzierbarkeit, wiederhergestellter Sitzungsseed in `sicr_e2e_process()`, getrennte
+Komponenten, Eingabeprüfungen).
 Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.

@@ -90,7 +90,20 @@ test_that("E2E: Failure-Injection schlaegt erwartet fehl", {
                       fail$check$expected))
    expect_true(any(fail$check$message ==
                       "Dataframe claims_data is not valid."))
+   erwartet <- mapply(function(msg, exp) grepl(exp, msg, fixed = TRUE),
+                      fail$check$message, fail$check$expected,
+                      USE.NAMES = FALSE)
+   expect_equal(fail$check$matched, erwartet)
+   falsch <- sicr_e2e_failure_cases()
+   falsch[[1L]]$expected <- "nicht_da"
+   bad <- sicr_e2e_failure_check(
+      sim$base, n = 1L, n_boot = 1L, n_scenario = 1L, seed = 42L,
+      scenarios = list(), thin_below = 5L, cases = falsch
+   )
+   expect_false(bad$all_matched)
+   expect_false(bad$check$matched[[1L]])
    expect_error(sicr_e2e_failure_check(sim$base, n = 0L), "n")
+   expect_error(sicr_e2e_failure_check(sim$base, cases = list()), "cases")
 })
 
 test_that("E2E: Kalibrierung liefert Bias-, Abdeckungs- und SBC-Kennzahlen", {
@@ -138,7 +151,10 @@ test_that("E2E: Kalibrierung liefert Bias-, Abdeckungs- und SBC-Kennzahlen", {
    expect_equal(cal$coverage_detail, cal2$coverage_detail)
 
    sim <- baue_e2e_simulation()
+   set.seed(123L)
+   vorher <- .Random.seed
    proc <- sicr_e2e_process(sim$base, n = 2L, seed = 42L)
+   expect_equal(.Random.seed, vorher)
    rep <- sicr_e2e_report(
       sim$base, n = 2L, n_boot = 1L, n_scenario = 1L, seed = 42L,
       process_seed = 42L, scenario_seed = 42L, scenarios = list(),
