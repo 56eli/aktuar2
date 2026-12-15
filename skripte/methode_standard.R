@@ -1,6 +1,8 @@
 #!/usr/bin/env Rscript
-# Standard- und Messlauf zu M1 + M2: Verteilung/Risikomaße, getrennte
-# Unsicherheitskomponenten und Pool-/Parameterdiagnostik in einem Aufruf.
+# Standard- und Messlauf zu M1 + M2 samt optionalem M3/M5-Backtest:
+# Verteilung/Risikomaße, getrennte Unsicherheitskomponenten,
+# Pool-/Parameterdiagnostik und Zeitreihe ueber Bewertungsstichtage/Versionssaetze
+# (Coverage, Ultimate-Backtesting, Drift-Hinweis) in einem Aufruf.
 # Aufruf aus der Repo-Wurzel:
 #   Rscript skripte/methode_standard.R [minimal|full] [n] [n_boot] [n_scenario] [claim|calendar_year]
 # Schreibt die maschinenlesbaren Tabellen nach ergebnisse/.
@@ -74,6 +76,34 @@ base <- list(
 )
 
 suffix <- if (unit == "claim") datensatz else paste0(datensatz, "_", unit)
+
+# M3/M5-Zeitreihe im Standardlauf: drei Bewertungsstichtage/Versionssaetze mit
+# derselben Basis und demselben Seed; die Indexjahresgrenze wird je Stichtag
+# auf das Bewertungsjahr gesetzt. Die Szenario-Auswahl entspricht dem
+# M5-Messlauf (skripte/methode_m5_backtest.R), damit die Standardausgabe
+# dieselbe Coverage-/Drift-Auswertung maschinenlesbar fuehrt.
+stichtage <- c(2020L, 2021L, 2022L)
+specs_zeitreihe <- stats::setNames(lapply(stichtage, function(vy) {
+   list(valuation_year = vy,
+        base_overrides = list(index_year = vy))
+}), paste0("vy", stichtage))
+szenarien_zeitreihe <- sicr_tail_scenario_grid(base)[
+   c("tail_fast", "M_high", "annuity_tail_separate", "generation_longevity")
+]
+benchmark_demo <- 0.10
+backtest_konfig <- list(
+   specs = specs_zeitreihe,
+   scenarios = szenarien_zeitreihe,
+   n = n,
+   seed = 12345L,
+   paid = list(claims = all_claims_paid_xmpl,
+               annuities = all_annuities_paid_xmpl),
+   reserved = list(claims = all_claims_reserved_xmpl,
+                   annuities = all_annuities_reserved_xmpl),
+   benchmarks = c(claims = benchmark_demo, annuities = benchmark_demo),
+   drift_tolerance = 0.05
+)
+
 bericht <- sicr_standard_report(
    base,
    n = n,
@@ -86,6 +116,7 @@ bericht <- sicr_standard_report(
    progress = FALSE,
    unit = unit,
    thin_below = 5L,
+   backtest = backtest_konfig,
    output_dir = "ergebnisse",
    prefix = "methode_standard",
    suffix = suffix
@@ -94,12 +125,13 @@ bericht <- sicr_standard_report(
 occ <- bericht$diagnostics$occupancy
 cat(sprintf("Datensatz: %s, Einheit: %s, Prozess n = %d, Bootstrap B = %d x n = %d, Szenarien n = %d\n",
             datensatz, unit, n, n_boot, n, n_scenario))
-cat(sprintf("Laufzeit gesamt %.2f s (Prozess %.2f s, Bootstrap %.2f s, Szenarien %.2f s, Diagnose %.2f s)\n",
+cat(sprintf("Laufzeit gesamt %.2f s (Prozess %.2f s, Bootstrap %.2f s, Szenarien %.2f s, Diagnose %.2f s, Backtest %.2f s)\n",
             bericht$elapsed_seconds,
             bericht$elapsed_components[["process"]],
             bericht$elapsed_components[["parameter_bootstrap"]],
             bericht$elapsed_components[["scenario_ensemble"]],
-            bericht$elapsed_components[["diagnostics"]]))
+            bericht$elapsed_components[["diagnostics"]],
+            bericht$elapsed_components[["backtest"]]))
 cat("Risikomaße (Prozessverteilung, feste Pools/Parameter):\n")
 print(bericht$risk_measures[
    bericht$risk_measures$measure %in% c("mean", "VaR", "TVaR") &
@@ -127,5 +159,13 @@ cat(sprintf("Pool-Diagnose: %d Zellen (%d Pretail, %d Nachlauf, %d IBNR), Dummy 
             sum(occ$pool_type == "tail"), sum(occ$pool_type == "ibnr"),
             sum(occ$n_dummy > 0L), sum(occ$empty),
             bericht$diagnostics$thin_below, sum(occ$thin)))
+bt <- bericht$backtest
+cat(sprintf("Backtest-Zeitreihe: %d Versionssaetze, %d Coverage-Zeilen (Drift-Hinweise %d von %d vergleichbaren), Ultimate-Bestaende %d, Laufzeit %.2f s\n",
+            nrow(bt$runs), nrow(bt$coverage),
+            sum(bt$coverage$drift_hint %in% TRUE),
+            sum(!is.na(bt$coverage$drift_hint)),
+            if (is.null(bt$ultimate_summary)) 0L else nrow(bt$ultimate_summary),
+            bt$elapsed_seconds))
+cat(sprintf("  Hinweis: %s\n", bericht$metadata$backtest_note))
 cat("Geschriebene Tabellen:\n")
 cat(paste0("  ", bericht$written_files, collapse = "\n"), "\n")

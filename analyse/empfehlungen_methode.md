@@ -39,10 +39,14 @@ M1 gehen über den Bericht hinaus.
 - **M2:** umgesetzt in [`methode/M2.R`](../methode/M2.R); Poolbesetzung und -zusammensetzung,
   Parameterstand und Szenario-/Tornado-Hülle mit gekoppelten Seeds, Messung in
   [`methode/README.md`](../methode/README.md).
-- **Standardlauf M1 + M2:** umgesetzt in [`methode/Standard.R`](../methode/Standard.R):
+- **Standardlauf M1 + M2 (mit optionalem M3/M5-Backtest):** umgesetzt in
+  [`methode/Standard.R`](../methode/Standard.R):
   `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und
   Pool-/Parameterdiagnostik maschinenlesbar zusammen, `sicr_standard_write()` schreibt die
-  Tabellen als CSV; Defaults unverändert, keine Gesamtzahl; Messung in
+  Tabellen als CSV; das optionale Argument `backtest` bindet `sicr_tail_scenario_timeseries()`
+  (Coverage über Bewertungsstichtage/Versionssätze mit Drift-Hinweis) und bei Dreiecken
+  `ultimate_backtest()` maschinenlesbar ein, mit `backtest_note` als Abgrenzung zur
+  Signifikanz; Defaults unverändert, keine Gesamtzahl; Messung in
   [`methode/README.md`](../methode/README.md).
 - **End-to-End-Validierung (Punkt 2):** umgesetzt in [`methode/E2E.R`](../methode/E2E.R)
   (synthetischer Gamma-DGP mit bekannter Wahrheit und Quote-RV, kanonische Normalisierung,
@@ -55,7 +59,8 @@ M1 gehen über den Bericht hinaus.
   PIT/CRPS) aus `sicr_series()`; Messung im Vignettenbeispiel in
   [`methode/README.md`](../methode/README.md). Die Zeitreihe über Bewertungsstichtage und
   Versionssätze mit Drift-Hinweis ist mit `sicr_tail_scenario_timeseries()` in
-  [`methode/M5.R`](../methode/M5.R) umgesetzt; offen bleibt die Kalibrierung auf reale
+  [`methode/M5.R`](../methode/M5.R) umgesetzt und über das optionale `backtest`-Argument Teil
+  des Standardberichts (`methode_standard_backtest_*`); offen bleibt die Kalibrierung auf reale
   Bestände und die Festlegung von Statistik/Fenster.
 - **M4 (Schritte 1–2 + 3.2.7-Schätzung):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
   IBNR-Abwicklungsjahre (`group_from`) und dünner Pools (`min_pool_size`) mit Anfalljahrsgrenze,
@@ -240,9 +245,12 @@ Preisbasis. Beispiel- und Messlauf: `skripte/methode_m3.R`; Messung und Benchmar
 `ergebnisse/methode_m3_benchmark_calibration.csv`) stehen in
 [`methode/README.md`](../methode/README.md).
 Die Zeitreihe der Kennzahlen über Bewertungsstichtage und Versionssätze mit Drift-Hinweis
-ist mit `sicr_tail_scenario_timeseries()` in [`methode/M5.R`](../methode/M5.R) umgesetzt
-und in [`methode/README.md`](../methode/README.md) gemessen; offen bleibt die Kalibrierung
-auf reale Bestände und die Festlegung von Statistik/Fenster.
+ist mit `sicr_tail_scenario_timeseries()` in [`methode/M5.R`](../methode/M5.R) umgesetzt,
+in [`methode/README.md`](../methode/README.md) gemessen und über den optionalen
+`backtest`-Block im Standardlauf (`sicr_standard_report()`/`skripte/methode_standard.R`)
+maschinenlesbar ausgewiesen; der Drift-Hinweis ist eine Schwellenmarkierung, keine
+Signifikanzaussage. Offen bleibt die Kalibrierung auf reale Bestände und die Festlegung von
+Statistik/Fenster.
 
 ### M4 — Poolstabilität: späte IBNR-Jahre bündeln, Mindestpoolgröße, gekürzte Historien nutzen
 
@@ -343,7 +351,9 @@ ergänzt die optionale Generationstafel als kohortenspezifische Altersverschiebu
 vorhandene `age_shift`-Struktur (lineare Neigung je Geburtsjahr, Default 0 = unverändert);
 das Szenario-Raster enthält dafür `generation_longevity`/`generation_adverse`. Die Abweichungen
 gegen die paperkonforme Baseline werden nur dokumentiert; keine Default-Änderung ohne Evidenz.
-Messung und offene Teile stehen in [`methode/README.md`](../methode/README.md). Offen bleiben die
+Die Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis ist über das optionale
+`backtest`-Argument auch Teil des Standardberichts (`methode/Standard.R`); Messung und offene
+Teile stehen in [`methode/README.md`](../methode/README.md). Offen bleiben die
 Kalibrierung von M/T/Tail-Form und Sterblichkeitstrend auf Realbeständen (mehrere Horizonte,
 Nachlaufdiagnosen) und eine Default-Entscheidung zur Renten-Nachlauf-Behandlung.
 

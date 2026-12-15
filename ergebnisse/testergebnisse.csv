@@ -128,3 +128,5 @@
 "tests/methode/test-Standard.R","Standard: sicr_standard_report() orchestriert M1/M1b/M2 getrennt",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: sicr_standard_write() schreibt und liest Tabellen",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: Optionen werden durchgereicht und Eingaben geprueft",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Standard.R","Standard: M3/M5-Backtest und Zeitreihe werden integriert und geschrieben",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Standard.R","Standard: Backtest-Konfiguration wird geprueft",TRUE,FALSE,FALSE,FALSE
