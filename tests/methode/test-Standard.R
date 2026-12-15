@@ -54,9 +54,23 @@ test_that("Standard: sicr_standard_report() orchestriert M1/M1b/M2 getrennt", {
    expect_true(all(c("risk_measures", "process", "process_realisations",
                      "parameter_bootstrap", "parameter_summary",
                      "parameter_realisations", "scenario_ensemble",
-                     "scenario_tornado", "diagnostics", "metadata",
-                     "elapsed_seconds", "elapsed_components") %in%
+                     "scenario_tornado", "diagnostics", "backtest",
+                     "validation", "metadata", "elapsed_seconds",
+                     "elapsed_components") %in%
                       names(rep)))
+   expect_s3_class(rep$validation, "sicr_validation_report")
+   expect_true(rep$validation$valid)
+   expect_true(rep$validation$all_passed)
+   expect_true(rep$metadata$validation_valid)
+   expect_true(rep$metadata$validation_all_passed)
+   expect_equal(rep$metadata$validation_n_checks,
+                rep$validation$n_checks)
+   expect_equal(rep$metadata$validation_n_errors, 0L)
+   expect_equal(rep$metadata$validation_n_warnings, 0L)
+   expect_match(rep$metadata$validation_note, "keine Eingaben korrigiert")
+   expect_true(all(rep$validation$checks$passed[
+      rep$validation$checks$area == "reconciliation"
+   ]))
    expect_false(any(c("total", "combined") %in% names(rep)))
    expect_null(rep$backtest)
    expect_false("backtest_present" %in% names(rep$metadata))
@@ -138,7 +152,7 @@ test_that("Standard: sicr_standard_write() schreibt und liest Tabellen", {
                  "parameter_bootstrap", "parameter_summary",
                  "parameter_realisations", "scenario_ensemble",
                  "scenario_tornado", "pool_occupancy", "pool_composition",
-                 "pool_parameters", "metadata")
+                 "pool_parameters", "validation", "metadata")
    erwartet <- sort(file.path(file.path(tmp, "nested"),
                               paste0("lauf_", tabellen, "_minimal.csv")))
    expect_equal(sort(unname(rep$written_files)), erwartet)
@@ -148,7 +162,7 @@ test_that("Standard: sicr_standard_write() schreibt und liest Tabellen", {
                   "parameter_bootstrap", "parameter_summary",
                   "parameter_realisations", "scenario_ensemble",
                   "scenario_tornado", "pool_occupancy", "pool_composition",
-                  "pool_parameters", "metadata"))
+                  "pool_parameters", "validation", "metadata"))
 
    gelesen <- read.csv(file.path(tmp, "nested",
                                  "lauf_risk_measures_minimal.csv"),
@@ -170,6 +184,14 @@ test_that("Standard: sicr_standard_write() schreibt und liest Tabellen", {
    expect_equal(meta$value[meta$key == "components_separate"], "TRUE")
    expect_equal(meta$value[meta$key == "thin_below"], "6")
    expect_equal(meta$value[meta$key == "unit"], "claim")
+   expect_equal(meta$value[meta$key == "validation_valid"], "TRUE")
+   expect_equal(meta$value[meta$key == "validation_all_passed"], "TRUE")
+   val_gelesen <- read.csv(file.path(tmp, "nested",
+                                     "lauf_validation_minimal.csv"),
+                           stringsAsFactors = FALSE, check.names = FALSE)
+   expect_equal(nrow(val_gelesen), nrow(rep$validation$checks))
+   expect_equal(names(val_gelesen), names(rep$validation$checks))
+   expect_true(all(val_gelesen$passed))
 
    tmp2 <- tempfile("standard2-")
    on.exit(unlink(tmp2, recursive = TRUE), add = TRUE)
@@ -177,6 +199,7 @@ test_that("Standard: sicr_standard_write() schreibt und liest Tabellen", {
    expect_equal(length(dateien), length(tabellen))
    expect_true(file.exists(file.path(tmp2, "x_risk_measures.csv")))
    expect_true(file.exists(file.path(tmp2, "x_pool_parameters.csv")))
+   expect_true(file.exists(file.path(tmp2, "x_validation.csv")))
    expect_true(file.exists(file.path(tmp2, "x_metadata.csv")))
 
    expect_error(sicr_standard_write(list(), tmp2), "report")
@@ -373,9 +396,9 @@ test_that("Standard: M3/M5-Backtest und Zeitreihe werden integriert und geschrie
                  "parameter_bootstrap", "parameter_summary",
                  "parameter_realisations", "scenario_ensemble",
                  "scenario_tornado", "pool_occupancy", "pool_composition",
-                 "pool_parameters", "backtest_coverage", "backtest_ultimate",
-                 "backtest_ultimate_series", "backtest_ultimate_summary",
-                 "backtest_runs", "metadata")
+                 "pool_parameters", "validation", "backtest_coverage",
+                 "backtest_ultimate", "backtest_ultimate_series",
+                 "backtest_ultimate_summary", "backtest_runs", "metadata")
    expect_equal(names(dateien), tabellen)
    erwartet <- file.path(tmp, paste0("bt_", tabellen, "_minimal.csv"))
    expect_equal(unname(dateien), erwartet)
