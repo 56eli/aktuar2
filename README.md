@@ -7,6 +7,11 @@ Die Prüfung umfasst alle 83 Funktionen, stützt sich auf ausführbare Tests, ei
 eine Nachrechnung mit eigenen Mutanten. Belegt sind 30 Fehler; zusätzlich liegen 12 Verbesserungsvorschläge
 als lauffähiger Code vor.
 
+Die Quelldateien von sicr 1.1.1 (Commit `c0ad2ad`) liegen nicht in diesem Repository. Die in den
+Gruppenanalysen, Tests und Korrekturen genannten Dateinamen (`sicr.R`, `data_checks.R`, …) und
+Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf dessen Quellcode unter
+[`R/`](https://github.com/dskowasch/sicr/tree/c0ad2ad/R); Funktionsverweise nennen die Paketfunktion.
+
 **Kernergebnis.** Das Verfahren ist im Kern paperkonform. Kein Befund ist kritisch; acht Fehler sind hoch und
 in realistischen Datenlagen oder bei gesetzten Parametern reserve- oder auswertungsrelevant: positionsabhängige
 Zuordnungen (B-F01, C-F03, D-F03, E-F02), Indexjahrabhängigkeit der künftigen Basisrenten (D-F07),

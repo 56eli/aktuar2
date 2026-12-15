@@ -1,4 +1,4 @@
-# C-F05: get_additive_ibnr_model() (R/ibnr.R:49) begrenzt auf NROW(orig_years) - 1
+# C-F05: get_additive_ibnr_model() (sicr::get_additive_ibnr_model()) begrenzt auf NROW(orig_years) - 1
 # Abwicklungsjahre. Das groesste beobachtbare Abwicklungsjahr (seit Anfall) ist
 # NROW(orig_years): der aelteste Anfalljahrgang erreicht im letzten Kalenderjahr das
 # Abwicklungsjahr N. Mit N-1 wird dieses Abwicklungsjahr samt der dort beobachteten

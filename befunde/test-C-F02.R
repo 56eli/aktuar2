@@ -1,5 +1,5 @@
 # C-F02: xl_cashflow() setzt 'output' bei ungueltigem Wert nicht auf "future".
-# R/reinsurance.R:311 steht 'output == "future"' (Vergleich) statt 'output <- "future"';
+# sicr::xl_cashflow() steht 'output == "future"' (Vergleich) statt 'output <- "future"';
 # der abschliessende else-Zweig (Zeile 323-325) liefert dann die volle Matrix
 # (Historie + 250 Zukunftsspalten) statt der 250 Zukunftsspalten.
 # Die Warnung meldet dagegen "set to 'future'".

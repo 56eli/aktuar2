@@ -1,5 +1,5 @@
 # Korrektur zu C-F02
-# xl_cashflow() (R/reinsurance.R:255-326) prueft in Zeile 310-313 die Gueltigkeit von
+# xl_cashflow() (sicr::xl_cashflow()) prueft in Zeile 310-313 die Gueltigkeit von
 # 'output'. Dort steht 'output == "future"' (Vergleich, wirkungslos) statt einer
 # Zuweisung. Ein ungueltiger 'output' wird deshalb NICHT auf "future" gesetzt; die
 # Funktion faellt in den abschliessenden else-Zweig und liefert die volle Matrix

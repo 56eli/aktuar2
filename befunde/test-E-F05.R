@@ -3,7 +3,7 @@ library(testthat)
 
 test_that("E-F05: indices_ok gibt fuer NULL den Character-Wert \"FALSE\" zurueck", {
    # fehlerhaft: return("FALSE") in Zeile 494 liefert einen Character-Wert statt des
-   # dokumentierten logischen FALSE. In sicr() (R/sicr.R:331) wirkt nur zufaellig richtig,
+   # dokumentierten logischen FALSE. In sicr() (sicr::sicr()) wirkt nur zufaellig richtig,
    # dass !"FALSE" zu TRUE evaluiert; jede Pruefung des Rueckgabewerts (isFALSE, expect_false)
    # schlaegt fehl.
    expect_identical(indices_ok(NULL, 1989, 2023), "FALSE")

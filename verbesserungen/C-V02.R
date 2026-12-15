@@ -1,5 +1,5 @@
 # Verbesserung C-V02 (effizienter, weniger Abhaengigkeiten)
-# ibnr_transform2dataframe() (R/ibnr.R:233-251) erzeugt aus der gerundeten Matrix
+# ibnr_transform2dataframe() (sicr::ibnr_transform2dataframe()) erzeugt aus der gerundeten Matrix
 # zunaechst eine Tabelle (as.table/as.data.frame), benennt sie mit dplyr um und
 # expandiert sie mit tidyr::uncount(). Das laesst sich direkt mit base-R erledigen:
 # expand.grid() in derselben Reihenfolge wie as.vector() (das Anfalljahr laeuft am

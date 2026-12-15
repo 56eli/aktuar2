@@ -1,7 +1,7 @@
-# E-F07: Korrektur zu reinsurance_ok() (R/data_checks.R:551-558)
+# E-F07: Korrektur zu reinsurance_ok() (sicr::reinsurance_ok())
 # Fehler: Die Spalte `Limit` fehlt in structure_list, obwohl xl_cashflow() sie zwingend verwendet
-# (R/reinsurance.R:300: ind_limit <- reinsurance$Limit[origin_years] * adj_factor) und die
-# Dokumentation von reinsurance_xmpl sie auffuehrt (R/data.R:233). Ein Rueckversicherungs-Dataframe
+# (sicr::xl_cashflow(): ind_limit <- reinsurance$Limit[origin_years] * adj_factor) und die
+# Dokumentation von reinsurance_xmpl sie auffuehrt (sicr::reinsurance_xmpl). Ein Rueckversicherungs-Dataframe
 # ohne Limit wird von reinsurance_ok() als gueltig akzeptiert und fuehrt erst in xl_cashflow() zu
 # numerischen Null-/Fehlwerten (NULL * Vektor).
 # Korrektur: Existenz der Spalte Limit pruefen (bewusst ohne Typ-/NA-Pruefung, damit
@@ -34,7 +34,7 @@ reinsurance_ok_v <- function(reinsurance, indices, first_orig_year, last_orig_ye
    # structure check
    if (!check_dataframe_structure(df, structure)) return(FALSE)
 
-   # Limit is required by xl_cashflow() (R/reinsurance.R:300)
+   # Limit is required by xl_cashflow() (sicr::xl_cashflow())
    if (!"Limit" %in% colnames(df)) {
       cat("Column Limit is missing.\n")
       p <- FALSE

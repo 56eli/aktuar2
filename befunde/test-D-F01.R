@@ -4,7 +4,7 @@ library(sicr)
 # D-F01: Für bekannte Renten ist die Sterbetafel um ein Lebensjahr zu jung angesetzt.
 #
 # generate_annuity_payments() legt bei bekannten Renten Spalte 1 auf das Jahr Calendar_year + 1
-# (cut_first = Calendar_year - Entering_year + 1, R/annuity_functions.R:57). Die vorschüssige Zahlung
+# (cut_first = Calendar_year - Entering_year + 1, sicr::generate_annuity_payments()). Die vorschüssige Zahlung
 # zu Beginn von Cy+1 wird richtig mit Überlebenswahrscheinlichkeit 1 bewertet, denn die Rente ist
 # zum Stichtag aktiv. Für die Zahlung zu Beginn von Cy+2 muss der Rentner das Kalenderjahr Cy+1
 # überleben, in dem er das Alter (Cy+1) - Birth_year erreicht; maßgeblich ist also q(x+1) mit

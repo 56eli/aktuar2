@@ -4,7 +4,7 @@ library(sicr)
 # ---------------------------------------------------------------------------
 # A-F01: Bei den Nachlaufpools werden die Ausreisser-Grenzen erst NACH der
 # Hochskalierung auf das Niveau des ersten Nachlaufjahres angewandt
-# (R/generate_pools.R:130-139). Die Doku von generate_pools() definiert die
+# (sicr::generate_pools()). Die Doku von generate_pools() definiert die
 # Grenzen aber auf dem Niveau von index_year (Rd: "at the niveau of index_year").
 # ---------------------------------------------------------------------------
 

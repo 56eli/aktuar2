@@ -3,10 +3,10 @@ library(sicr)
 
 # ---------------------------------------------------------------------------
 # A-F03: sicr() indiziert die 250 zukuenftigen Kalenderjahre mit
-#   tail(indices$Transition_factor, 250)[year]        (R/sicr.R:451)
+#   tail(indices$Transition_factor, 250)[year]        (sicr::sicr())
 # und unterstellt damit, dass max(indices$Calendar_year) == last_orig_year ist.
 # indices_ok() verlangt aber nur, dass last_orig_year + 250 enthalten ist
-# (R/data_checks.R:507-509). Liefert indices zusaetzliche, wirtschaftlich
+# (sicr::indices_ok()). Liefert indices zusaetzliche, wirtschaftlich
 # identische Jahre, so verschiebt sich die gesamte Indexierung der
 # Zukunftsjahre - obwohl alle fuer die Simulation noetigen Jahre unveraendert
 # sind. Der Test zeigt genau diese Invarianzverletzung.

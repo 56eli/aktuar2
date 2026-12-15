@@ -5,6 +5,8 @@ Die Dateien in diesem Verzeichnis sind lauffähige Einzelkorrekturen zu sicr 1.1
 Sie sind weiterhin kein gepflegter Fork; der Handoff an den Paketautor steht in
 [`gegenpruefung/upstream.md`](../gegenpruefung/upstream.md).
 
+Die Zeilenangaben in den Kommentaren beziehen sich auf die Quelldateien von sicr 1.1.1 (Commit `c0ad2ad`).
+
 ## Laden
 
 Alle Dateien lassen sich gemeinsam in eine R-Sitzung laden:

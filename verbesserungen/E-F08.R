@@ -1,4 +1,4 @@
-# E-F08: Korrektur zu add_sicr_worksheet() (R/Excel_Output.R:95)
+# E-F08: Korrektur zu add_sicr_worksheet() (sicr::add_sicr_worksheet())
 # Fehler: `options("openxlsx2.string_nums" = TRUE)` setzt eine globale Option der Session und
 # wird nie zurueckgesetzt. Nach dem Schreiben eines Worksheets sind damit alle spaeteren
 # openxlsx2-Aufrufe des Nutzers (auch fuer andere Arbeitsmappen) still veraendert.

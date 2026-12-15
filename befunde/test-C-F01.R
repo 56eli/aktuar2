@@ -1,5 +1,5 @@
 # C-F01: roll_out_single_claim() korrigiert ein ungueltiges 'type' nicht.
-# R/special_claims.R:29-32 setzt im Fehlerfall die Variable 'art' statt 'type'.
+# sicr::roll_out_single_claim() setzt im Fehlerfall die Variable 'art' statt 'type'.
 # Die Warnung behauptet "will be set to 'lineaer'" (sic), die Funktion liefert
 # danach aber einen Nullvektor, weil keine der drei if-Bedingungen greift.
 # Folge: ein Sonderschaden mit falsch geschriebenem Rollout_type erhaelt einen

@@ -329,7 +329,7 @@ kopf("E-F08")
 kopf("F-F02")
 {
   cat("Legendenbeschriftung im Einzelschaden-Backtesting: Q99 bekommt",
-      "\"25% - 75%\", Q90 \"10% - 90%\", Q75 \"1% - 99%\" (R/plots.R:1309-1315)\n")
+      "\"25% - 75%\", Q90 \"10% - 90%\", Q75 \"1% - 99%\" (sicr::backtesting_1y_per_reserve_class())\n")
 }
 
 kopf("F-F03")

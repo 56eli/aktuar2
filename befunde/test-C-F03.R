@@ -1,5 +1,5 @@
 # C-F03: get_expected_ibnr_numbers() setzt stillschweigend eine aufsteigend nach
-# Origin_year sortierte 'exposure'-Tabelle voraus (R/ibnr.R:104-118: rev(exposure$Exposure),
+# Origin_year sortierte 'exposure'-Tabelle voraus (sicr::get_expected_ibnr_numbers(): rev(exposure$Exposure),
 # Zeilenumdrehung, rownames aus exposure$Origin_year). Bei anderer Reihenfolge werden die
 # erwarteten IBNR-Anzahlen den falschen Anfalljahren zugeordnet: die aeltesten Jahrgaenge
 # erhalten die IBNR-Anzahlen der juengsten und umgekehrt. Das verschiebt die

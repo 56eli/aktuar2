@@ -1,4 +1,4 @@
-# Korrektur zu C-F05 (get_additive_ibnr_model(), R/ibnr.R:41-73)
+# Korrektur zu C-F05 (get_additive_ibnr_model(), sicr::get_additive_ibnr_model())
 #
 # Zeile 49: 'max_dev_year <- max(1, NROW(orig_years) - 1)'. Das groesste
 #     beobachtbare Abwicklungsjahr (seit Anfall) ist NROW(orig_years): der aelteste

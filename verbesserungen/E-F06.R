@@ -1,4 +1,4 @@
-# E-F06: Korrektur zu mortality_ok() (R/data_checks.R:684-688)
+# E-F06: Korrektur zu mortality_ok() (sicr::mortality_ok())
 # Fehler: Der Tippfehler `df$Probabilty` (fehlendes "i") liefert NULL, weil "Probabilty" kein
 # Praefix der Spalte "Probability" ist. any(NULL < 0 | NULL > 1) ist FALSE, die Pruefung der
 # Sterbewahrscheinlichkeiten laeuft also nie. mortality_ok() gibt daher TRUE fuer Datensaetze

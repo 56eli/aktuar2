@@ -1,5 +1,5 @@
 # Verbesserung C-V01 (kuerzer / lesbarer, vektorisiert)
-# generate_ibnr_pools() (R/ibnr.R:287-299) baut die Pools mit einer for-Schleife und
+# generate_ibnr_pools() (sicr::generate_ibnr_pools()) baut die Pools mit einer for-Schleife und
 # einem data.frame-Filter pro Abwicklungsjahr. Das laesst sich mit einem einzigen
 # logischen Vektor und lapply/which erledigen; das Ergebnis ist identisch
 # (Liste der Laenge last_orig_year - first_orig_year, Eintrag k enthaelt die
