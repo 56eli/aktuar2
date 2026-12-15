@@ -87,7 +87,10 @@ Renten, stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsa
 M1 (Realisationsausgabe, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler;
 äußerer Schaden-Bootstrap mit optionaler Kalenderjahr-Kohorte und Szenario-Ensemble mit getrennten
 Komponenten) ist in [`methode/M1.R`](methode/M1.R) und
-[`methode/M1b.R`](methode/M1b.R) umgesetzt, M2 (Pool- und
+[`methode/M1b.R`](methode/M1b.R) umgesetzt, die Regeln für eine kombinierte
+Unsicherheitsaussage stehen als Entscheidungsvorlage in
+[`methode/M1_Regeln.md`](methode/M1_Regeln.md) (weiter getrennte Ausweisung, keine stille
+Addition), M2 (Pool- und
 Parameterdiagnostik, Szenario-/Tornado-Hülle) in [`methode/M2.R`](methode/M2.R), M3
 (Ultimate-Backtesting, Kalibrierung aus eigener Historie, Verteilungsabdeckung) in
 [`methode/M3.R`](methode/M3.R), M4 (Poolstabilität: IBNR-Pools und dünne

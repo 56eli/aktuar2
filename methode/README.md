@@ -10,7 +10,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 
 | Empfehlung | Stand | Datei |
 |---|---|---|
-| M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt ausgewiesen | `M1.R`, `M1b.R` |
+| M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt ausgewiesen; Regeln für eine kombinierte Unsicherheitsaussage als Entscheidungsvorlage (`M1_Regeln.md`) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2 plus 3.2.7-Schätzung):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); offen: Schwellen mit M3 kalibrieren/validieren und Schätzung auf Realbeständen prüfen | `M4.R` |
@@ -194,9 +194,18 @@ Rückversicherung) und das Szenario-Ensemble variiert Modell-/Parameterannahmen 
 Originaldaten; eine Gesamtverteilung durch Addieren oder Mischen der Komponenten wird bewusst nicht
 ausgegeben. Die Resampling-Einheit ist über `unit` wählbar (`"claim"` Default oder
 `"calendar_year"` für Anfalljahreskohorten); das Beispielskript nimmt sie als optionales fünftes
-Argument und schreibt bei `calendar_year` eigene Tabellen mit Suffix `_calendar_year`. Offen bleiben
-Regeln für eine kombinierte Unsicherheitsaussage (weiter getrennte Ausweisung) und die Kalibrierung
-der Szenariobreiten auf Realbestände.
+Argument und schreibt bei `calendar_year` eigene Tabellen mit Suffix `_calendar_year`.
+
+### Regeln für eine kombinierte Unsicherheitsaussage
+
+Die Entscheidungsvorlage [`M1_Regeln.md`](M1_Regeln.md) hält die Ausgangslage, die Grundregeln
+und die offenen Owner-Entscheidungen (E1 Ausgabeform, E2 einzubeziehende Quellen, E3 Freigabe/
+Kalibrierung) fest. Kurz: Die getrennte Ausweisung bleibt Default, es gibt keine stille Addition
+und keine Addition von VaR/TVaR oder Quantilen; Szenarien sind ohne kalibrierte Gewichte keine
+Wahrscheinlichkeitsmischung, und eine kombinierte Aussage bleibt bis zur Kalibrierung auf
+Realbeständen illustrativ. Eine optionale kombinierte Ausgabe ist noch nicht implementiert und
+ändert keine bestehenden Rückgabewerte. Offen bleiben die Owner-Entscheidungen E1–E3, eine
+entsprechende optionale Ausgabe und die Kalibrierung der Szenariobreiten auf Realbestände.
 
 ## M2 — Pool- und Parameterdiagnostik
 
