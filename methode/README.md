@@ -12,12 +12,117 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 |---|---|---|
 | M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt ausgewiesen; Regeln für eine kombinierte Unsicherheitsaussage als Entscheidungsvorlage (`M1_Regeln.md`) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
+| M1 + M2 Standardausgabe | **umgesetzt:** dünne Orchestrierungsfunktion `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten (Prozess, Parameter-Bootstrap, Szenario-Ensemble) und Pool-/Parameterdiagnostik maschinenlesbar zusammen; CSV-Writer `sicr_standard_write()`; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2 plus 3.2.7-Schätzung):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); offen: Schwellen mit M3 kalibrieren/validieren und Schätzung auf Realbeständen prüfen | `M4.R` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung/Default-Entscheidung auf Realbeständen | `M5.R` |
 | M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; offen: Kalibrierung auf Realbeständen | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
+
+## Standardlauf: M1 + M2 in einem Aufruf
+
+`source("methode/Standard.R")` lädt die dünne Orchestrierungsfunktion
+**`sicr_standard_report(base, ...)`** und den CSV-Writer
+**`sicr_standard_write(report, output_dir, prefix, suffix)`**. Der Standardlauf
+ruft unverändert `sicr_uncertainty_report()` (M1/M1b) und `pool_diagnostics()`
+(M2) auf; `sicr`, die Defaults der Einzelfunktionen und die getrennte
+Ausweisung bleiben unverändert. Es gibt weiterhin keine Gesamtzahl und keine
+Spalte `total` oder `combined`.
+
+- **Rückgabe von `sicr_standard_report()`** ist eine Liste mit Klasse
+  `sicr_standard_report`:
+  - `risk_measures` (und gleichbedeutend `process`): lange Tabelle der
+    Prozessverteilung je Sicht (`gross`, `ceded`, `net`) mit `measure`
+    (`mean`, `VaR`, `TVaR`, `underfunding_probability`), `level`, `value` und
+    `mc_se`;
+  - `process_realisations`, `parameter_bootstrap`, `parameter_summary`,
+    `parameter_realisations`, `scenario_ensemble`, `scenario_tornado`:
+    dieselben getrennten Komponenten wie in `sicr_uncertainty_report()`;
+  - `diagnostics`: `occupancy`, `composition`, `parameters` und `thin_below`
+    aus `pool_diagnostics()` auf denselben aus `base` gebauten Pools, ohne
+    neue Simulation;
+  - `metadata`: Einstellungen (`n`, `n_boot`, `n_scenario`, Seeds, `level`,
+    `probs`, `unit`, `components_separate = TRUE`, Hinweis) sowie `thin_below`,
+    `diagnostics_separate = TRUE` und `diagnostics_note`;
+  - `elapsed_seconds` und `elapsed_components` (Prozess, Bootstrap,
+    Szenarien, Diagnose);
+  - mit gesetztem `output_dir` zusätzlich `written_files`: die vom Writer
+    zurückgegebenen CSV-Pfade.
+- **`sicr_standard_write()`** schreibt die Tabellen als CSV nach `output_dir`
+  (Standard `ergebnisse`) mit Dateinamen `<prefix>_<tabelle>[_<suffix>].csv`
+  und gibt die Pfade unsichtbar zurück. Der Standardlauf kann mit
+  `output_dir`/`prefix`/`suffix` direkt schreiben und legt die Pfade dann in
+  `written_files` ab.
+- Alle Argumente von `sicr_uncertainty_report()` (`n`, `n_boot`,
+  `n_scenario`, `seed`, `process_seed`, `scenario_seed`, `level`, `probs`,
+  `scenarios`, `n_boot_mc`, `progress`, `unit`) werden durchgereicht; zusätzlich
+  `thin_below` (Standard 5) für die Pool-Diagnose. Die Defaults der Simulation
+  und von `sicr()` bleiben paperkonform unverändert.
+
+Beispiel aus der Repo-Wurzel:
+
+```r
+source("methode/Standard.R")
+bericht <- sicr_standard_report(
+   base,
+   n = 5, n_boot = 5, n_scenario = 2,
+   seed = 12345, process_seed = 12345, scenario_seed = 12345,
+   unit = "claim",
+   output_dir = "ergebnisse", prefix = "methode_standard", suffix = "minimal"
+)
+bericht$risk_measures
+bericht$diagnostics$occupancy
+bericht$parameter_summary
+bericht$scenario_tornado
+```
+
+`base` hat dieselben Felder wie in `skripte/methode_m1b.R` und
+`skripte/methode_m2.R`. Auf der Kommandozeile:
+
+```sh
+Rscript skripte/methode_standard.R minimal 5 5 2
+Rscript skripte/methode_standard.R full 2 3 2
+```
+
+### Messung Standardlauf
+
+Aufruf wie oben (Seed 12345, gekoppelte Seeds, `thin_below = 5`, R 4.3.3,
+`sicr` 1.1.1, 2026-12-15 UTC); die Werte sind Illustration mit kleinem
+`n`/`B` und Monte-Carlo-verrauscht:
+
+| Datensatz | n / B / Szenarien | Laufzeit gesamt | Prozess | Bootstrap | Szenarien | Diagnose | Zellen (Pretail/Nachlauf/IBNR) | Dummy / leer / dünn |
+|---|---|---:|---:|---:|---:|---:|---|---|
+| `minimal` | 5 / 5 × 5 / 2 | 17,37 s | 1,15 s | 6,59 s | 8,05 s | 1,48 s | 130 (90/6/34) | 46 / 77 / 50 |
+| `full` | 2 / 3 × 2 / 2 | 35,04 s | 2,71 s | 8,42 s | 21,98 s | 1,83 s | 130 (90/6/34) | 1 / 20 / 15 |
+
+Prozessverteilung (feste Pools/Parameter):
+
+| Datensatz | Sicht | Mittel | VaR 95 % | TVaR 95 % |
+|---|---|---:|---:|---:|
+| `minimal` | brutto | 3.255.043 | 3.833.239 | 3.946.974 |
+| `minimal` | zediert | 911.516 | 1.057.990 | 1.090.157 |
+| `minimal` | netto | 2.343.527 | 2.775.470 | 2.856.818 |
+| `full` | brutto | 123.934.642 | 124.194.580 | 124.223.462 |
+| `full` | zediert | 47.794.663 | 48.362.449 | 48.425.537 |
+| `full` | netto | 76.139.979 | 76.967.703 | 77.059.672 |
+
+Der Parameter-Bootstrap liegt bei `minimal` mit dem Brutto-Mittel je Replikation
+zwischen 151.522 und 5.455.784 (Mittel 2.907.717, SD 2.137.291), bei `full`
+zwischen 112.215.208 und 163.550.933 (Mittel 139.592.570, SD 25.838.079); die
+stärksten Tornado-Ausschläge (Brutto-Mittel) sind bei `minimal` `G_high`
+(−77,1 %), `index_high` (+66,5 %) und `history_low` (−66,0 %), bei `full`
+`index_high` (+26,9 %), `index_low` (−18,2 %) und `T_low` (+12,3 %). Die
+Szenarien bleiben Sensitivität/Stressband, keine Wahrscheinlichkeitsverteilung,
+und die drei Unsicherheitsquellen werden nicht addiert oder gemischt (Regeln
+und offene Owner-Entscheidungen E1–E3 siehe `M1_Regeln.md`).
+
+Die maschinenlesbaren Tabellen stehen versioniert unter
+`ergebnisse/methode_standard_<tabelle>_<datensatz>.csv` mit den Tabellen
+`risk_measures`, `process_realisations`, `parameter_bootstrap`,
+`parameter_summary`, `parameter_realisations`, `scenario_ensemble`,
+`scenario_tornado`, `pool_occupancy`, `pool_composition`, `pool_parameters`
+und `metadata`.
 
 ## M1 — Verteilung und Risikomaße ausweisen
 
@@ -1242,4 +1347,11 @@ sowie `sicr_count_layer_calibration()` (IBNR-Zellen und Ist-Schäden im Vignette
 `distribution_coverage()`-Kennzahlen je Methode/Sicht, Unterschiede zwischen deterministisch,
 Poisson und Bootstrap, `negbin` nur bei Überdispersion, Wiederherstellung des
 Sitzungs-Zufallsseeds, Eingabeprüfungen).
+`tests/methode/test-Standard.R` prüft den Standardlauf: die getrennte
+Zusammenführung der M1/M1b-Komponenten und der M2-Diagnose gegen die
+Einzelfunktionen bei identischen Seeds (inklusive gekoppelter Baseline,
+wiederhergestelltem Sitzungsseed und ohne `total`/`combined`), das Schreiben und
+Zurücklesen der CSV-Tabellen über `sicr_standard_write()` samt
+Eingabeprüfungen sowie die Durchreichung von `unit`, Szenarien und
+`thin_below`.
 Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.

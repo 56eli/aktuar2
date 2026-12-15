@@ -39,6 +39,11 @@ M1 gehen über den Bericht hinaus.
 - **M2:** umgesetzt in [`methode/M2.R`](../methode/M2.R); Poolbesetzung und -zusammensetzung,
   Parameterstand und Szenario-/Tornado-Hülle mit gekoppelten Seeds, Messung in
   [`methode/README.md`](../methode/README.md).
+- **Standardlauf M1 + M2:** umgesetzt in [`methode/Standard.R`](../methode/Standard.R):
+  `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und
+  Pool-/Parameterdiagnostik maschinenlesbar zusammen, `sicr_standard_write()` schreibt die
+  Tabellen als CSV; Defaults unverändert, keine Gesamtzahl; Messung in
+  [`methode/README.md`](../methode/README.md).
 - **M3:** umgesetzt in [`methode/M3.R`](../methode/M3.R): Ultimate-Kennzahl aus vorhandenen
   Dreiecken gegen Benchmark/eigene Historie, Kalibrierung der Benchmark je Bestand aus eigener
   Historie (`ultimate_history_benchmark()`) und Verteilungsabdeckung (Intervallüberdeckung,
@@ -146,9 +151,11 @@ die Komponenten zu addieren. Die Regeln für eine kombinierte Unsicherheitsaussa
 (Default getrennt, keine Additions-/Mischannahmen ohne Begründung, Szenarien nur deterministisch)
 und die offenen Owner-Entscheidungen E1–E3 stehen als Entscheidungsvorlage in
 [`methode/M1_Regeln.md`](../methode/M1_Regeln.md); eine optionale kombinierte Ausgabe ist noch
-nicht implementiert. Laufzeit-, Speicher- und Komponentenmessung in
-[`methode/README.md`](../methode/README.md); offen bleiben die Owner-Entscheidungen E1–E3,
-eine solche optionale Ausgabe und weitere Resampling-Einheiten.
+nicht implementiert. Der gemeinsame Standardlauf mit M2 ist in
+[`methode/Standard.R`](../methode/Standard.R) umgesetzt (`sicr_standard_report()`,
+`sicr_standard_write()`, `skripte/methode_standard.R`). Laufzeit-, Speicher- und
+Komponentenmessung in [`methode/README.md`](../methode/README.md); offen bleiben die
+Owner-Entscheidungen E1–E3, eine solche optionale Ausgabe und weitere Resampling-Einheiten.
 
 ### M2 — Pool- und Parameterdiagnostik als Pflichtausgabe
 
@@ -179,8 +186,10 @@ Besetzung (Pretail, Nachlauf, IBNR) mit Dummy-Zeilen, effektiver Stichprobengrö
 Zellen, `pool_composition()` die Zusammensetzung und `pool_parameters()` den Parameterstand;
 `sicr_scenarios()`, `sicr_tornado()` und `sicr_scenario_grid()` bilden die Szenario-/Tornado-Hülle
 um `sicr()` mit gleichen Realisationsseeds (G, M, T, Reserveklassen, Historienfenster,
-Indexannahmen, Ausreißergrenzen). Beispiel, Ablage unter `ergebnisse/` und Messung stehen in
-[`methode/README.md`](../methode/README.md).
+Indexannahmen, Ausreißergrenzen). Für den gemeinsamen Standardlauf mit M1 stehen
+`sicr_standard_report()` und `sicr_standard_write()` in
+[`methode/Standard.R`](../methode/Standard.R) bereit. Beispiel, Ablage unter `ergebnisse/` und
+Messung stehen in [`methode/README.md`](../methode/README.md).
 
 **Grenzen.** Diagnosen ersetzen keine Modellentscheidung; sie machen dünne Stellen und
 Parameterabhängigkeit sichtbar, beseitigen sie aber nicht.
