@@ -53,8 +53,12 @@ keine Spalte `total` oder `combined`.
     `drift_*`, `drift_hint` und `drift_detail`), `ultimate` (Ultimate-Kennzahl
     je Stichtag/Portfolio mit Drift), bei gesetzten Dreiecken zusätzlich
     `ultimate_series` und `ultimate_summary` (vollständige rollierende
-    Ultimate-Historie und Zusammenfassung), `runs` (ohne Laufzeit),
-    `coverage_detail`, `specs`, `note` und Laufzeit;
+    Ultimate-Historie und Zusammenfassung) sowie `ultimate_formula` und
+    `ultimate_benchmark_origin`, `runs` (ohne Laufzeit), `coverage_detail`,
+    `specs`, `n`, `seed`, `seed_range`, `levels`, `views`, `groups`,
+    `drift_tolerance`, `note` (Abgrenzung zur Signifikanz) und
+    `elapsed_seconds`; ohne Konfiguration bleibt `backtest` `NULL`, die
+    bestehenden Rückgabefelder und Tabellen bleiben unverändert;
   - `metadata`: Einstellungen (`n`, `n_boot`, `n_scenario`, Seeds, `level`,
     `probs`, `unit`, `components_separate = TRUE`, Hinweis) sowie `thin_below`,
     `diagnostics_separate = TRUE` und `diagnostics_note`; mit Backtest
@@ -119,8 +123,8 @@ Aufruf wie oben (Seed 12345, gekoppelte Seeds, `thin_below = 5`, R 4.3.3,
 
 | Datensatz | n / B / Szenarien | Laufzeit gesamt | Prozess | Bootstrap | Szenarien | Diagnose | Backtest | Zellen (Pretail/Nachlauf/IBNR) | Dummy / leer / dünn |
 |---|---|---:|---:|---:|---:|---:|---:|---|---|
-| `minimal` | 5 / 5 × 5 / 2 | 18,50 s | 0,68 s | 2,61 s | 4,63 s | 0,91 s | 9,58 s | 130 (90/6/34) | 46 / 77 / 50 |
-| `full` | 2 / 3 × 2 / 2 | 56,29 s | 1,80 s | 4,67 s | 19,37 s | 1,55 s | 28,81 s | 130 (90/6/34) | 1 / 20 / 15 |
+| `minimal` | 5 / 5 × 5 / 2 | 19,72 s | 0,75 s | 2,72 s | 4,72 s | 1,28 s | 10,16 s | 130 (90/6/34) | 46 / 77 / 50 |
+| `full` | 2 / 3 × 2 / 2 | 53,90 s | 2,27 s | 4,81 s | 18,42 s | 1,34 s | 26,93 s | 130 (90/6/34) | 1 / 20 / 15 |
 
 Prozessverteilung (feste Pools/Parameter):
 
@@ -1478,7 +1482,7 @@ sowie `sicr_count_layer_calibration()` (IBNR-Zellen und Ist-Schäden im Vignette
 Poisson und Bootstrap, `negbin` nur bei Überdispersion, Wiederherstellung des
 Sitzungs-Zufallsseeds, Eingabeprüfungen).
 `tests/methode/test-Standard.R` prüft den Standardlauf in fünf Blöcken
-(141 Erwartungen): die getrennte Zusammenführung der M1/M1b-Komponenten und der
+(143 Erwartungen): die getrennte Zusammenführung der M1/M1b-Komponenten und der
 M2-Diagnose gegen die Einzelfunktionen bei identischen Seeds (inklusive
 gekoppelter Baseline, wiederhergestelltem Sitzungsseed und ohne
 `total`/`combined`), das Schreiben und Zurücklesen der CSV-Tabellen über

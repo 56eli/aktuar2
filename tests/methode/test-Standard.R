@@ -224,6 +224,18 @@ test_that("Standard: Optionen werden durchgereicht und Eingaben geprueft", {
    expect_error(sicr_standard_report(base, n = 0L, n_boot = 1L,
                                      n_scenario = 1L),
                 "mindestens")
+
+   # Die alten Positionsargumente bis suffix bleiben unveraendert nutzbar;
+   # backtest ist als letztes Argument angehaengt.
+   tmp <- tempfile("standard-pos-")
+   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+   rep_pos <- sicr_standard_report(
+      base, 1L, 1L, 1L, 42L, 42L, 42L, 0.95,
+      c(0.5, 0.9), list(), 200L, FALSE, "claim", 4L,
+      tmp, "pos", "suf"
+   )
+   expect_null(rep_pos$backtest)
+   expect_true(file.exists(file.path(tmp, "pos_risk_measures_suf.csv")))
 })
 
 

@@ -9,8 +9,9 @@
 # bleiben unveraendert. Mit backtest = list(specs = ...) wird zusaetzlich
 # sicr_tail_scenario_timeseries() (M5/M3: Coverage, Ultimate-Backtesting,
 # Drift-Hinweis) samt optionaler Ultimate-Historie aus ultimate_backtest() (M3)
-# maschinenlesbar in den Bericht und die CSV-Ausgabe aufgenommen.
-# sicr_standard_write() schreibt die Tabellen als CSV.
+# maschinenlesbar in den Bericht und die CSV-Ausgabe aufgenommen; ohne
+# Konfiguration ist report$backtest NULL, die bestehenden Felder und Tabellen
+# bleiben unveraendert. sicr_standard_write() schreibt die Tabellen als CSV.
 
 if (!exists("sicr_uncertainty_report", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M1b.R"))
@@ -162,10 +163,10 @@ sicr_standard_report <- function(base,
                                  progress = FALSE,
                                  unit = "claim",
                                  thin_below = 5L,
-                                 backtest = NULL,
                                  output_dir = NULL,
                                  prefix = "standard",
-                                 suffix = NULL) {
+                                 suffix = NULL,
+                                 backtest = NULL) {
    if (!is.list(base) || length(base) == 0L) {
       stop("base muss eine benannte Liste sein.", call. = FALSE)
    }
