@@ -39,7 +39,9 @@ M1 gehen über den Bericht hinaus.
   aus vorhandenen Dreiecken gegen Benchmark/eigene Historie und Verteilungsabdeckung
   (Intervallüberdeckung, PIT/CRPS) aus `sicr_series()`; Messung im Vignettenbeispiel in
   [`methode/README.md`](../methode/README.md). Die Zeitreihe über Bewertungsstichtage und
-  Paketversionen mit Drift-Hinweis bleibt offen.
+  Versionssätze mit Drift-Hinweis ist mit `sicr_tail_scenario_timeseries()` in
+  [`methode/M5.R`](../methode/M5.R) umgesetzt; offen bleibt die Kalibrierung der Benchmarks
+  auf eigene Bestände.
 - **M4 (Schritte 1–2):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
   IBNR-Abwicklungsjahre (`group_from`) und dünner Pools (`min_pool_size`) mit Anfalljahrsgrenze,
   Bündelung dünner Pretail-Zellen entlang Abwicklungsjahren und dünner Nachlaufklassen entlang
@@ -58,6 +60,8 @@ M1 gehen über den Bericht hinaus.
   M5-Varianten über die M3-Verteilungsabdeckung im Vignettenbeispiel und führt das historische
   Ultimate-Backtesting mit, optionale Generationstafel `generation_table()` als
   kohortenspezifische Altersverschiebung über die vorhandene `age_shift`-Struktur, Messung in
+  Zeitreihe über mehrere Bewertungsstichtage/Versionssätze mit Drift-Hinweis
+  (`sicr_tail_scenario_timeseries()`), Messung in
   [`methode/README.md`](../methode/README.md). Offen:
   Kalibrierung/Default-Entscheidung auf Realbeständen (mehrere Horizonte, Nachlaufdiagnosen).
 - **M6 (erster Schritt + Varianten):** umgesetzt in [`methode/M6.R`](../methode/M6.R):
@@ -193,7 +197,10 @@ Intervallüberdeckung, PIT und CRPS aus `sicr_series()` je Reserveklasse, Anfall
 Abwicklungsjahr aus, `actual_payments_matrix()` baut die Ist-Zahlungen auf derselben nominalen
 Preisbasis. Beispiel- und Messlauf: `skripte/methode_m3.R`; Messung und Benchmark-Herkunft
 (9 % KH bzw. 10 % Feuer/Sach, S. 22, 43, 49) stehen in [`methode/README.md`](../methode/README.md).
-Offen bleibt die Zeitreihe der Kennzahlen über Paketversionen mit Drift-Hinweis.
+Die Zeitreihe der Kennzahlen über Bewertungsstichtage und Versionssätze mit Drift-Hinweis
+ist mit `sicr_tail_scenario_timeseries()` in [`methode/M5.R`](../methode/M5.R) umgesetzt
+und in [`methode/README.md`](../methode/README.md) gemessen; offen bleibt die Kalibrierung
+der Benchmarks auf eigene Bestände.
 
 ### M4 — Poolstabilität: späte IBNR-Jahre bündeln, Mindestpoolgröße, gekürzte Historien nutzen
 

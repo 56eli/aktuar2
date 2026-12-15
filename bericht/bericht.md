@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 112 `test_that`-Blöcke mit 1102 `expect_`-Aufrufen, alle
+- **Belege:** 114 `test_that`-Blöcke mit 1199 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,12 +252,12 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 112 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 114 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 30 in `tests/methode/`; sie enthalten
-zusammen 1102 `expect_`-Aufrufe (148 + 82 + 51 + 92 + 130 + 115 + 151 +
-193 + 140); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler
+und Validierungstests) und 32 in `tests/methode/`; sie enthalten
+zusammen 1199 `expect_`-Aufrufe (148 + 82 + 51 + 92 + 130 + 115 + 151 +
+290 + 140); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler
 gegen Original, Korrektur und Mutant geprüft (Original grün, Korrektur
 rot, Mutant rot). Die Nachprüfung wiederholte das mit eigenen Mutanten
 für eine Stichprobe von 10 Befunden (10/10 ok) und prüfte zusätzlich
@@ -425,7 +425,8 @@ gekürzter Historien) in [`methode/M4.R`](../methode/M4.R) und M5
 getrennter Renten-Sensitivität, nichtlineare Tail-Form optional,
 M/T-/Sterblichkeits-/Generationstafel-Szenarien,
 Kalibrierungs-/Diagnoseauswertung mit M3-Abdeckung und
-Ultimate-Backtesting) in [`methode/M5.R`](../methode/M5.R) und M6
+Ultimate-Backtesting, Zeitreihe über Bewertungsstichtage/Versionssätze
+mit Drift-Hinweis) in [`methode/M5.R`](../methode/M5.R) und M6
 (stochastische Spätgroßschadenzahlen:
 Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix,
 Überdispersionsprüfung, optionale `alpha`-MLE und Zellbündelung,
