@@ -25,7 +25,8 @@ test_that("M4: ibnr_pool_groups() gruppiert spaete und duenne IBNR-Pools", {
    expect_equal(names(d),
                 c("groups", "summary", "pools", "base_pools", "ibnr_list",
                   "min_pool_size", "group_from", "first_orig_year",
-                  "last_orig_year"))
+                  "last_orig_year", "adaptive_target_rel_se",
+                  "adaptive_max_pool_size", "adaptive_thresholds"))
    expect_equal(d$groups$dev_year, 2:6)
    expect_equal(d$groups$pool_n, c(2L, 1L, 1L, 1L, 1L))
    expect_equal(d$groups$group_id, 1:5)
@@ -236,6 +237,20 @@ test_that("M4: sicr_pool_stability() entspricht sicr() und nutzt gruppierte Pool
                 2L)
    expect_equal(dim(beide2), dim(direkt))
 
+   direkt5 <- do.call(sicr::sicr, c(argumente, list(seed = 5L)))
+   adapt <- do.call(sicr_pool_stability,
+                    c(argumente, list(seed = 5L,
+                                      adaptive_target_rel_se = 0.5,
+                                      adaptive_pretail_tail_target_rel_se = 0.5)))
+   expect_equal(attr(adapt, "ibnr_adaptive_thresholds")$dev_year, 2:35)
+   expect_true(all(attr(adapt, "ibnr_adaptive_thresholds")$threshold >= 2L))
+   expect_equal(attr(adapt, "pretail_tail_pool_groups")$adaptive_target_rel_se,
+                0.5)
+   expect_true(is.data.frame(attr(adapt, "pretail_tail_adaptive_thresholds")$pretail))
+   expect_true(is.data.frame(attr(adapt, "pretail_tail_adaptive_thresholds")$tail))
+   expect_false(isTRUE(all.equal(sum(adapt[, , "Gross_sum"]),
+                                 sum(direkt5[, , "Gross_sum"]))))
+
    expect_error(do.call(sicr_pool_stability,
                         c(argumente, list(seed = 12345L, group_from = 1L))),
                 "group_from")
@@ -243,6 +258,34 @@ test_that("M4: sicr_pool_stability() entspricht sicr() und nutzt gruppierte Pool
                         c(argumente, list(seed = 12345L,
                                           min_pretail_tail_pool_size = 0L))),
                 "min_pool_size")
+   expect_error(do.call(sicr_pool_stability,
+                        c(argumente, list(seed = 12345L,
+                                          adaptive_max_pool_size = 5L))),
+                "adaptive_max_pool_size")
+
+   gemischt_ibnr <- do.call(
+      sicr_pool_stability,
+      c(argumente, list(seed = 6L, min_pretail_tail_pool_size = 2L,
+                        adaptive_target_rel_se = 0.5,
+                        adaptive_max_pool_size = 5L))
+   )
+   expect_equal(attr(gemischt_ibnr, "pretail_tail_pool_groups")$min_pool_size,
+                2L)
+   expect_null(attr(gemischt_ibnr, "pretail_tail_adaptive_thresholds"))
+   expect_true(all(attr(gemischt_ibnr, "ibnr_adaptive_thresholds")$threshold <=
+                      5L))
+
+   gemischt_seite <- do.call(
+      sicr_pool_stability,
+      c(argumente, list(seed = 7L, min_pool_size = 2L,
+                        adaptive_pretail_tail_target_rel_se = 0.5,
+                        adaptive_max_pool_size = 5L))
+   )
+   expect_equal(attr(gemischt_seite, "ibnr_pool_groups")$pool_n, c(2L, 2L))
+   expect_null(attr(gemischt_seite, "ibnr_adaptive_thresholds"))
+   expect_true(all(attr(gemischt_seite,
+                        "pretail_tail_adaptive_thresholds")$tail$threshold <=
+                      5L))
 })
 
 baue_m4_side_pools <- function() {
@@ -286,7 +329,8 @@ test_that("M4: pretail_tail_pool_groups() buendelt duenne Pretail-/Nachlaufklass
    basis <- pretail_tail_pool_groups(pools)
    expect_equal(names(basis),
                 c("pretail", "tail", "pretail_summary", "tail_summary",
-                  "pools", "min_pool_size"))
+                  "pools", "min_pool_size", "adaptive_target_rel_se",
+                  "adaptive_max_pool_size", "adaptive_thresholds"))
    expect_identical(basis$pools, pools)
    expect_null(basis$min_pool_size)
    expect_equal(nrow(basis$pretail), 16L)
@@ -516,4 +560,255 @@ test_that("M4: prepare_data_growing_large() nutzt die Schaetzung fuer gekuerzte 
    expect_error(do.call(prepare_data_growing_large,
                         c(args, list(method = "foo"))),
                 "arg")
+})
+
+test_that("M4: adaptive_pool_threshold() und adaptive Poolschwellen sind optional", {
+   expect_equal(adaptive_pool_threshold(c(1, 10), target_rel_se = 0.5,
+                                        min_pool_size = 1L), 6L)
+   expect_equal(adaptive_pool_threshold(c(1, 10), target_rel_se = 0.5,
+                                        min_pool_size = 1L,
+                                        max_pool_size = 3L), 3L)
+   expect_equal(adaptive_pool_threshold(c(5, 5, 5), target_rel_se = 0.5), 2L)
+   expect_equal(adaptive_pool_threshold(numeric(0), target_rel_se = 0.5,
+                                        min_pool_size = 3L), 3L)
+   expect_equal(adaptive_pool_threshold(c(1), target_rel_se = 0.5,
+                                        min_pool_size = 1L), 1L)
+   expect_equal(adaptive_pool_threshold(c(0, 0), target_rel_se = 0.5,
+                                        min_pool_size = 1L), 1L)
+   expect_error(adaptive_pool_threshold("a"), "numerisch")
+   expect_error(adaptive_pool_threshold(c(1, NA)), "endliche")
+   expect_error(adaptive_pool_threshold(c(1, 2), target_rel_se = 0),
+                "groesser als 0")
+   expect_error(adaptive_pool_threshold(c(1, 2), min_pool_size = 0L),
+                "mindestens 1")
+   expect_error(adaptive_pool_threshold(c(1, 2), min_pool_size = 3L,
+                                        max_pool_size = 2L),
+                "max_pool_size")
+
+   lcl <- data.frame(
+      Claim_id = paste0("C", 1:6),
+      Origin_year = rep(2018L, 6L),
+      Large_since = c(2019L, 2019L, 2020L, 2021L, 2022L, 2023L),
+      Dev_year_of_growing_large = c(2L, 2L, 3L, 4L, 5L, 6L),
+      Cl_reserve = c(1, 10, 100, 100, 100, 100),
+      stringsAsFactors = FALSE
+   )
+   exp <- data.frame(Origin_year = 2018:2023, Exposure = rep(1, 6))
+   ad <- ibnr_pool_groups(lcl, 2018L, 2023L, exposure = exp,
+                          years_for_ibnr_pools = 2019:2023,
+                          adaptive_target_rel_se = 0.5)
+   expect_equal(ad$adaptive_target_rel_se, 0.5)
+   expect_null(ad$adaptive_max_pool_size)
+   expect_equal(ad$adaptive_thresholds$dev_year, 2:6)
+   expect_equal(ad$adaptive_thresholds$threshold, c(6L, 2L, 2L, 2L, 2L))
+   expect_equal(ad$groups$adaptive_required, c(6L, 2L, 2L, 2L, 2L))
+   expect_equal(ad$groups$group_id, rep(1L, 5L))
+   expect_equal(ad$summary$adaptive_required_max, 6L)
+   expect_equal(ad$summary$pool_n, 6L)
+
+   capped <- ibnr_pool_groups(lcl, 2018L, 2023L, exposure = exp,
+                              years_for_ibnr_pools = 2019:2023,
+                              adaptive_target_rel_se = 0.5,
+                              adaptive_max_pool_size = 3L)
+   expect_equal(capped$adaptive_thresholds$threshold, c(3L, 2L, 2L, 2L, 2L))
+   expect_equal(capped$groups$group_id, c(1L, 1L, 2L, 2L, 2L))
+   expect_true(any(capped$groups$group_id != ad$groups$group_id))
+
+   basis <- ibnr_pool_groups(lcl, 2018L, 2023L, exposure = exp,
+                             years_for_ibnr_pools = 2019:2023,
+                             min_pool_size = 2L)
+   expect_null(basis$adaptive_thresholds)
+   expect_false("adaptive_required" %in% names(basis$groups))
+   expect_equal(basis$groups$group_id, c(1L, 2L, 2L, 3L, 3L))
+
+   expect_error(ibnr_pool_groups(lcl, 2018L, 2023L, exposure = exp,
+                                 years_for_ibnr_pools = 2019:2023,
+                                 adaptive_target_rel_se = 0),
+                "groesser als 0")
+   expect_error(ibnr_pool_groups(lcl, 2018L, 2023L, exposure = exp,
+                                 years_for_ibnr_pools = 2019:2023,
+                                 adaptive_max_pool_size = 3L),
+                "erfordert adaptive_target_rel_se")
+   lcl_ohne <- lcl
+   lcl_ohne$Cl_reserve <- NULL
+   expect_error(ibnr_pool_groups(lcl_ohne, 2018L, 2023L, exposure = exp,
+                                 years_for_ibnr_pools = 2019:2023,
+                                 adaptive_target_rel_se = 0.5),
+                "Cl_reserve")
+
+   pools <- baue_m4_side_pools()
+   pools[[2L]][[1L]]$Ind_cl_payment_cal <- c(1, 1000, 2)
+   fix <- pretail_tail_pool_groups(pools, min_pool_size = 2L)
+   ada <- pretail_tail_pool_groups(pools, adaptive_target_rel_se = 0.5)
+   expect_equal(ada$adaptive_target_rel_se, 0.5)
+   expect_equal(ada$tail$adaptive_required[1L], 12L)
+   expect_true(ada$tail$group_id[1L] == ada$tail$group_id[2L])
+   expect_true(fix$tail$group_id[1L] != fix$tail$group_id[2L])
+   expect_equal(nrow(ada$tail), 4L)
+   expect_equal(nrow(ada$pretail), 16L)
+   expect_true(all(ada$pretail$adaptive_required >= 2L))
+   cap <- pretail_tail_pool_groups(pools, adaptive_target_rel_se = 0.5,
+                                   adaptive_max_pool_size = 4L)
+   expect_true(all(cap$pretail$adaptive_required <= 4L))
+   expect_true(all(cap$tail$adaptive_required <= 4L))
+   expect_error(pretail_tail_pool_groups(pools,
+                                         adaptive_max_pool_size = 4L),
+                "erfordert adaptive_target_rel_se")
+   expect_error(pretail_tail_pool_groups(pools,
+                                         adaptive_target_rel_se = -1),
+                "groesser als 0")
+})
+
+test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
+   base <- list(
+      claims_data = minimal_claims_data_xmpl,
+      historic_indices = historic_indices_xmpl,
+      first_orig_year = 1989L,
+      last_orig_year = 2023L,
+      threshold = 400000,
+      expected_year_of_growing_large = 3,
+      reserve_classes = c(1, 200001, 400001, 700001, 1400001),
+      pool_of_annuities = minimal_pool_of_annuities_xmpl,
+      index_year = 2022L,
+      index_gross_future = 0.03,
+      index_re_future = 0.02,
+      years_for_pools = 2014:2023,
+      years_for_ibnr_pools = 2014:2023,
+      start_of_tail = 17,
+      end_of_tail = 50,
+      lower_outlier_limit = -Inf,
+      upper_outlier_limit = Inf,
+      exposure = exposure_xmpl,
+      active_annuities = minimal_active_annuities_xmpl,
+      age_shift = age_shift_xmpl,
+      mortality = mortality_xmpl,
+      reinsurance = reinsurance_xmpl
+   )
+   varianten <- list(
+      fixed_min_pool_size_5 = list(min_pool_size = 5L,
+                                   min_pretail_tail_pool_size = 5L),
+      adaptive = list(adaptive_target_rel_se = 0.5,
+                      adaptive_pretail_tail_target_rel_se = 0.5),
+      mixed_adaptive_ibnr_cap = list(
+         min_pretail_tail_pool_size = 5L,
+         adaptive_target_rel_se = 0.5,
+         adaptive_max_pool_size = 10L
+      ),
+      mixed_adaptive_side_cap = list(
+         min_pool_size = 5L,
+         adaptive_pretail_tail_target_rel_se = 0.5,
+         adaptive_max_pool_size = 10L
+      )
+   )
+   set.seed(999)
+   vorher <- .Random.seed
+   res <- sicr_pool_threshold_calibration(
+      base, variants = varianten, n = 1L, seed = 12345L,
+      valuation_year = 2022L, views = c("claims", "gross")
+   )
+   expect_equal(.Random.seed, vorher)
+   expect_true(is.list(res))
+   expect_equal(res$valuation_year, 2022L)
+   expect_equal(res$backtest_year, 2023L)
+   expect_equal(res$n, 1L)
+   expect_equal(res$seed_range, c(12345L, 12345L))
+   expect_equal(names(res$variants),
+                c("baseline", "fixed_min_pool_size_5", "adaptive",
+                  "mixed_adaptive_ibnr_cap", "mixed_adaptive_side_cap"))
+   cov <- res$coverage
+   expect_equal(unique(cov$variant),
+                c("baseline", "fixed_min_pool_size_5", "adaptive",
+                  "mixed_adaptive_ibnr_cap", "mixed_adaptive_side_cap"))
+   expect_true(all(c("scope", "view", "coverage_50", "coverage_90",
+                     "coverage_95", "pit_mean", "crps_mean",
+                     "delta_crps_mean") %in% names(cov)))
+   expect_equal(sort(unique(cov$scope)), "known_claims")
+   expect_equal(unique(cov$view), c("claims", "gross"))
+   expect_equal(nrow(cov), 10L)
+   basis <- cov[cov$variant == "baseline", , drop = FALSE]
+   expect_true(all(basis$delta_crps_mean == 0))
+   expect_equal(res$ranking$variant,
+                res$ranking$variant[order(res$ranking$rank)])
+   expect_true(all(c("coverage_error", "pit_error", "score", "mean_crps",
+                     "rank") %in% names(res$ranking)))
+   expect_true(res$recommended_variant %in% names(res$variants))
+   expect_equal(nrow(res$pool_summary), 5L)
+   expect_true(all(c("ibnr_groups", "pretail_groups", "tail_groups",
+                     "side_adaptive_threshold_max") %in%
+                      names(res$pool_summary)))
+   expect_equal(names(res$pool_groups), names(res$variants))
+   mixed <- res$pool_groups$mixed_adaptive_ibnr_cap
+   expect_equal(mixed$side$min_pool_size, 5L)
+   expect_null(mixed$side$adaptive_thresholds)
+   expect_true(all(mixed$ibnr$adaptive_thresholds$threshold <= 10L))
+   mixed_side <- res$pool_groups$mixed_adaptive_side_cap
+   expect_null(mixed_side$ibnr$adaptive_thresholds)
+   expect_true(all(mixed_side$side$adaptive_thresholds$pretail$threshold <=
+                      10L))
+   expect_true(all(mixed_side$side$adaptive_thresholds$tail$threshold <=
+                      10L))
+   expect_true(is.data.frame(res$coverage_detail$baseline$known_claims$claims))
+   expect_match(res$note, "Defaults")
+
+   expect_error(sicr_pool_threshold_calibration(
+      base, variants = list(baseline = list())
+   ), "reserviert")
+   expect_error(sicr_pool_threshold_calibration(
+      base, variants = list(x = list(unbekannt = 1))
+   ), "Unbekannte")
+   expect_error(sicr_pool_threshold_calibration(
+      base, variants = varianten, views = "foo", n = 1L
+   ), "views")
+   expect_error(sicr_pool_threshold_calibration(
+      base, variants = varianten, valuation_year = 2023L, n = 1L
+   ), "last_orig_year")
+   expect_error(sicr_pool_threshold_calibration(
+      base, variants = varianten, n = 0L
+   ), "mindestens 1")
+})
+
+test_that("M4: Kalibrierung prueft IBNR-Zellen im vollen Beispiel", {
+   base <- list(
+      claims_data = claims_data_xmpl,
+      historic_indices = historic_indices_xmpl,
+      first_orig_year = 1989L,
+      last_orig_year = 2023L,
+      threshold = 400000,
+      expected_year_of_growing_large = 3,
+      reserve_classes = c(1, 200001, 400001, 700001, 1400001),
+      pool_of_annuities = pool_of_annuities_xmpl,
+      index_year = 2022L,
+      index_gross_future = 0.03,
+      index_re_future = 0.02,
+      years_for_pools = 2014:2023,
+      years_for_ibnr_pools = 2014:2023,
+      start_of_tail = 17,
+      end_of_tail = 50,
+      lower_outlier_limit = -Inf,
+      upper_outlier_limit = Inf,
+      exposure = exposure_xmpl,
+      active_annuities = active_annuities_xmpl,
+      age_shift = age_shift_xmpl,
+      mortality = mortality_xmpl,
+      reinsurance = reinsurance_xmpl
+   )
+   res <- sicr_pool_threshold_calibration(
+      base,
+      variants = list(adaptive = list(adaptive_target_rel_se = 0.5,
+                                      adaptive_pretail_tail_target_rel_se = 0.5)),
+      n = 1L, seed = 12345L, valuation_year = 2022L, views = "gross"
+   )
+   expect_equal(sort(unique(res$coverage$scope)), c("ibnr", "known_claims"))
+   expect_true(is.data.frame(res$cohort_cells))
+   expect_gt(nrow(res$cohort_cells), 0L)
+   ibnr <- res$coverage[res$coverage$scope == "ibnr", , drop = FALSE]
+   expect_equal(nrow(ibnr), 2L)
+   expect_equal(unique(ibnr$n_cells), nrow(res$cohort_cells))
+   expect_equal(unique(ibnr$view), "gross")
+   expect_true(is.data.frame(res$coverage_detail$baseline$ibnr$gross))
+   expect_true(all(c("ibnr_groups", "ibnr_adaptive_threshold_max") %in%
+                      names(res$pool_summary)))
+   expect_gt(res$pool_summary$ibnr_adaptive_threshold_max[
+      res$pool_summary$variant == "adaptive"
+   ], 0)
 })
