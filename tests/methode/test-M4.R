@@ -262,6 +262,30 @@ test_that("M4: sicr_pool_stability() entspricht sicr() und nutzt gruppierte Pool
                         c(argumente, list(seed = 12345L,
                                           adaptive_max_pool_size = 5L))),
                 "adaptive_max_pool_size")
+
+   gemischt_ibnr <- do.call(
+      sicr_pool_stability,
+      c(argumente, list(seed = 6L, min_pretail_tail_pool_size = 2L,
+                        adaptive_target_rel_se = 0.5,
+                        adaptive_max_pool_size = 5L))
+   )
+   expect_equal(attr(gemischt_ibnr, "pretail_tail_pool_groups")$min_pool_size,
+                2L)
+   expect_null(attr(gemischt_ibnr, "pretail_tail_adaptive_thresholds"))
+   expect_true(all(attr(gemischt_ibnr, "ibnr_adaptive_thresholds")$threshold <=
+                      5L))
+
+   gemischt_seite <- do.call(
+      sicr_pool_stability,
+      c(argumente, list(seed = 7L, min_pool_size = 2L,
+                        adaptive_pretail_tail_target_rel_se = 0.5,
+                        adaptive_max_pool_size = 5L))
+   )
+   expect_equal(attr(gemischt_seite, "ibnr_pool_groups")$pool_n, c(2L, 2L))
+   expect_null(attr(gemischt_seite, "ibnr_adaptive_thresholds"))
+   expect_true(all(attr(gemischt_seite,
+                        "pretail_tail_adaptive_thresholds")$tail$threshold <=
+                      5L))
 })
 
 baue_m4_side_pools <- function() {
@@ -664,7 +688,12 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
       fixed_min_pool_size_5 = list(min_pool_size = 5L,
                                    min_pretail_tail_pool_size = 5L),
       adaptive = list(adaptive_target_rel_se = 0.5,
-                      adaptive_pretail_tail_target_rel_se = 0.5)
+                      adaptive_pretail_tail_target_rel_se = 0.5),
+      mixed_adaptive_ibnr_cap = list(
+         min_pretail_tail_pool_size = 5L,
+         adaptive_target_rel_se = 0.5,
+         adaptive_max_pool_size = 10L
+      )
    )
    set.seed(999)
    vorher <- .Random.seed
@@ -679,16 +708,18 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
    expect_equal(res$n, 1L)
    expect_equal(res$seed_range, c(12345L, 12345L))
    expect_equal(names(res$variants),
-                c("baseline", "fixed_min_pool_size_5", "adaptive"))
+                c("baseline", "fixed_min_pool_size_5", "adaptive",
+                  "mixed_adaptive_ibnr_cap"))
    cov <- res$coverage
    expect_equal(unique(cov$variant),
-                c("baseline", "fixed_min_pool_size_5", "adaptive"))
+                c("baseline", "fixed_min_pool_size_5", "adaptive",
+                  "mixed_adaptive_ibnr_cap"))
    expect_true(all(c("scope", "view", "coverage_50", "coverage_90",
                      "coverage_95", "pit_mean", "crps_mean",
                      "delta_crps_mean") %in% names(cov)))
    expect_equal(sort(unique(cov$scope)), "known_claims")
    expect_equal(unique(cov$view), c("claims", "gross"))
-   expect_equal(nrow(cov), 6L)
+   expect_equal(nrow(cov), 8L)
    basis <- cov[cov$variant == "baseline", , drop = FALSE]
    expect_true(all(basis$delta_crps_mean == 0))
    expect_equal(res$ranking$variant,
@@ -696,11 +727,15 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
    expect_true(all(c("coverage_error", "pit_error", "score", "mean_crps",
                      "rank") %in% names(res$ranking)))
    expect_true(res$recommended_variant %in% names(res$variants))
-   expect_equal(nrow(res$pool_summary), 3L)
+   expect_equal(nrow(res$pool_summary), 4L)
    expect_true(all(c("ibnr_groups", "pretail_groups", "tail_groups",
                      "side_adaptive_threshold_max") %in%
                       names(res$pool_summary)))
    expect_equal(names(res$pool_groups), names(res$variants))
+   mixed <- res$pool_groups$mixed_adaptive_ibnr_cap
+   expect_equal(mixed$side$min_pool_size, 5L)
+   expect_null(mixed$side$adaptive_thresholds)
+   expect_true(all(mixed$ibnr$adaptive_thresholds$threshold <= 10L))
    expect_true(is.data.frame(res$coverage_detail$baseline$known_claims$claims))
    expect_match(res$note, "Defaults")
 

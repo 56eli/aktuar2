@@ -367,7 +367,13 @@ sicr_pool_stability <- function(n,
          pools = pools,
          min_pool_size = min_pretail_tail_pool_size,
          adaptive_target_rel_se = adaptive_pretail_tail_target_rel_se,
-         adaptive_max_pool_size = adaptive_max_pool_size
+         adaptive_max_pool_size = if (is.null(
+            adaptive_pretail_tail_target_rel_se
+         )) {
+            NULL
+         } else {
+            adaptive_max_pool_size
+         }
       )
       pools_use <- side_grouping$pools
    }
@@ -382,7 +388,13 @@ sicr_pool_stability <- function(n,
          min_pool_size = min_pool_size,
          group_from = group_from,
          adaptive_target_rel_se = adaptive_target_rel_se,
-         adaptive_max_pool_size = adaptive_max_pool_size
+         adaptive_max_pool_size = if (is.null(
+            adaptive_target_rel_se
+         )) {
+            NULL
+         } else {
+            adaptive_max_pool_size
+         }
       )
       env <- new.env(parent = asNamespace("sicr"))
       env$prepare_ibnr <- function(...) {
@@ -1261,14 +1273,26 @@ sicr_pool_threshold_calibration <- function(base,
          min_pool_size = opts$min_pool_size,
          group_from = opts$group_from,
          adaptive_target_rel_se = opts$adaptive_target_rel_se,
-         adaptive_max_pool_size = opts$adaptive_max_pool_size
+         adaptive_max_pool_size = if (is.null(
+            opts$adaptive_target_rel_se
+         )) {
+            NULL
+         } else {
+            opts$adaptive_max_pool_size
+         }
       )
       sg <- pretail_tail_pool_groups(
          pools = case$pools,
          min_pool_size = opts$min_pretail_tail_pool_size,
          adaptive_target_rel_se =
             opts$adaptive_pretail_tail_target_rel_se,
-         adaptive_max_pool_size = opts$adaptive_max_pool_size
+         adaptive_max_pool_size = if (is.null(
+            opts$adaptive_pretail_tail_target_rel_se
+         )) {
+            NULL
+         } else {
+            opts$adaptive_max_pool_size
+         }
       )
       pool_groups[[nm]] <- list(ibnr = ig, side = sg)
       igs <- ig$summary
