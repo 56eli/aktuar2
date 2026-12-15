@@ -47,7 +47,8 @@ M1 gehen über den Bericht hinaus.
   `sicr()`, Messung der Wirkung auf Poolgrößen, Best Estimate und Verteilung sowie Prüfung
   gekürzter Historien nach 3.2.7 in [`methode/README.md`](../methode/README.md). Offen:
   Kalibrierung/Validierung der Schwellen mit M3 und 3.2.7-Schätzung des Jahres des Großwerdens.
-- **M5 (erster Schritt + Renten-Sensitivität):** umgesetzt in [`methode/M5.R`](../methode/M5.R):
+- **M5 (erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel):** umgesetzt
+  in [`methode/M5.R`](../methode/M5.R):
   lineare Paper-Tailform als Default plus optionale Power-/Exponential-Formen, Szenario-Hülle für
   M/T/Tail-Form und Sterblichkeitstrend (`age_shift`/`mortality`) mit gekoppelten Seeds und
   Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen
@@ -55,9 +56,10 @@ M1 gehen über den Bericht hinaus.
   `annuity_tail = "none"` getrennt ausgewiesen (Default `"shared"` bleibt paperkonform),
   Kalibrierungs-/Diagnoseauswertung `sicr_tail_scenario_calibration()` vergleicht die
   M5-Varianten über die M3-Verteilungsabdeckung im Vignettenbeispiel und führt das historische
-  Ultimate-Backtesting mit, Messung in [`methode/README.md`](../methode/README.md). Offen:
-  Kalibrierung/Default-Entscheidung auf Realbeständen (mehrere Horizonte, Nachlaufdiagnosen)
-  und Generationstafel.
+  Ultimate-Backtesting mit, optionale Generationstafel `generation_table()` als
+  kohortenspezifische Altersverschiebung über die vorhandene `age_shift`-Struktur, Messung in
+  [`methode/README.md`](../methode/README.md). Offen:
+  Kalibrierung/Default-Entscheidung auf Realbeständen (mehrere Horizonte, Nachlaufdiagnosen).
 - **M6 (erster Schritt + Varianten):** umgesetzt in [`methode/M6.R`](../methode/M6.R):
   Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit
   Überdispersionsprüfung (Pearson-Statistik je historischer Zelle), deterministischer Fassung als
@@ -283,12 +285,14 @@ Schadenzahlungen ausgewiesen und im vollständigen Rentenbeispiel gemessen. Der 
 Basiskonfiguration auf ein Bewertungsjahr, simuliert die M5-Szenarien mit gekoppelten Seeds im
 Vignettenbeispiel und wertet die Intervallüberdeckung/PIT/CRPS je Sicht mit
 `distribution_coverage()` (M3) aus; das historische Ultimate-Backtesting aus
-`ultimate_backtest()` (M3) wird für die Beispiel-Dreiecke mitgeführt. Die Abweichungen gegen die
-paperkonforme Baseline werden nur dokumentiert; keine Default-Änderung ohne Evidenz. Messung und
-offene Teile stehen in [`methode/README.md`](../methode/README.md). Offen bleiben die
+`ultimate_backtest()` (M3) wird für die Beispiel-Dreiecke mitgeführt. `generation_table()`
+ergänzt die optionale Generationstafel als kohortenspezifische Altersverschiebung über die
+vorhandene `age_shift`-Struktur (lineare Neigung je Geburtsjahr, Default 0 = unverändert);
+das Szenario-Raster enthält dafür `generation_longevity`/`generation_adverse`. Die Abweichungen
+gegen die paperkonforme Baseline werden nur dokumentiert; keine Default-Änderung ohne Evidenz.
+Messung und offene Teile stehen in [`methode/README.md`](../methode/README.md). Offen bleiben die
 Kalibrierung von M/T/Tail-Form und Sterblichkeitstrend auf Realbeständen (mehrere Horizonte,
-Nachlaufdiagnosen), eine Default-Entscheidung zur Renten-Nachlauf-Behandlung und eine
-Generationstafel.
+Nachlaufdiagnosen) und eine Default-Entscheidung zur Renten-Nachlauf-Behandlung.
 
 ### M6 — Spätgroßschadenzahlen stochastisch modellieren
 

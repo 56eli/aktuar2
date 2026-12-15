@@ -14,7 +14,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **erster Schritt umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Paketversionen/Drift-Hinweis offen | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft; offen: Schwellen kalibrieren/validieren und 3.2.7-Schätzung des Jahres des Großwerdens prüfen | `M4.R` |
-| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; offen: Kalibrierung/Default-Entscheidung auf Realbeständen, Generationstafel | `M5.R` |
+| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; offen: Kalibrierung/Default-Entscheidung auf Realbeständen | `M5.R` |
 | M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; offen: Kalibrierung auf Realbeständen, nichtparametrischer Bootstrap der Faktoren, Validierung mit M3 | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
@@ -487,6 +487,18 @@ Alt-Schäden aus `large_claims_list`/IBNR-Pools gewollt ist.
   bei 1, damit die Eingaben für `sicr()` gültig bleiben. `age_shift_delta` verschiebt alle
   `Age_shift`-Werte ganzzahlig (negativ bedeutet jüngeres Alter, also längere Rentenlaufzeit).
   Zurückgegeben werden die geänderten Dataframes `mortality` und `age_shift`.
+- **`generation_table(mortality = NULL, age_shift = NULL, cohort_trend = 0,
+  reference_year = NULL)`** erzeugt eine optionale Generationstafel als kohortenspezifische
+  Altersverschiebung über die vorhandene `age_shift`-Struktur:
+  `Age_shift_neu = round(Age_shift + cohort_trend * (Birth_year - reference_year))`
+  (ganzzahlig, weil `sicr` `Age_shift` intern als ganze Zahl verwendet). `cohort_trend` ist
+  die Änderung der Altersverschiebung je Geburtsjahrgang; negativ bedeutet niedrigere
+  Mortalität/längere Rentenlaufzeit für jüngere Jahrgänge, positiv den umgekehrten Stress.
+  `reference_year` ist default die abgerundete Mitte des `Birth_year`-Bereichs der Tafel;
+  `cohort_trend = 0` gibt `mortality` und `age_shift` unverändert zurück. `mortality` wird
+  validiert und unverändert durchgereicht: Da `sicr` die Sterbetafel nur nach Geschlecht und
+  Alter führt, entsteht die Generationstafel über die vorhandene Kohortenstruktur von
+  `age_shift`, ohne `mortality` oder `sicr` zu ändern.
 - **`sicr_tail_scenario_run(base, overrides = list(), n = 1, seed = 12345, level = 0.95,
   progress = FALSE)`** ist die Szenario-Hülle um `sicr()` für alle M2-Konfigurationsfelder
   plus `tail_form`, `tail_shape`, `tail_rate` und `annuity_tail` (`"shared"` Default oder
@@ -505,11 +517,14 @@ Alt-Schäden aus `large_claims_list`/IBNR-Pools gewollt ist.
   wertet eine benannte Liste von Overrides mit gekoppelten Seeds aus und liefert die
   Szenariotabelle mit Attributen (`seed_range`, `overrides`, `realisations`); `sicr_tornado()`
   aus `M2.R` sortiert sie für `gross_mean`, `rv_share_mean`, `net_mean` usw.
-- **`sicr_tail_scenario_grid(base, age_shift_step = 2, mortality_factors = c(0.8, 1.2))`**
+- **`sicr_tail_scenario_grid(base, age_shift_step = 2, mortality_factors = c(0.8, 1.2),
+  generation_trends = c(-0.05, 0.05))`**
   erzeugt die Standardvarianten `M_low`/`M_high` (`start_of_tail` ±2), `T_low`/`T_high`
   (`end_of_tail` ∓10/±10), `tail_fast`/`tail_slow` (Power `shape = 2`/`0.5`),
   `tail_exponential` (`rate = 1`), `annuity_tail_separate` (`annuity_tail = "none"`),
-  `age_shift_longevity`/`age_shift_adverse` (`age_shift_delta = -/+2`) sowie
+  `age_shift_longevity`/`age_shift_adverse` (`age_shift_delta = -/+2`),
+  `generation_longevity`/`generation_adverse` (Generationstafel mit `cohort_trend = -/+0.05`
+  Altersverschiebungsjahren je Geburtsjahr, sofern `base$age_shift` vorhanden ist) sowie
   `mortality_longevity`/`mortality_adverse` (`mortality_factor = 0.8`/`1.2`). Die Szenarien
   sind optionale Sensitivitäten; ohne Overrides bleibt alles wie in `sicr` 1.1.1.
 - **`sicr_tail_scenario_calibration(base, scenarios = NULL, n = 10, seed = 12345,
@@ -596,8 +611,8 @@ Baseline (`linear`, unveränderte Sterbetafel/Altersverschiebung):
 
 | Datensatz | n | Brutto-Mittel | IBNR-Mittel | Schadenzahlungen | aktive Renten | künftige Renten | RV-Mittel | RV-Anteil | Netto-Mittel | Laufzeit |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `minimal` | 5 | 3.255.043 | 1.318.945 | 1.830.530 | 105.567 | 0 | 911.516 | 0,2815 | 2.343.527 | 6,44 s |
-| `full` | 2 | 123.934.642 | 18.827.782 | 90.865.194 | 9.932.776 | 4.308.891 | 47.794.663 | 0,3857 | 76.139.979 | 19,67 s |
+| `minimal` | 5 | 3.255.043 | 1.318.945 | 1.830.530 | 105.567 | 0 | 911.516 | 0,2815 | 2.343.527 | 8,13 s |
+| `full` | 2 | 123.934.642 | 18.827.782 | 90.865.194 | 9.932.776 | 4.308.891 | 47.794.663 | 0,3857 | 76.139.979 | 20,09 s |
 
 Wirkung der Szenarien auf Best Estimate (brutto), RV-Anteil und Netto (Werte gerundet;
 Δ gegen Baseline; RV-Anteil = Mittel des Anteils zediert/brutto je Realisation):
@@ -615,6 +630,8 @@ Wirkung der Szenarien auf Best Estimate (brutto), RV-Anteil und Netto (Werte ger
 | `minimal` | `mortality_adverse` | 3.233.211 | −0,67 % | 0,2806 | −0,30 % | 2.330.606 |
 | `minimal` | `age_shift_longevity` | 3.257.621 | +0,08 % | 0,2814 | −0,00 % | 2.345.332 |
 | `minimal` | `age_shift_adverse` | 3.255.043 | +0,00 % | 0,2815 | +0,00 % | 2.343.527 |
+| `minimal` | `generation_longevity` | 3.257.621 | +0,08 % | 0,2814 | −0,00 % | 2.345.332 |
+| `minimal` | `generation_adverse` | 3.255.043 | +0,00 % | 0,2815 | +0,00 % | 2.343.527 |
 | `full` | `tail_fast` | 165.559.989 | +33,59 % | 0,4146 | +7,50 % | 96.872.000 |
 | `full` | `T_low` | 139.161.130 | +12,29 % | 0,4256 | +10,36 % | 79.614.544 |
 | `full` | `tail_slow` | 128.456.635 | +3,65 % | 0,3900 | +1,13 % | 78.364.341 |
@@ -626,6 +643,8 @@ Wirkung der Szenarien auf Best Estimate (brutto), RV-Anteil und Netto (Werte ger
 | `full` | `annuity_tail_separate` | 124.643.224 | +0,57 % | 0,3854 | −0,08 % | 76.613.527 |
 | `full` | `age_shift_adverse` | 123.315.357 | −0,50 % | 0,3848 | −0,23 % | 75.869.045 |
 | `full` | `age_shift_longevity` | 124.477.418 | +0,44 % | 0,3868 | +0,30 % | 76.329.470 |
+| `full` | `generation_adverse` | 123.641.963 | −0,24 % | 0,3851 | −0,13 % | 76.022.751 |
+| `full` | `generation_longevity` | 124.169.519 | +0,19 % | 0,3861 | +0,11 % | 76.230.148 |
 | `full` | `tail_exponential` | 124.137.580 | +0,16 % | 0,3837 | −0,50 % | 76.491.341 |
 
 Die vollständigen Szenariotabellen und Tornados stehen unter
@@ -637,7 +656,16 @@ Modellwahl und muss an Nachlaufdiagnosen/Backtesting kalibriert werden, nicht al
 dienen. `minimal` ist mit `n = 5` stark verrauscht (`age_shift_adverse` trifft zufällig
 denselben Draw wie die Baseline); `full` zeigt die erwartete Richtung: Langlebigkeit
 (negativer Age-Shift bzw. `mortality_factor < 1`) erhöht Best Estimate und RV-Anteil,
-höhere Sterblichkeit senkt beide. Die getrennte Renten-Sensitivität wirkt im `full`-
+höhere Sterblichkeit senkt beide. Die Generationstafel wirkt im `full`-Beispiel ebenfalls in
+die erwartete Richtung, aber schwächer als der parallele Age-Shift-Stress ±2: bei
+`cohort_trend = -0,05` (jüngere Jahrgänge leben länger) steigen aktive Renten von 9.932.776
+auf 10.101.585 (+1,70 %), Brutto-Mittel auf 124.169.519 (+0,19 %) und RV-Anteil auf 0,3861
+(+0,11 % relativ); bei `+0,05` sinken aktive Renten auf 9.786.282 (−1,46 %), Brutto auf
+123.641.963 (−0,24 %) und RV-Anteil auf 0,3851 (−0,13 % relativ). Das ist eine
+Sensitivitätsannahme je Geburtsjahr (±0,05 Altersverschiebungsjahre, Bezugsjahr 1966 aus der
+Mitte der `age_shift_xmpl`-Tafel), keine kalibrierte Generationenstereblichkeit; im
+`minimal`-Beispiel mit `n = 5` wirkt sie nur über die wenigen aktiven Renten und fällt dort
+mit dem Age-Shift-Stress zusammen. Die getrennte Renten-Sensitivität wirkt im `full`-
 Datensatz erwartungsgemäß: die künftigen Renten steigen von 4.308.891 auf 5.010.519
 (+16,3 %), Schadenzahlungen und aktive Renten bleiben unverändert, Brutto steigt um
 708.582 (+0,57 %) und der RV-Anteil sinkt leicht um 0,076 % relativ (rund 0,03
@@ -682,13 +710,14 @@ Dreiecke historische Ist-/Reservewerte enthalten; die szenarioabhängige Evidenz
 Verteilungsabdeckung im Vignettenbeispiel. Die Abweichungen sind klein und nicht einheitlich:
 `M_high`/`T_low` verbessern die CRPS der Schadenzahlungen leicht, `tail_fast` verschlechtert
 sie im `full`-Beispiel; die Abdeckung selbst ändert sich kaum, die PIT-Werte bleiben um 0,5
-bzw. beim RV-Anteil um 0,33–0,38. Der einjährige Horizont (2023) erfasst Sterblichkeits- und
-Age-Shift-Szenarien sowie die getrennte Renten-Tail-Behandlung kaum (in der Tabelle 0,0 bzw.
-kleine Änderungen), obwohl ihre langfristige Best-Estimate-Wirkung in der M5-Szenariotabelle
-sichtbar ist; für deren Kalibrierung braucht es mehrere Horizonte und Realbestände. Daher wird
-kein Default geändert: M, T, Tail-Form, gemeinsamer Renten-Tail-Faktor und unveränderte
-Sterbetafel bleiben paperkonform; offen bleiben die Kalibrierung auf Realbeständen, eine
-Mehrjahres-/Nachlaufdiagnose und die Generationstafel.
+bzw. beim RV-Anteil um 0,33–0,38. Der einjährige Horizont (2023) erfasst Sterblichkeits-,
+Age-Shift- und Generationstafel-Szenarien sowie die getrennte Renten-Tail-Behandlung kaum (in
+der Tabelle 0,0 bzw. kleine Änderungen), obwohl ihre langfristige Best-Estimate-Wirkung in der
+M5-Szenariotabelle sichtbar ist; für deren Kalibrierung braucht es mehrere Horizonte und
+Realbestände. Daher wird kein Default geändert: M, T, Tail-Form, gemeinsamer Renten-Tail-Faktor
+und unveränderte Sterbetafel/Altersverschiebung bleiben paperkonform; offen bleiben die
+Kalibrierung auf Realbeständen, eine Mehrjahres-/Nachlaufdiagnose und die Default-Entscheidung
+zur getrennten Renten-Nachlauf-Behandlung.
 
 ## M6 — Spätgroßschadenzahlen stochastisch modellieren
 

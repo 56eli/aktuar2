@@ -123,6 +123,56 @@ test_that("M5: stress_mortality() skaliert Sterblichkeit und Altersverschiebung"
    expect_error(stress_mortality(falsch), "\\[0, 1\\]")
 })
 
+test_that("M5: generation_table() erzeugt eine optionale Generationstafel", {
+   m <- data.frame(
+      Gender = rep(c("m", "f"), each = 3),
+      Age = rep(0:2, 2),
+      Probability = rep(c(0.1, 0.2, 1), 2),
+      stringsAsFactors = FALSE
+   )
+   a <- data.frame(
+      Gender = rep(c("m", "f"), each = 3),
+      Birth_year = rep(c(1950L, 1960L, 1970L), 2),
+      Age_shift = rep(c(4L, 2L, 0L), 2),
+      stringsAsFactors = FALSE
+   )
+
+   basis <- generation_table(m, a)
+   expect_equal(basis$mortality, m)
+   expect_equal(basis$age_shift, a)
+   expect_equal(generation_table(m, a, cohort_trend = 0,
+                                 reference_year = 1950L)$age_shift, a)
+
+   # Lineare Generationstafel: Referenzjahr bleibt unveraendert, juengere
+   # Geburtsjahrgaenge reagieren staerker (negative Neigung = laengere
+   # Rentenlaufzeit).
+   long <- generation_table(m, a, cohort_trend = -0.1,
+                            reference_year = 1960L)
+   expect_equal(long$age_shift$Age_shift, rep(c(5L, 2L, -1L), 2))
+   expect_equal(long$mortality, m)
+   adverse <- generation_table(m, a, cohort_trend = 0.1,
+                               reference_year = 1960L)
+   expect_equal(adverse$age_shift$Age_shift, rep(c(3L, 2L, 1L), 2))
+   expect_true(all(long$age_shift$Age_shift[1:3] ==
+                      a$Age_shift + c(1, 0, -1)))
+   expect_equal(which(long$age_shift$Birth_year == 1960L),
+                which(long$age_shift$Age_shift == a$Age_shift))
+   # Rundung auf ganze Jahre, wie von sicr intern erwartet.
+   gerundet <- generation_table(m, a, cohort_trend = -0.07,
+                                reference_year = 1960L)
+   expect_type(gerundet$age_shift$Age_shift, "integer")
+   expect_equal(gerundet$age_shift$Age_shift[3L], -1L)
+   # Default-Referenzjahr ist die abgerundete Mitte des Geburtsjahresbereichs.
+   ohne_ref <- generation_table(m, a, cohort_trend = -0.1)
+   expect_equal(ohne_ref$age_shift, long$age_shift)
+
+   expect_error(generation_table(m, NULL), "age_shift")
+   expect_error(generation_table(m, a, cohort_trend = NA_real_), "cohort_trend")
+   expect_error(generation_table(m, a, reference_year = 1960.5),
+                "reference_year")
+   expect_error(generation_table(m[, c("Gender", "Age")], a), "fehlt")
+})
+
 test_that("M5: vollstaendiges Rentenbeispiel belegt den Renten-Nachlauf", {
    # Vollständiger Rentenaufbau (Schaden, Pool, Mortalität, Age-Shift):
    # Schaden A tritt bei last_orig_year = 2010 in den Nachlauf (start_of_tail = 5,
@@ -368,6 +418,7 @@ test_that("M5: sicr_tail_scenarios() und Szenario-Raster M/T/Tail/Sterblichkeit"
                 c("M_low", "M_high", "T_low", "T_high", "tail_fast",
                   "tail_slow", "tail_exponential", "annuity_tail_separate",
                   "age_shift_longevity", "age_shift_adverse",
+                  "generation_longevity", "generation_adverse",
                   "mortality_longevity", "mortality_adverse"))
    expect_equal(grid$annuity_tail_separate$annuity_tail, "none")
    expect_equal(grid$M_low$start_of_tail, 15L)
@@ -383,6 +434,16 @@ test_that("M5: sicr_tail_scenarios() und Szenario-Raster M/T/Tail/Sterblichkeit"
                 base$age_shift$Age_shift - 2L)
    expect_equal(grid$age_shift_adverse$age_shift$Age_shift,
                 base$age_shift$Age_shift + 2L)
+   gen_long <- generation_table(base$mortality, base$age_shift,
+                                cohort_trend = -0.05)
+   gen_adv <- generation_table(base$mortality, base$age_shift,
+                               cohort_trend = 0.05)
+   expect_equal(grid$generation_longevity$age_shift$Age_shift,
+                gen_long$age_shift$Age_shift)
+   expect_equal(grid$generation_adverse$age_shift$Age_shift,
+                gen_adv$age_shift$Age_shift)
+   expect_false(identical(grid$generation_longevity$age_shift$Age_shift,
+                          base$age_shift$Age_shift))
    expect_true(all(tapply(grid$mortality_longevity$mortality$Probability,
                           grid$mortality_longevity$mortality$Gender,
                           max) == 1))
@@ -436,6 +497,10 @@ test_that("M5: sicr_tail_scenarios() und Szenario-Raster M/T/Tail/Sterblichkeit"
    ohne$mortality <- NULL
    ohne$age_shift <- NULL
    expect_error(sicr_tail_scenario_grid(ohne), "Sterblichkeit")
+   expect_error(sicr_tail_scenario_grid(base, generation_trends = c(0.1, 0.2)),
+                "generation_trends")
+   expect_error(sicr_tail_scenario_grid(base, generation_trends = c(-0.1)),
+                "generation_trends")
 })
 
 test_that("M5: Kalibrierungsauswertung vergleicht Szenarien mit M3-Diagnosen", {

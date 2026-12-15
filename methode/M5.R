@@ -6,6 +6,9 @@
 # stress_mortality() erzeugt Sterblichkeits- und Altersverschiebungsszenarien
 # ueber die vorhandenen mortality-/age_shift-Strukturen (Terminalalter bleibt
 # bei Wahrscheinlichkeit 1, damit die Eingaben gueltig bleiben).
+# generation_table() erzeugt eine optionale Generationstafel als
+# kohortenspezifische Altersverschiebung ueber die vorhandene age_shift-Tabelle
+# (lineare Generationstrend je Geburtsjahr, Default-Trend 0 = unveraendert).
 # sicr_tail_scenario_run(), sicr_tail_scenarios() und
 # sicr_tail_scenario_grid() bilden eine Szenario-Huelle um sicr() fuer M/T,
 # Tail-Form, Renten-Nachlauf und Sterblichkeitstrend. Realisationen laufen mit
@@ -220,6 +223,36 @@ stress_mortality <- function(mortality = NULL,
    }
 
    list(mortality = out_mortality, age_shift = out_age_shift)
+}
+
+generation_table <- function(mortality = NULL,
+                             age_shift = NULL,
+                             cohort_trend = 0,
+                             reference_year = NULL) {
+   if (is.null(age_shift)) {
+      stop("age_shift darf fuer die Generationstafel nicht NULL sein.",
+           call. = FALSE)
+   }
+   geprueft <- stress_mortality(mortality = mortality, age_shift = age_shift)
+   cohort_trend <- .m5_num_scalar(cohort_trend, "cohort_trend")
+   birth_year <- as.integer(geprueft$age_shift$Birth_year)
+   if (anyNA(birth_year)) {
+      stop("age_shift$Birth_year muss ohne NA sein.", call. = FALSE)
+   }
+   if (is.null(reference_year)) {
+      reference_year <- as.integer(floor(mean(range(birth_year))))
+   } else {
+      reference_year <- .m5_int_scalar(reference_year, "reference_year")
+   }
+   if (cohort_trend == 0) {
+      return(list(mortality = geprueft$mortality,
+                  age_shift = geprueft$age_shift))
+   }
+   shift <- as.numeric(geprueft$age_shift$Age_shift)
+   neu <- shift + cohort_trend * (birth_year - reference_year)
+   aus <- geprueft$age_shift
+   aus$Age_shift <- as.integer(round(neu))
+   list(mortality = geprueft$mortality, age_shift = aus)
 }
 
 .m5_tail_fun <- function(tail_form, tail_shape, tail_rate) {
@@ -558,7 +591,8 @@ sicr_tail_scenarios <- function(base,
 
 sicr_tail_scenario_grid <- function(base,
                                     age_shift_step = 2L,
-                                    mortality_factors = c(0.8, 1.2)) {
+                                    mortality_factors = c(0.8, 1.2),
+                                    generation_trends = c(-0.05, 0.05)) {
    if (!is.list(base)) stop("base muss eine benannte Liste sein.",
                             call. = FALSE)
    required <- c("start_of_tail", "end_of_tail")
@@ -573,6 +607,12 @@ sicr_tail_scenario_grid <- function(base,
        anyNA(mortality_factors) || any(!is.finite(mortality_factors)) ||
        any(mortality_factors <= 0)) {
       stop("mortality_factors muss zwei positive Zahlen enthalten.",
+           call. = FALSE)
+   }
+   if (!is.numeric(generation_trends) || length(generation_trends) != 2L ||
+       anyNA(generation_trends) || any(!is.finite(generation_trends)) ||
+       generation_trends[1L] > 0 || generation_trends[2L] < 0) {
+      stop("generation_trends muss zwei endliche Zahlen mit erstem Wert <= 0 und zweitem Wert >= 0 enthalten.",
            call. = FALSE)
    }
    if (is.null(base$age_shift) && is.null(base$mortality)) {
@@ -608,6 +648,16 @@ sicr_tail_scenario_grid <- function(base,
                                        mortality = low$mortality)
       grid$age_shift_adverse <- list(age_shift = high$age_shift,
                                      mortality = high$mortality)
+      gen_low <- generation_table(mortality = base$mortality,
+                                  age_shift = base$age_shift,
+                                  cohort_trend = generation_trends[1L])
+      gen_high <- generation_table(mortality = base$mortality,
+                                   age_shift = base$age_shift,
+                                   cohort_trend = generation_trends[2L])
+      grid$generation_longevity <- list(age_shift = gen_low$age_shift,
+                                        mortality = gen_low$mortality)
+      grid$generation_adverse <- list(age_shift = gen_high$age_shift,
+                                      mortality = gen_high$mortality)
    }
    if (!is.null(base$mortality)) {
       low <- stress_mortality(mortality = base$mortality,

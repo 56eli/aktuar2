@@ -3,7 +3,8 @@
 # Aufruf aus der Repo-Wurzel:
 #   Rscript skripte/methode_m5_backtest.R [minimal|full] [n]
 # Vergleicht die M5-Szenarien (M/T, Tail-Form, Renten-Nachlauf,
-# Sterblichkeitstrend) im Vignettenbeispiel (Reservierung 2022, Ist 2023) mit
+# Sterblichkeitstrend, Generationstafel) im Vignettenbeispiel
+# (Reservierung 2022, Ist 2023) mit
 # der Verteilungsabdeckung aus M3 (distribution_coverage()) und fuehrt das
 # historische Ultimate-Backtesting (ultimate_backtest()) auf den vorhandenen
 # Dreiecken mit. Schreibt die Tabellen nach ergebnisse/; Defaults bleiben
