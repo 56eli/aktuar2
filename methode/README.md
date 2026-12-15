@@ -13,7 +13,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap und Szenario-Ensemble, Komponenten getrennt ausgewiesen | `M1.R`, `M1b.R` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
-| M4 Poolstabilität | **umgesetzt (Schritte 1–2):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft; offen: Schwellen kalibrieren/validieren und 3.2.7-Schätzung des Jahres des Großwerdens prüfen | `M4.R` |
+| M4 Poolstabilität | **umgesetzt (Schritte 1–2 plus 3.2.7-Schätzung):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); offen: Schwellen mit M3 kalibrieren/validieren und Schätzung auf Realbeständen prüfen | `M4.R` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung/Default-Entscheidung auf Realbeständen | `M5.R` |
 | M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; offen: Kalibrierung auf Realbeständen | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
@@ -374,7 +374,7 @@ bleibt die Kalibrierung auf reale Bestände und die Festlegung von Statistik/Fen
 
 ## M4 — Poolstabilität
 
-`source("methode/M4.R")` lädt drei Funktionen:
+`source("methode/M4.R")` lädt fünf Funktionen:
 
 - **`ibnr_pool_groups(large_claims_list, first_orig_year, last_orig_year, exposure = NULL, years_for_ibnr_pools = NULL, min_pool_size = NULL, group_from = NULL)`**
   baut die IBNR-Pools unverändert über `sicr::prepare_ibnr()` und fasst sie optional zusammen:
@@ -416,6 +416,23 @@ bleibt die Kalibrierung auf reale Bestände und die Festlegung von Statistik/Fen
   auf, deren Anfalljahr nicht nach dem ältesten erwarteten Anfalljahr dieses Abwicklungsjahres
   liegt (im `full`-Beispiel betrifft das 3 Abwicklungsjahre der späten Gruppe mit zusammen 11
   ausgeschlossenen historischen Schäden).
+- **`estimate_year_of_growing_large(extended_claims_data, first_orig_year, method = c("median", "mean", "mode"))`**
+  schätzt das Jahr des Großwerdens aus den Großschäden mit voller Historie
+  (`Origin_year >= first_orig_year`, mehrzeilige `extended_claims_data` wird je `Claim_id` einmal
+  gezählt). Aus der Verteilung von `Dev_year_of_growing_large` werden `mean`, `median`, `mode`,
+  `min`, `max` und die vollständige Verteilungstabelle (`dev_year`, `n`, `share`) ausgewiesen;
+  die Punktschätzung `estimate` ist der Median (Default, robust gegen die rechtsschiefe
+  Verteilung), der auf eine ganze Zahl gerundete Mittelwert oder der Modus (kleinster Wert bei
+  Gleichstand). Ohne Großschaden mit voller Historie bricht der Schätzer ab.
+- **`prepare_data_growing_large(...)`** ist die optionale Hülle um `sicr::prepare_data()` mit
+  denselben Argumenten (ohne den festen `expected_year_of_growing_large`) plus `method`. Sie
+  schätzt zuerst über `estimate_year_of_growing_large()` aus den vollen Jahrgängen und ruft
+  `sicr::prepare_data()` dann mit dem geschätzten `expected_year_of_growing_large` auf. Dadurch
+  erhalten nur Schäden mit gekürzter Historie (`Origin_year < first_orig_year`) die geschätzte
+  `Large_since`; volle Jahrgänge, `large_claims_list` (weiterhin `Origin_year >= first_orig_year`)
+  und Historie bleiben gegenüber `sicr::prepare_data()` unverändert. Attribute
+  `growing_large_estimate` und `expected_year_of_growing_large` halten Schätzung und verwendetes
+  Jahr fest; `sicr` 1.1.1 selbst bleibt unverändert.
 
 ### Messung auf den Beispieldaten
 
@@ -493,13 +510,48 @@ Anfalljahren vor `first_orig_year = 1989`. `sicr` berücksichtigt diese Alt-Sch�
 Pretail-/Nachlaufpools und schätzt ihr `Large_since` über `expected_year_of_growing_large` (in
 allen Fällen `Origin_year + 2`); in `generate_claims_list()` (Originjahr `>= first_orig_year`)
 und damit in den bekannten Schäden sowie den IBNR-Pools kommen sie nicht vor. Eine eigene
-Historien-Erweiterung ist für die Poolnutzung daher nicht nötig; offen bleibt, ob das Jahr des
-Großwerdens aus den vollständigen Jahrgängen statt über den festen Parameter geschätzt werden
-soll und ob der Ausschluss aus bekannten Schäden/IBNR-Pools gewollt ist.
+Historien-Erweiterung ist für die Poolnutzung daher nicht nötig; offen bleibt, ob der Ausschluss
+aus bekannten Schäden/IBNR-Pools gewollt ist.
 
-Offen aus M4 sind die Kalibrierung/Validierung der Schwellen mit M3, die 3.2.7-Schätzung des
-Jahres des Großwerdens aus vollständigen Jahrgängen und die Klärung, ob der Ausschluss der
-Alt-Schäden aus `large_claims_list`/IBNR-Pools gewollt ist.
+### Schätzung des Jahres des Großwerdens aus vollen Jahrgängen (3.2.7)
+
+`prepare_data_growing_large()` schätzt das Jahr des Großwerdens aus den vollständigen
+Jahrgängen statt über den festen Parameter `expected_year_of_growing_large = 3` und speist die
+geschätzte `Large_since` nur für gekürzte Historien ein. Der Messlauf schreibt
+`ergebnisse/methode_m4_growing_large_<datensatz>.csv` und
+`ergebnisse/methode_m4_growing_large_distribution_<datensatz>.csv` sowie die Wirkung als
+Variante `estimate_growing_large_median` in `ergebnisse/methode_m4_effect_<datensatz>.csv`.
+
+Schätzung auf den Beispielbeständen (`first_orig_year = 1989`):
+
+| Datensatz | Schäden volle Historie | Mittel | Median | Modus | Min / Max | Schätzung Median (Default) | Mittel gerundet | Modus | Schäden gekürzt |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `minimal` | 15 | 4,27 | 2 | 1 | 1 / 26 | 2 | 4 | 1 | 4 (169 Zeilen) |
+| `full` | 788 | 2,79 | 2 | 1 | 1 / 27 | 2 | 3 | 1 | 150 (6.209 Zeilen) |
+
+Die Verteilung ist stark rechtsschief (in `full` entfallen 349 von 788 Schäden auf
+Abwicklungsjahr 1 und 196 auf Jahr 2; ein einzelner Ausreißer mit Jahr 26 prägt im `minimal`
+das Mittel). Deshalb ist der Median der Default; Mittel und Modus werden nur ausgewiesen. Die
+Schätzung ändert nur die Poolzugehörigkeit der gekürzten Historien (im `minimal` liegen alle
+vier, im `full` alle 150 Alt-Schäden im Nachlauf; die Pretail-Pools bleiben in `minimal`
+unverändert); bekannte Schäden, Historie und IBNR-Pools sind identisch. Das ist eine
+Illustration auf kleinen Beispieldaten ohne Kalibrierung auf Realbeständen; die
+Rechtszensierung junger Jahrgänge (`Origin_year` nahe `last_orig_year`) und die Übertragung auf
+reale Bestände bleiben offen.
+
+Wirkung auf Best Estimate und Verteilung (brutto; IBNR-Anteil separat; gleiche Seeds
+`12345 .. 12345 + n - 1`; `minimal` n = 10, `full` n = 5):
+
+| Datensatz | Variante | Brutto-Mittel | IBNR-Mittel | Brutto-SD | VaR 95 % | TVaR 95 % | Netto-Mittel |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `minimal` | Baseline (`expected_year = 3`) | 3.124.023 | 1.261.701 | 891.284 | 4.348.515 | 4.677.048 | 2.249.773 |
+| `minimal` | Schätzung Median (`2`) | 3.158.967 | 1.271.639 | 911.196 | 4.420.815 | 4.752.327 | 2.274.495 |
+| `full` | Baseline (`expected_year = 3`) | 122.492.403 | 18.474.783 | 3.037.492 | 125.618.826 | 125.967.667 | 75.546.092 |
+| `full` | Schätzung Median (`2`) | 121.361.612 | 18.616.181 | 2.799.328 | 124.266.886 | 124.690.700 | 74.807.789 |
+
+Offen aus M4 sind die Kalibrierung/Validierung der Schwellen mit M3, die Prüfung/Kalibrierung
+des 3.2.7-Schätzers auf Realbeständen (inklusive junger, rechtszensierter Jahrgänge) und die
+Klärung, ob der Ausschluss der Alt-Schäden aus `large_claims_list`/IBNR-Pools gewollt ist.
 
 ## M5 — Nachlauf, Renten-Nachlauf und Langlebigkeit
 
@@ -1134,7 +1186,10 @@ sowie die Verteilungsabdeckung im Vignettenbeispiel (Reservierung 2022, Ist 2023
 `tests/methode/test-M4.R` prüft die Gruppierung nach `group_from` und `min_pool_size`, die
 Anfalljahrsgrenze beim Pooling, die Pretail-/Nachlauf-Gruppierung mit Dummy-Entfernung und
 Erhalt leerer Restgruppen, die Gleichheit von `sicr_pool_stability()` ohne Optionen mit `sicr()`
-und die Wirkung der gruppierten Pools im Beispiel.
+und die Wirkung der gruppierten Pools im Beispiel; außerdem `estimate_year_of_growing_large()`
+(Verteilung, Mittel/Median/Modus, Mehrzeiligkeit, Eingabeprüfungen, fehlende volle Jahrgänge)
+und `prepare_data_growing_large()` (unveränderte volle Jahrgänge, geschätzte `Large_since` für
+gekürzte Historien, Methodenwahl, geänderte Nachlauf-Pools im Beispiel).
 `tests/methode/test-M5.R` prüft `tail_factor_form()` (lineare Gleichheit mit `sicr::tail_factor()`,
 Grenzen, nichtlineare Formen), `stress_mortality()`, den vollständigen Renten-Nachlauf-Beleg
 samt optionaler Variante `annuity_tail = "none"` (getrennte Renten-Komponente, Schadenzahlung

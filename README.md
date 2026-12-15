@@ -29,7 +29,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
 | Befunde | 30 belegt: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
 | Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
 | Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Absicherung | 119 `test_that`-Blöcke mit 1377 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
+| Absicherung | 121 `test_that`-Blöcke mit 1414 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
 
 ## Die acht hohen Befunde
 
@@ -90,7 +90,8 @@ M1 (Realisationsausgabe, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Mon
 Parameterdiagnostik, Szenario-/Tornado-Hülle) in [`methode/M2.R`](methode/M2.R), M3
 (Ultimate-Backtesting, Kalibrierung aus eigener Historie, Verteilungsabdeckung) in
 [`methode/M3.R`](methode/M3.R), M4 (Poolstabilität: IBNR-Pools und dünne
-Pretail-/Nachlaufklassen bündeln, Mindestpoolgröße, gekürzte Historien prüfen) in
+Pretail-/Nachlaufklassen bündeln, Mindestpoolgröße, gekürzte Historien prüfen und das Jahr des
+Großwerdens aus den vollen Jahrgängen schätzen) in
 [`methode/M4.R`](methode/M4.R), M5 (Nachlauf, Renten-Nachlauf mit
 belegtem Verdacht und optionaler getrennter Renten-Sensitivität, nichtlineare Tail-Form optional,
 M/T-/Sterblichkeits-/Generationstafel-Szenarien, Kalibrierungs-/Diagnoseauswertung mit
@@ -116,8 +117,8 @@ Paperbezug (D.11.4). Die vollständige Matrix mit Codefundstellen und Begründun
 Jeder Fehler ist durch einen testthat-Test belegt (`befunde/test-<ID>.R`): Der Test ist grün, solange der Fehler
 in sicr 1.1.1 besteht, und prüft, wo vorhanden, zusätzlich die Korrektur. Die Befunde wurden unabhängig
 gegengeprüft (Both-ways: Original grün, Korrektur rot, Mutant rot) und in einer zweiten Runde mit eigenen
-Mutanten für 10 der 30 Fehler sowie für alle 12 Verbesserungen nachgeprüft. Die Testsuite umfasst 119
-`test_that`-Blöcke mit 1377 Erwartungen; die GitHub-Action führt Tests, Wächterprüfungen und das Rendern bei
+Mutanten für 10 der 30 Fehler sowie für alle 12 Verbesserungen nachgeprüft. Die Testsuite umfasst 121
+`test_that`-Blöcke mit 1414 Erwartungen; die GitHub-Action führt Tests, Wächterprüfungen und das Rendern bei
 jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 [`gegenpruefung/bericht.md`](gegenpruefung/bericht.md), [`nachpruefung/bericht.md`](nachpruefung/bericht.md).
 

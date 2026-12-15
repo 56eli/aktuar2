@@ -11,6 +11,11 @@
 # bleiben unveraendert; nur die Hoehenziehung greift auf den gebuendelten Pool
 # zu. sicr_pool_stability() ist eine duenne Huelle um sicr(), die diese
 # gruppierten Pools in die unveraenderte sicr()-Simulation einspeist.
+# estimate_year_of_growing_large() schaetzt das Jahr des Grosswerdens aus den
+# Grossschaeden mit voller Historie (Origin_year >= first_orig_year);
+# prepare_data_growing_large() ist die optionale Huelle um sicr::prepare_data(),
+# die fuer die gekuerzte Historie (Origin_year < first_orig_year) diesen
+# Schaetzer statt des festen expected_year_of_growing_large verwendet.
 
 .m4_int_scalar <- function(x, name, min = NULL) {
    if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) ||
@@ -514,4 +519,106 @@ pretail_tail_pool_groups <- function(pools, min_pool_size = NULL) {
       pools = grouped_pools,
       min_pool_size = min_pool_size
    )
+}
+
+# --- 3.2.7: Schaetzung des Jahres des Grosswerdens aus vollen Jahrgaengen ---
+
+estimate_year_of_growing_large <- function(extended_claims_data,
+                                           first_orig_year,
+                                           method = c("median", "mean",
+                                                      "mode")) {
+   if (!is.data.frame(extended_claims_data)) {
+      stop("extended_claims_data muss ein data.frame sein.", call. = FALSE)
+   }
+   first_orig_year <- .m4_int_scalar(first_orig_year, "first_orig_year")
+   method <- match.arg(method)
+   required <- c("Origin_year", "Dev_year_of_growing_large")
+   fehlt <- setdiff(required, names(extended_claims_data))
+   if (length(fehlt)) {
+      stop("extended_claims_data fehlt: ", paste(fehlt, collapse = ", "),
+           call. = FALSE)
+   }
+   df <- extended_claims_data
+   if ("Claim_id" %in% names(df)) {
+      # extended_claims_data fuehrt einen Schaden je Kalenderjahr; fuer die
+      # Verteilung zaehlt jeder Schaden einmal.
+      df <- df[!duplicated(paste(df$Claim_id, df$Origin_year, sep = "\r")), ,
+               drop = FALSE]
+   }
+   origin <- suppressWarnings(as.integer(df$Origin_year))
+   dev <- suppressWarnings(as.integer(df$Dev_year_of_growing_large))
+   keep <- !is.na(origin) & origin >= first_orig_year &
+      !is.na(dev) & dev >= 1L
+   dev <- dev[keep]
+   if (!length(dev)) {
+      stop("Keine Grossschaeden mit voller Historie ab first_orig_year.",
+           call. = FALSE)
+   }
+   tab <- table(dev)
+   dev_years <- as.integer(names(tab))
+   counts <- as.integer(tab)
+   ord <- order(dev_years)
+   dev_years <- dev_years[ord]
+   counts <- counts[ord]
+   dist <- data.frame(
+      dev_year = dev_years,
+      n = counts,
+      share = counts / sum(counts),
+      stringsAsFactors = FALSE
+   )
+   mean_dev <- mean(dev)
+   median_dev <- stats::median(dev)
+   mode_dev <- dist$dev_year[which.max(dist$n)]
+   est_raw <- switch(method,
+                     mean = mean_dev,
+                     median = median_dev,
+                     mode = as.numeric(mode_dev))
+   list(
+      estimate = as.integer(floor(est_raw + 0.5)),
+      method = method,
+      n_claims = length(dev),
+      mean = mean_dev,
+      median = median_dev,
+      mode = as.integer(mode_dev),
+      min = min(dev),
+      max = max(dev),
+      distribution = dist
+   )
+}
+
+prepare_data_growing_large <- function(claims_data,
+                                       indices,
+                                       threshold,
+                                       first_orig_year,
+                                       last_orig_year,
+                                       reserve_classes,
+                                       pool_of_annuities = NULL,
+                                       method = c("median", "mean",
+                                                  "mode")) {
+   method <- match.arg(method)
+   probe <- sicr::prepare_data(
+      claims_data = claims_data,
+      indices = indices,
+      threshold = threshold,
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      expected_year_of_growing_large = 1L,
+      reserve_classes = reserve_classes,
+      pool_of_annuities = pool_of_annuities
+   )
+   est <- estimate_year_of_growing_large(probe, first_orig_year,
+                                         method = method)
+   out <- sicr::prepare_data(
+      claims_data = claims_data,
+      indices = indices,
+      threshold = threshold,
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      expected_year_of_growing_large = est$estimate,
+      reserve_classes = reserve_classes,
+      pool_of_annuities = pool_of_annuities
+   )
+   attr(out, "growing_large_estimate") <- est
+   attr(out, "expected_year_of_growing_large") <- est$estimate
+   out
 }

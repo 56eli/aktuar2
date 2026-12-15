@@ -102,6 +102,8 @@
 "tests/methode/test-M4.R","M4: ibnr_pool_groups() gruppiert spaete und duenne IBNR-Pools",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M4.R","M4: sicr_pool_stability() entspricht sicr() und nutzt gruppierte Pools",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M4.R","M4: pretail_tail_pool_groups() buendelt duenne Pretail-/Nachlaufklassen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M4.R","M4: estimate_year_of_growing_large() schaetzt aus vollen Jahrgaengen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M4.R","M4: prepare_data_growing_large() nutzt die Schaetzung fuer gekuerzte Historien",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M5.R","M5: tail_factor_form() ist paperkonform und nichtlinear optional",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M5.R","M5: stress_mortality() skaliert Sterblichkeit und Altersverschiebung",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M5.R","M5: generation_table() erzeugt eine optionale Generationstafel",TRUE,FALSE,FALSE,FALSE
