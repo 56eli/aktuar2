@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 121 `test_that`-Blöcke mit 1414 `expect_`-Aufrufen, alle
+- **Belege:** 122 `test_that`-Blöcke mit 1453 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -175,46 +175,46 @@ des Backtestings.
 ### Die schweren Befunde im Einzelnen
 
 **E-F01 (hoch): XL-Anteil der Spätgroßschäden fehlt in der
-Aggregation.** `sicr()` schreibt den XL-Anteil auch für die IBNR-Zeilen
-(`R/sicr.R:592`). `aggregate_large_claims_results()` übernimmt für das
-XL-Dreieck aber nur die bekannten Schäden
-(`R/aggregate_large_claims_results.R:181`), für die Quote dagegen alle
-Zeilen. Wer mit XL-Rückversicherung und Spätgroßschäden rechnet, erhält
-in den aggregierten Dreiecken einen zu kleinen RV-Anteil und eine zu
-hohe Nettoreserve. Auf den Beispieldaten ist die Wirkung 0,0 %, weil
-kein IBNR-Schaden die Beispielprioritäten (1,0–1,5 Mio.) übersteigt. Mit
-Priorität 500.000 misst die Korrektur rund −7 % zediertes XL und +3 %
-Nettoreserve; zwei unabhängige Läufe mit je n = 1 (Runde 2: −7,07 % /
-+2,85 %; Runde 3: −7,04 % / +2,91 %). Die Zusammenfassung von `sicr()`
-selbst ist nicht betroffen.
+Aggregation.** `sicr()` schreibt den XL-Anteil auch für die IBNR-Zeilen.
+`aggregate_large_claims_results()` übernimmt für das XL-Dreieck aber nur
+die bekannten Schäden (`sicr::aggregate_large_claims_results()`), für
+die Quote dagegen alle Zeilen. Wer mit XL-Rückversicherung und
+Spätgroßschäden rechnet, erhält in den aggregierten Dreiecken einen zu
+kleinen RV-Anteil und eine zu hohe Nettoreserve. Auf den Beispieldaten
+ist die Wirkung 0,0 %, weil kein IBNR-Schaden die Beispielprioritäten
+(1,0–1,5 Mio.) übersteigt. Mit Priorität 500.000 misst die Korrektur
+rund −7 % zediertes XL und +3 % Nettoreserve; zwei unabhängige Läufe mit
+je n = 1 (Runde 2: −7,07 % / +2,85 %; Runde 3: −7,04 % / +2,91 %). Die
+Zusammenfassung von `sicr()` selbst ist nicht betroffen.
 
 **Positionsabhängige Zuordnung (B-F01, C-F03, D-F03, E-F02, hoch).**
 Vier Funktionen gehen davon aus, dass ein Dataframe nach Jahr sortiert
 ist, und prüfen das nicht: historische Indizes, Exposure und zweimal die
 Quote der RV-Daten. Bei unsortierter Eingabe erhält ein Jahr ohne
 Meldung die Werte eines anderen. An anderer Stelle löst sicr dasselbe
-Problem richtig mit `match()` (`R/reinsurance.R:296`, `R/sicr.R:594`),
+Problem richtig mit `match()` (`sicr::xl_cashflow()`, `sicr::sicr()`),
 daher folgen die Korrekturen diesem Muster.
 
 **A-F01 (hoch): Ausreißergrenzen im Nachlauf.** Die Nachlaufzahlungen
 werden zuerst auf das Niveau von `start_of_tail` hochskaliert und erst
-danach gekappt (`R/generate_pools.R:130-139`). Dokumentiert sind die
-Grenzen auf Indexjahrniveau. Sobald Grenzen gesetzt sind, kappen sie im
-Nachlauf also zu früh.
+danach gekappt (`sicr::generate_pools()`). Dokumentiert sind die Grenzen
+auf Indexjahrniveau. Sobald Grenzen gesetzt sind, kappen sie im Nachlauf
+also zu früh.
 
 **D-F07 (hoch): Künftige Basisrenten hängen vom Indexjahr ab.** Die
 additiven Faktoren beziehen sich auf Reserven, die auf `index_year`
 indexiert sind. Bei der Anwendung wird die Anzahl von `index_year` aus
 noch einmal indexiert
-(`R/small_claims_future_annuities.R:167-170, 311-315`). Das Ergebnis
-ändert sich deshalb mit dem Indexjahr, das eigentlich nur eine
-Rechenbasis ist. Bei 2 % Inflation macht das je Jahr Abstand den Faktor
-1/1,02 aus.
+(`sicr::generate_small_claims_annuities_parameters()`,
+`sicr::generate_small_claims_future_annuities()`). Das Ergebnis ändert
+sich deshalb mit dem Indexjahr, das eigentlich nur eine Rechenbasis ist.
+Bei 2 % Inflation macht das je Jahr Abstand den Faktor 1/1,02 aus.
 
 **F-F01 (hoch): Backtesting nominal gegen deflationiert.** Die
-Simulation liefert nominale Zahlungen (`R/sicr.R:451`), der Ist-Wert im
+Simulation liefert nominale Zahlungen (`sicr::sicr()`), der Ist-Wert im
 Backtesting ist aber `Ind_cl_payment_cal`, also auf das Indexjahr
-deflationiert (`R/plots.R:1239, 1466`). Der Bias-Faktor ist der
+deflationiert (`sicr::backtesting_1y_per_reserve_class()`,
+`sicr::backtesting_1y_per_origin_year()`). Der Bias-Faktor ist der
 `Transition_factor` des backgetesteten Kalenderjahres relativ zum
 Indexjahr, also die kumulierte Ist-Inflation seit dem Indexjahr; er ist
 1, wenn beide übereinstimmen, und kleiner als 1 für Jahre vor dem
@@ -226,11 +226,11 @@ Reserveklasse um den Faktor 1,0595 an, also +5,95 %. Die frühere Angabe
 
 **D-F01 (mittel): Sterbealter bekannter Renten.** Die erste Zahlung ist
 zu Recht sicher. Danach rechnet sicr für das Jahr Cy+k mit q(x+k−1)
-statt q(x+k) (`R/annuity_functions.R:161, 172`). Mit den Beispieldaten
-des Pakets erhöht das die undiskontierten Rentenzahlungen um 1,86 %. Die
-Abweichung ist vorsichtig und hängt an der Alterskonvention. Für q(x+1)
-sprechen die Jahrgangsmethode der DAV-Tafeln und der Pool-Pfad desselben
-Pakets.
+statt q(x+k) (`sicr::generate_annuity_probabilities()`). Mit den
+Beispieldaten des Pakets erhöht das die undiskontierten Rentenzahlungen
+um 1,86 %. Die Abweichung ist vorsichtig und hängt an der
+Alterskonvention. Für q(x+1) sprechen die Jahrgangsmethode der
+DAV-Tafeln und der Pool-Pfad desselben Pakets.
 
 ### Wirkung der schweren Befunde
 
@@ -252,12 +252,12 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 121 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 122 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 39 in `tests/methode/`; sie enthalten
-zusammen 1414 `expect_`-Aufrufe (148 + 82 + 51 + 92 + 130 + 163 + 188 +
-290 + 270); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler
+und Validierungstests) und 40 in `tests/methode/`; sie enthalten
+zusammen 1453 `expect_`-Aufrufe (148 + 82 + 50 + 133 + 130 + 163 + 188 +
+290 + 269); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler
 gegen Original, Korrektur und Mutant geprüft (Original grün, Korrektur
 rot, Mutant rot). Die Nachprüfung wiederholte das mit eigenen Mutanten
 für eine Stichprobe von 10 Befunden (10/10 ok) und prüfte zusätzlich
@@ -412,18 +412,19 @@ Verteilung und Risikomaße, Pool- und Parameterdiagnostik, Backtesting,
 Poolstabilität mit gekürzten Historien, Nachlauf und Renten,
 stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsame
 Kalenderschocks. M1 (Realisationsausgabe, Risikomaße, äußerer
-Schaden-Bootstrap mit optionaler Kalenderjahr-Kohorte und Szenario-Ensemble
-mit getrennten Komponenten) ist in [`methode/M1.R`](../methode/M1.R) und
+Schaden-Bootstrap mit optionaler Kalenderjahr-Kohorte und
+Szenario-Ensemble mit getrennten Komponenten) ist in
+[`methode/M1.R`](../methode/M1.R) und
 [`methode/M1b.R`](../methode/M1b.R) umgesetzt, M2 (Pool- und
 Parameterdiagnostik, Szenario-/Tornado-Hülle) in
 [`methode/M2.R`](../methode/M2.R), M3 (Ultimate-Backtesting,
 Kalibrierung aus eigener Historie, Verteilungsabdeckung) in
 [`methode/M3.R`](../methode/M3.R), M4 (Poolstabilität mit gebündelten
-IBNR-Pools sowie Pretail-/Nachlaufklassen, Mindestpoolgröße und Schätzung
-des Jahres des Großwerdens aus vollständigen Jahrgängen) in
-[`methode/M4.R`](../methode/M4.R) und M5
-(Nachlauf, Renten-Nachlauf mit belegtem Verdacht und optionaler
-getrennter Renten-Sensitivität, nichtlineare Tail-Form optional,
+IBNR-Pools sowie Pretail-/Nachlaufklassen, Mindestpoolgröße und
+Schätzung des Jahres des Großwerdens aus vollständigen Jahrgängen) in
+[`methode/M4.R`](../methode/M4.R) und M5 (Nachlauf, Renten-Nachlauf mit
+belegtem Verdacht und optionaler getrennter Renten-Sensitivität,
+nichtlineare Tail-Form optional,
 M/T-/Sterblichkeits-/Generationstafel-Szenarien,
 Kalibrierungs-/Diagnoseauswertung mit M3-Abdeckung und
 Ultimate-Backtesting, Zeitreihe über Bewertungsstichtage/Versionssätze
