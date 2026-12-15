@@ -1,0 +1,7 @@
+"datensatz","count_method","view","n_cells","n_claims","coverage_50","coverage_90","coverage_95","pit_mean","pit_sd","crps_mean","actual_total","sim_mean_total","n","seed"
+"minimal","deterministic","count",3,3,1,1,1,0.5,0,0,0,0,10,12345
+"minimal","deterministic","gross",3,3,1,1,1,0.5,0,0,0,0,10,12345
+"minimal","poisson","count",3,3,1,1,1,0.466666666666667,0.0577350269189626,0.0133333333333333,0,0.2,10,12345
+"minimal","poisson","gross",3,3,1,1,1,0.466666666666667,0.0577350269189626,2682.22165631253,0,40233.324844688,10,12345
+"minimal","bootstrap","count",3,3,1,1,1,0.466666666666667,0.0288675134594813,0.00666666666666667,0,0.2,10,12345
+"minimal","bootstrap","gross",3,3,1,1,1,0.466666666666667,0.0288675134594813,930.609722027105,0,27918.2916608132,10,12345

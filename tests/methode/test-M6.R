@@ -591,3 +591,157 @@ test_that("M6: sicr_count_layer_run() koppelt Seeds und entspricht sicr()", {
    expect_error(sicr_count_layer_run(base, overrides = list(foo = 1)),
                 "Unbekannte")
 })
+
+test_that("M6: Kalibrierung speist Zaehlschicht in M3-Abdeckung ein", {
+   base <- baue_m6_base()
+   base$claims_data <- claims_data_xmpl
+   base$pool_of_annuities <- pool_of_annuities_xmpl
+   base$active_annuities <- active_annuities_xmpl
+
+   # Direkte Kohortenausgabe aus sicr_count_layer_run() nur auf Wunsch.
+   ohne <- sicr_count_layer_run(base, n = 1L, seed = 12345L,
+                                count_method = "deterministic")
+   expect_false("ibnr_cohorts" %in% names(ohne))
+   mit <- sicr_count_layer_run(base, n = 1L, seed = 12345L,
+                               count_method = "deterministic",
+                               collect_year = 2024L)
+   ic <- mit$ibnr_cohorts
+   expect_equal(ic$year, 2024L)
+   expect_true(all(c("cell_id", "Origin_year",
+                     "Dev_year_of_growing_large", "Large_since",
+                     "expected", "deterministic") %in% names(ic$cells)))
+   expect_equal(dim(ic$series$count), c(nrow(ic$cells), 1L, 1L))
+   expect_equal(dim(ic$series$gross), dim(ic$series$count))
+   expect_equal(sum(ic$series$gross[, 1L, 1L]), 1075117, tolerance = 1)
+   expect_equal(sum(ic$series$ceded[, 1L, 1L]), 215023.5, tolerance = 1)
+   expect_equal(sum(ic$series$count[, 1L, 1L]), sum(ic$cells$deterministic))
+   expect_error(sicr_count_layer_run(base, n = 1L,
+                                     count_method = "deterministic",
+                                     collect_year = 2023L),
+                "Simulationszeitraum")
+
+   set.seed(999)
+   vorher <- .Random.seed
+   res <- sicr_count_layer_calibration(
+      base, valuation_year = 2022L, n = 2L, seed = 12345L,
+      count_seed = 112345L
+   )
+   expect_identical(.Random.seed, vorher)
+
+   expect_equal(res$valuation_year, 2022L)
+   expect_equal(res$backtest_year, 2023L)
+   expect_equal(res$n, 2L)
+   expect_equal(res$seed_range, c(12345L, 12346L))
+   expect_equal(res$count_seed, 112345L)
+   expect_equal(res$methods, c("deterministic", "poisson", "bootstrap"))
+   expect_equal(res$views, c("count", "gross"))
+   expect_equal(res$auto_method, "poisson")
+   expect_equal(res$count_model$overdispersion$alpha, 0)
+   expect_match(res$note, "Keine Default-Aenderung")
+
+   zellen <- res$cells
+   expect_equal(sum(zellen$active), 15L)
+   expect_equal(sum(zellen$actual_claims), 7)
+   expect_equal(sum(zellen$actual_gross), 513877.3, tolerance = 1)
+   expect_true(all(zellen$active ==
+                      (zellen$expected > 0 | zellen$actual_claims > 0)))
+   expect_equal(sum(zellen$deterministic[zellen$active]), 10)
+
+   cov <- res$coverage
+   expect_equal(names(cov),
+                c("count_method", "view", "n_cells", "n_claims",
+                  "coverage_50", "coverage_90", "coverage_95",
+                  "pit_mean", "pit_sd", "crps_mean", "actual_total",
+                  "sim_mean_total"))
+   expect_equal(nrow(cov), 6L)
+   expect_equal(unique(cov$count_method),
+                c("deterministic", "poisson", "bootstrap"))
+   expect_equal(unique(cov$view), c("count", "gross"))
+   expect_true(all(cov$n_cells == 15L))
+   expect_true(all(cov$n_claims == 15L))
+   expect_true(all(cov$coverage_50 >= 0 & cov$coverage_50 <= 1))
+   expect_true(all(cov$coverage_90 >= 0 & cov$coverage_90 <= 1))
+   expect_true(all(cov$coverage_95 >= 0 & cov$coverage_95 <= 1))
+   expect_true(all(cov$pit_mean >= 0 & cov$pit_mean <= 1))
+   expect_true(all(cov$crps_mean >= 0))
+   expect_true(all(cov$actual_total[cov$view == "count"] == 7))
+   expect_true(all(cov$actual_total[cov$view == "gross"] ==
+                      sum(res$actual$gross)))
+   det_count <- cov[cov$count_method == "deterministic" &
+                       cov$view == "count", , drop = FALSE]
+   expect_equal(det_count$sim_mean_total, 10)
+   expect_equal(det_count$actual_total, 7)
+
+   det <- res$coverage_detail$deterministic$count
+   expect_true(all(c("origin_year", "dev_year", "overall") %in% det$group))
+   expect_equal(attr(det, "n_cells"), 15L)
+   expect_equal(attr(det, "n_realisations"), 2L)
+   expect_equal(attr(det, "levels"), c(0.5, 0.9, 0.95))
+
+   # Die Zaehlschicht verändert die Abdeckung gegenueber deterministisch;
+   # Poisson und Bootstrap liefern eigene Vergleichswerte.
+   pois_count <- cov[cov$count_method == "poisson" &
+                        cov$view == "count", , drop = FALSE]
+   boot_gross <- cov[cov$count_method == "bootstrap" &
+                        cov$view == "gross", , drop = FALSE]
+   pois_gross <- cov[cov$count_method == "poisson" &
+                        cov$view == "gross", , drop = FALSE]
+   expect_false(isTRUE(all.equal(pois_count$coverage_50,
+                                 det_count$coverage_50)))
+   expect_false(isTRUE(all.equal(boot_gross$crps_mean,
+                                 pois_gross$crps_mean)))
+
+   expect_error(sicr_count_layer_calibration(base, methods = "foo"),
+                "methods")
+   expect_error(sicr_count_layer_calibration(base, views = "foo"),
+                "views")
+   expect_error(sicr_count_layer_calibration(base,
+                                             groups = "reserve_class"),
+                "groups")
+   expect_error(sicr_count_layer_calibration(base, n = 0L), "n")
+   expect_error(sicr_count_layer_calibration(base, valuation_year = 2023L),
+                "last_orig_year")
+   expect_error(sicr_count_layer_calibration(base, n = 1L,
+                                             methods = "negbin"),
+                "alpha")
+})
+
+test_that("M6: Kalibrierung nutzt negbin bei Ueberdispersion", {
+   base <- baue_m6_base()
+   base$claims_data <- claims_data_xmpl
+   base$pool_of_annuities <- pool_of_annuities_xmpl
+   base$active_annuities <- active_annuities_xmpl
+   base_nb <- base
+   base_nb$exposure$Exposure <- base_nb$exposure$Exposure *
+      10^((seq_len(nrow(base_nb$exposure)) %% 5) - 2)
+
+   res <- sicr_count_layer_calibration(
+      base_nb, valuation_year = 2022L, n = 2L, seed = 123L,
+      methods = c("poisson", "negbin")
+   )
+   expect_equal(res$methods, c("poisson", "negbin"))
+   expect_equal(res$auto_method, "negbin")
+   expect_true(res$count_model$overdispersion$overdispersed)
+   expect_gt(res$count_model$overdispersion$alpha, 0)
+   expect_equal(nrow(res$coverage), 4L)
+   expect_equal(unique(res$coverage$count_method), c("poisson", "negbin"))
+   expect_equal(sum(res$cells$active), 15L)
+   expect_equal(sum(res$cells$actual_claims), 7)
+   pois <- res$coverage[res$coverage$count_method == "poisson" &
+                           res$coverage$view == "count", , drop = FALSE]
+   nb <- res$coverage[res$coverage$count_method == "negbin" &
+                         res$coverage$view == "count", , drop = FALSE]
+   expect_false(isTRUE(all.equal(pois$crps_mean, nb$crps_mean)))
+
+   # Default-Methoden nehmen negbin nur bei vorhandener Ueberdispersion auf.
+   klein <- baue_m6_base()
+   klein_nb <- klein
+   klein_nb$exposure$Exposure <- klein_nb$exposure$Exposure *
+      10^((seq_len(nrow(klein_nb$exposure)) %% 5) - 2)
+   res_def <- sicr_count_layer_calibration(klein_nb, valuation_year = 2022L,
+                                           n = 1L, seed = 123L)
+   expect_equal(res_def$methods,
+                c("deterministic", "poisson", "negbin", "bootstrap"))
+   expect_equal(res_def$auto_method, "negbin")
+   expect_true("negbin" %in% res_def$coverage$count_method)
+})
