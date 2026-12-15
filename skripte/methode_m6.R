@@ -3,13 +3,14 @@
 # Aufruf aus der Repo-Wurzel:
 #   Rscript skripte/methode_m6.R [minimal|full|vignette] [n]
 # Vergleicht die deterministische Fassung mit der Poisson- und (bei
-# Ueberdispersion) Negativ-Binomial-Zaehlschicht um das additive
-# Erwartungsmodell, mit gekoppelten Realisationsseeds und gesetzter
-# RV-Prioritaet 500 Tsd. (wie in der Empfehlung); schreibt Modell-/
-# Ueberdispersionskennzahlen und die Wirkung auf Verteilung, Quantile und
-# RV-Anteil nach ergebnisse/. Zusaetzlich vergleicht er die optionalen
-# Varianten des alpha-Schaetzers (Momente/MLE) und der Zellbuendelung
-# (keine/Buendelung benachbarter Anfalljahre je Abwicklungsjahr).
+# Ueberdispersion) Negativ-Binomial-Zaehlschicht sowie dem nichtparametrischen
+# multiplikativen O/E-Bootstrap der additiven Faktoren/Residuen um das additive Erwartungsmodell,
+# mit gekoppelten Realisationsseeds und gesetzter RV-Prioritaet 500 Tsd. (wie
+# in der Empfehlung); schreibt Modell-/Ueberdispersionskennzahlen und die
+# Wirkung auf Verteilung, Quantile und RV-Anteil nach ergebnisse/. Zusaetzlich
+# vergleicht er die optionalen Varianten des alpha-Schaetzers (Momente/MLE)
+# und der Zellbuendelung (keine/Buendelung benachbarter Anfalljahre je
+# Abwicklungsjahr).
 suppressPackageStartupMessages(library(sicr))
 args <- commandArgs(trailingOnly = TRUE)
 datensatz <- if (length(args) >= 1L) args[[1L]] else "minimal"
@@ -193,10 +194,13 @@ modell_tabelle <- data.frame(
    overdispersion_loglik_mle = modell$overdispersion$loglik_mle,
    auto_method = modell$method,
    auto_reason = modell$method_reason,
+   bootstrap_n_cells = modell$bootstrap$n_cells,
+   bootstrap_ratio_mean = modell$bootstrap$ratio_mean,
+   bootstrap_ratio_sd = modell$bootstrap$ratio_sd,
    stringsAsFactors = FALSE
 )
 
-methoden <- c("deterministic", "poisson")
+methoden <- c("deterministic", "poisson", "bootstrap")
 if (modell$overdispersion$alpha > 0) methoden <- c(methoden, "negbin")
 ergebnisse <- vector("list", length(methoden))
 for (i in seq_along(methoden)) {
@@ -227,7 +231,9 @@ spalten_vorn <- c("datensatz", "n", "count_method", "method",
                   "ibnr_count_min", "ibnr_count_max",
                   "expected_claims", "deterministic_claims",
                   "dispersion", "dispersion_p_value",
-                  "overdispersion_alpha", "elapsed_seconds",
+                  "overdispersion_alpha",
+                  "bootstrap_n_cells", "bootstrap_ratio_mean",
+                  "bootstrap_ratio_sd", "elapsed_seconds",
                   "seed", "count_seed")
 effekt <- effekt[, c(spalten_vorn,
                      setdiff(names(effekt), spalten_vorn))]
@@ -263,7 +269,8 @@ print(effekt[, c("count_method", "gross_mean", "gross_sd", "gross_var",
                  "gross_tvar", "ibnr_mean", "ibnr_var", "ceded_mean",
                  "ceded_var", "ceded_tvar", "rv_share_mean",
                  "rv_share_tvar", "net_mean", "net_var", "net_tvar",
-                 "ibnr_count_mean", "ibnr_count_sd", "ibnr_count_var")],
+                 "ibnr_count_mean", "ibnr_count_sd", "ibnr_count_var",
+                 "bootstrap_n_cells", "bootstrap_ratio_sd")],
       row.names = FALSE)
 cat("Vollstaendige Tabellen unter ergebnisse/methode_m6_*_", datensatz,
     ".csv\n", sep = "")

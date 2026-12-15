@@ -10,13 +10,19 @@
 # "origin_cohort") und alpha per Momenten- oder Maximum-Likelihood-Schaetzer
 # bestimmen (alpha_method). Bei signifikanter Ueberdispersion wird eine
 # Negativ-Binomial-Verteilung (NB2) gewaehlt, sonst Poisson. Beide haben den
-# Exposure-Offset bereits in der erwarteten Matrix. draw_ibnr_counts() zieht
-# Anzahlen je Realisation,
+# Exposure-Offset bereits in der erwarteten Matrix. Als nichtparametrische
+# Alternative zieht method = "bootstrap" je Realisation und Abwicklungsjahr
+# historische Anfalljahrszellen mit Zuruecklegen (Gewicht = Expected =
+# Exposure * Faktor) und multipliziert die Zielerwartung mit dem beobachteten
+# Verhaeltnis O/E der gezogenen Zelle; das Expected-gewichtete mittlere
+# Verhaeltnis ist sum(O)/sum(E) (in den Beispieldaten 1), der Mittelwert bleibt
+# also nahe der Erwartungsmatrix. Das Ergebnis wird stochastisch gerundet.
+# draw_ibnr_counts() zieht Anzahlen je Realisation,
 # sicr_count_layer_run() speist die gezogenen Anzahlen in unveraendertem
 # sicr() ueber eine lokale Kind-Umgebung ein (ohne Paket-Namespace oder
 # sicr()-Quelltext zu aendern); die Hoehen werden wie bisher aus den
 # IBNR-Pools gesampelt. Ohne ausreichende Historienzellen schrumpft "auto"
-# auf die deterministische Anzahl.
+# auf die deterministische Anzahl; "bootstrap" ist eine explizite Option.
 
 if (!exists("sicr_scenario_build", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M2.R"))
@@ -223,13 +229,54 @@ if (!exists("sicr_scenario_build", mode = "function")) {
    )
 }
 
+.m6_bootstrap_setup <- function(overdispersion, expected) {
+   cells <- overdispersion$cells
+   pos <- cells[cells$Expected > 0, , drop = FALSE]
+   if (nrow(pos)) {
+      ratios <- pos$Observed / pos$Expected
+      weights <- pos$Expected
+      ratio_mean <- sum(weights * ratios) / sum(weights)
+      ratio_sd <- sqrt(sum(weights * (ratios - ratio_mean)^2) / sum(weights))
+   } else {
+      ratios <- numeric(0)
+      weights <- numeric(0)
+      ratio_mean <- NA_real_
+      ratio_sd <- NA_real_
+   }
+   target_devs <- as.integer(colnames(expected))[colSums(expected > 0) > 0]
+   missing_dev_years <- setdiff(target_devs, sort(unique(pos$Dev_year)))
+   list(
+      cells = pos,
+      n_cells = nrow(pos),
+      n_dev_years = length(unique(pos$Dev_year)),
+      ratios = ratios,
+      weights = weights,
+      ratio_mean = ratio_mean,
+      ratio_sd = ratio_sd,
+      missing_dev_years = as.integer(missing_dev_years)
+   )
+}
+
+.m6_check_bootstrap <- function(bootstrap) {
+   if (is.null(bootstrap) || bootstrap$n_cells < 1L) {
+      stop("bootstrap benoetigt historische Zellen mit positiver Erwartung.",
+           call. = FALSE)
+   }
+   if (length(bootstrap$missing_dev_years)) {
+      stop(paste("bootstrap fehlen historische Zellen fuer Abwicklungsjahr",
+                 paste(bootstrap$missing_dev_years, collapse = ", "), "."),
+           call. = FALSE)
+   }
+   invisible(TRUE)
+}
+
 ibnr_count_model <- function(large_claims_list,
                              first_orig_year,
                              last_orig_year,
                              exposure = NULL,
                              years_for_ibnr_pools = NULL,
                              method = c("auto", "poisson", "negbin",
-                                        "deterministic"),
+                                        "deterministic", "bootstrap"),
                              dispersion_alpha = 0.05,
                              alpha_method = c("moments", "mle"),
                              cell_pooling = c("none", "origin_cohort"),
@@ -295,6 +342,7 @@ ibnr_count_model <- function(large_claims_list,
       cell_pooling = cell_pooling,
       cell_pool_width = cell_pool_width
    )
+   bootstrap <- .m6_bootstrap_setup(over, expected)
    if (method == "auto") {
       if (is.na(over$df) || over$df <= 0L) {
          selected <- "deterministic"
@@ -313,6 +361,9 @@ ibnr_count_model <- function(large_claims_list,
          stop("negbin benoetigt eine positive Ueberdispersion (alpha > 0).",
               call. = FALSE)
       }
+      if (selected == "bootstrap") {
+         .m6_check_bootstrap(bootstrap)
+      }
    }
 
    structure(list(
@@ -325,6 +376,7 @@ ibnr_count_model <- function(large_claims_list,
       last_orig_year = last_orig_year,
       years_for_ibnr_pools = years,
       overdispersion = over,
+      bootstrap = bootstrap,
       alpha_method = alpha_method,
       cell_pooling = cell_pooling,
       cell_pool_width = cell_pool_width,
@@ -348,15 +400,60 @@ ibnr_count_model <- function(large_claims_list,
       stop("method muss ein einzelner Text sein.", call. = FALSE)
    }
    if (method == "auto") method <- model$method
-   if (!(method %in% c("poisson", "negbin", "deterministic"))) {
-      stop("method muss 'auto', 'poisson', 'negbin' oder 'deterministic' sein.",
+   if (!(method %in%
+         c("poisson", "negbin", "deterministic", "bootstrap"))) {
+      stop(paste("method muss 'auto', 'poisson', 'negbin', 'deterministic'",
+                 "oder 'bootstrap' sein."),
            call. = FALSE)
    }
    if (method == "negbin" && !(model$overdispersion$alpha > 0)) {
       stop("negbin benoetigt eine positive Ueberdispersion (alpha > 0).",
            call. = FALSE)
    }
+   if (method == "bootstrap") {
+      .m6_check_bootstrap(model$bootstrap)
+   }
    method
+}
+
+.m6_bootstrap_counts <- function(model, n) {
+   .m6_check_bootstrap(model$bootstrap)
+   expected <- model$expected
+   dims <- dim(expected)
+   out <- array(0L, dim = c(dims, n),
+                dimnames = list(rownames(expected), colnames(expected),
+                                paste0("realisation_", seq_len(n))))
+   tgt <- which(expected > 0, arr.ind = TRUE)
+   if (!nrow(tgt)) return(out)
+   tgt <- tgt[order(tgt[, 1L], tgt[, 2L]), , drop = FALSE]
+   tgt_dev <- as.integer(colnames(expected)[tgt[, 2L]])
+   mu_base <- expected[tgt]
+   bs <- model$bootstrap
+   cells <- bs$cells
+   devs <- sort(unique(cells$Dev_year))
+   by_dev <- split(seq_len(nrow(cells)), cells$Dev_year)
+   ratio_by_dev <- lapply(by_dev, function(idx) bs$ratios[idx])
+   prob_by_dev <- lapply(by_dev, function(idx) {
+      w <- bs$weights[idx]
+      if (sum(w) > 0) w / sum(w) else rep(1 / length(w), length(w))
+   })
+   for (i in seq_len(n)) {
+      x <- mu_base
+      for (d in devs) {
+         k <- which(tgt_dev == d)
+         if (!length(k)) next
+         ratio <- ratio_by_dev[[as.character(d)]]
+         prob <- prob_by_dev[[as.character(d)]]
+         r <- ratio[sample.int(length(ratio), length(k), replace = TRUE,
+                               prob = prob)]
+         x[k] <- mu_base[k] * r
+      }
+      val <- as.integer(floor(pmax(0, x) + stats::runif(length(x))))
+      mat <- matrix(0L, dims[1L], dims[2L])
+      mat[tgt] <- val
+      out[, , i] <- mat
+   }
+   out
 }
 
 draw_ibnr_counts <- function(model, n = 1L, seed = 12345L, method = NULL) {
@@ -387,16 +484,20 @@ draw_ibnr_counts <- function(model, n = 1L, seed = 12345L, method = NULL) {
          }
       }, add = TRUE)
       set.seed(seed)
-      mu <- as.vector(expected)
-      for (i in seq_len(n)) {
-         werte <- if (method == "poisson") {
-            stats::rpois(length(mu), lambda = mu)
-         } else {
-            stats::rnbinom(length(mu), mu = mu,
-                           size = model$overdispersion$size)
+      if (method == "bootstrap") {
+         counts <- .m6_bootstrap_counts(model, n)
+      } else {
+         mu <- as.vector(expected)
+         for (i in seq_len(n)) {
+            werte <- if (method == "poisson") {
+               stats::rpois(length(mu), lambda = mu)
+            } else {
+               stats::rnbinom(length(mu), mu = mu,
+                              size = model$overdispersion$size)
+            }
+            werte[mu <= 0] <- 0L
+            counts[, , i] <- matrix(werte, nrow = dims[1L], ncol = dims[2L])
          }
-         werte[mu <= 0] <- 0L
-         counts[, , i] <- matrix(werte, nrow = dims[1L], ncol = dims[2L])
       }
    }
    attr(counts, "method") <- method
@@ -418,7 +519,8 @@ sicr_count_layer_run <- function(base,
                                  n = 10L,
                                  seed = 12345L,
                                  count_method = c("auto", "poisson", "negbin",
-                                                  "deterministic"),
+                                                  "deterministic",
+                                                  "bootstrap"),
                                  count_seed = NULL,
                                  dispersion_alpha = 0.05,
                                  level = 0.95,
@@ -616,6 +718,9 @@ sicr_count_layer_run <- function(base,
       dispersion = model$overdispersion$dispersion,
       dispersion_p_value = model$overdispersion$p_value,
       overdispersion_alpha = model$overdispersion$alpha,
+      bootstrap_n_cells = model$bootstrap$n_cells,
+      bootstrap_ratio_mean = model$bootstrap$ratio_mean,
+      bootstrap_ratio_sd = model$bootstrap$ratio_sd,
       stringsAsFactors = FALSE
    )
    list(

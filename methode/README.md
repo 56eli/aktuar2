@@ -15,7 +15,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft; offen: Schwellen kalibrieren/validieren und 3.2.7-Schätzung des Jahres des Großwerdens prüfen | `M4.R` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung/Default-Entscheidung auf Realbeständen | `M5.R` |
-| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; offen: Kalibrierung auf Realbeständen, nichtparametrischer Bootstrap der Faktoren, Validierung mit M3 | `M6.R` |
+| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; offen: Kalibrierung auf Realbeständen, Validierung mit M3 | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
 
@@ -818,8 +818,8 @@ das `package_version`-Label gesetzt; die übrigen Ergebnisse stehen unter
 unverändert und die deterministische Erwartung bleibt Vergleichsfall:
 
 - **`ibnr_count_model(large_claims_list, first_orig_year, last_orig_year, exposure = NULL,
-  years_for_ibnr_pools = NULL, method = c("auto", "poisson", "negbin", "deterministic"),
-  dispersion_alpha = 0.05, alpha_method = c("moments", "mle"),
+  years_for_ibnr_pools = NULL, method = c("auto", "poisson", "negbin", "deterministic",
+  "bootstrap"), dispersion_alpha = 0.05, alpha_method = c("moments", "mle"),
   cell_pooling = c("none", "origin_cohort"), cell_pool_width = 2L)`** legt die Zählschicht um
   die additive Erwartungsmatrix aus `sicr::get_additive_ibnr_model()` und
   `sicr::get_expected_ibnr_numbers()`. Die Exposure wird vor dem Aufruf nach Anfalljahr sortiert
@@ -838,20 +838,36 @@ unverändert und die deterministische Erwartung bleibt Vergleichsfall:
   (`alpha_method = "mle"`, bei nicht verbesserter Loglikelihood gegenüber Poisson `alpha = 0`);
   in beiden Fällen `size = 1 / alpha`. `"auto"` wählt `"deterministic"` bei `df <= 0`,
   `"negbin"` bei signifikanter Überdispersion (`Dispersion > 1`, `p < dispersion_alpha` und
-  `alpha > 0`) und sonst `"poisson"`; `"poisson"`, `"negbin"` (nur bei `alpha > 0`) und
-  `"deterministic"` sind explizit wählbar. Zurückgegeben werden `expected`, `deterministic`,
-  `deterministic_claims`, `alpha_method`, `cell_pooling`, `cell_pool_width`, `overdispersion`
-  (Zellen `cells`, Schätzellen `estimation_cells`, `chi2`, `df`, `dispersion`, `p_value`,
-  `alpha_moments_raw`, `alpha_moments`, `alpha_mle`, `alpha_raw`, `alpha`, `size`,
-  `loglik_poisson`, `loglik_mle`), gewählte Methode mit Begründung sowie `expected_total`,
+  `alpha > 0`) und sonst `"poisson"`; `"poisson"`, `"negbin"` (nur bei `alpha > 0`),
+  `"deterministic"` und `"bootstrap"` (nur mit historischen Zellen positiver Erwartung) sind
+  explizit wählbar; `"bootstrap"` ändert die `"auto"`-Wahl nicht. Der nichtparametrische
+  `"bootstrap"` zieht je Abwicklungsjahr die historischen Zellen (Anfalljahr × Abwicklungsjahr)
+  mit Zurücklegen und Gewicht `Expected = Exposure * Factor` (proportional zur Exposure je
+  Abwicklungsjahr) und multipliziert die Zielerwartung mit dem beobachteten Verhältnis `O/E` der
+  gezogenen Zelle; das `Expected`-gewichtete mittlere `O/E`-Verhältnis ist `sum(O)/sum(E)` (in den
+  Beispieldaten 1), sodass der Mittelwert nahe der Erwartungsmatrix bleibt, und die empirische
+  Verteilung der `O/E`-Verhältnisse liefert die Streuung (inklusive Nullzellen und
+  Mehrfachschäden). Jedes Ziel-Abwicklungsjahr mit positiver Erwartung muss mindestens eine
+  positive historische Zelle haben, sonst bricht `"bootstrap"` mit klarer Meldung ab.
+  Zurückgegeben werden `expected`,
+  `deterministic`, `deterministic_claims`, `alpha_method`, `cell_pooling`, `cell_pool_width`,
+  `overdispersion` (Zellen `cells`, Schätzellen `estimation_cells`, `chi2`, `df`, `dispersion`,
+  `p_value`, `alpha_moments_raw`, `alpha_moments`, `alpha_mle`, `alpha_raw`, `alpha`, `size`,
+  `loglik_poisson`, `loglik_mle`), `bootstrap` (positive Zellen `cells`, `n_cells`,
+  `n_dev_years`, `ratios` = `O/E`, `weights` = `Expected`, `ratio_mean`, `ratio_sd`,
+  `missing_dev_years`), gewählte Methode mit Begründung sowie `expected_total`,
   `deterministic_total`, `rounding_difference`.
 - **`draw_ibnr_counts(model, n = 1L, seed = 12345L, method = NULL)`** zieht `n`
   Zählmatrizen `[Anfalljahr, Abwicklungsjahr, Realisation]` mit Zellmittel `expected`:
   Poisson über `rpois(mu)` oder NB2 über `rnbinom(mu, size = 1 / alpha)`; Zellen mit
-  `expected <= 0` bleiben 0; `"deterministic"` kopiert die gerundete Matrix. Die Ziehung ist
-  über `seed` reproduzierbar und stellt den Sitzungs-Zufallsseed wieder her.
+  `expected <= 0` bleiben 0; `"deterministic"` kopiert die gerundete Matrix; `"bootstrap"` zieht
+  je Zielzelle und Abwicklungsjahr ein historisches `O/E`-Verhältnis `Expected`-gewichtet mit
+  Zurücklegen, multipliziert damit die Erwartung und rundet stochastisch (`floor(x + U)`), sodass
+  der Mittelwert ganzzahlig erhalten bleibt. Die Ziehung ist über `seed` reproduzierbar und stellt
+  den Sitzungs-Zufallsseed wieder her.
 - **`sicr_count_layer_run(base, overrides = list(), n = 10L, seed = 12345L,
-  count_method = c("auto", "poisson", "negbin", "deterministic"), count_seed = NULL,
+  count_method = c("auto", "poisson", "negbin", "deterministic", "bootstrap"),
+  count_seed = NULL,
   dispersion_alpha = 0.05, level = 0.95, progress = FALSE,
   alpha_method = c("moments", "mle"), cell_pooling = c("none", "origin_cohort"),
   cell_pool_width = 2L)`** baut den Fall über `sicr_scenario_build()` aus M2, schätzt
@@ -865,7 +881,8 @@ unverändert und die deterministische Erwartung bleibt Vergleichsfall:
   Zählschicht ist methodenübergreifend über `count_seed` gekoppelt. Zurückgegeben werden
   `realisations` (brutto, bekannt/IBNR, zediert, netto, RV-Anteil, Schadenzahl),
   `metrics` (Mittel, SD, Median, VaR 95 % als `*_var`, TVaR 95 % als `*_tvar`, IBNR- und
-  Zählkennzahlen), `alpha_method`, `cell_pooling`, `cell_pool_width`, `count_model`, `counts`,
+  Zählkennzahlen, `bootstrap_n_cells`, `bootstrap_ratio_mean`, `bootstrap_ratio_sd`),
+  `alpha_method`, `cell_pooling`, `cell_pool_width`, `count_model`, `counts`,
   `config` und Laufzeit.
 
 Beispiel aus der Repo-Wurzel:
@@ -894,6 +911,8 @@ modell_mle <- ibnr_count_model(base$large_claims_list, 1989L, 2023L,
                                cell_pooling = "origin_cohort",
                                cell_pool_width = 3L)
 lauf <- sicr_count_layer_run(base, n = 10, seed = 12345L, count_method = "poisson")
+lauf_boot <- sicr_count_layer_run(base, n = 10, seed = 12345L,
+                                  count_method = "bootstrap")
 ```
 
 ### Messung auf den Beispieldaten
@@ -920,7 +939,11 @@ In allen drei Fällen ist keine signifikante Überdispersion nachweisbar; `alpha
 gesetzt und `"auto"` wählt Poisson. Die Negativ-Binomial-Alternative wird über einen
 synthetischen überdispersen Testfall abgedeckt (Dispersion 9,33, p < 0,001, Momentenschätzer
 `alpha = 5,33`, `size = 0,1875`, MLE `alpha = 20,38`) und ist nur bei signifikanter
-Überdispersion automatisch aktiv.
+Überdispersion automatisch aktiv. Für den multiplikativen O/E-Bootstrap stehen in allen drei
+Datensätzen positive historische Zellen bereit (`minimal` 30, `full` 149, `vignette` 134); das
+`Expected`-gewichtete mittlere `O/E`-Verhältnis `sum(O)/sum(E)` ist in den Beispieldaten jeweils
+1, die gewichtete Streuung `ratio_sd` beträgt 2,639 (`minimal`), 1,191 (`full`) und 1,156
+(`vignette`).
 
 Variantenvergleich von `alpha`-Schätzer und Zellbündelung (`vignette`: Reservierung 2022;
 Werte gerundet; Schätzellen sind die positiven historischen Zellen nach der Bündelung):
@@ -968,8 +991,10 @@ Quantil bzw. Mittel der Werte `>= VaR`; `n` mit gekoppelten Seeds):
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `minimal` | `deterministic` | 200 | 2.958.101 | 833.172 | 4.516.156 | 5.120.892 | 1.170.959 | 506.214 | 1.631.657 | 2.374.515 |
 | `minimal` | `poisson` | 200 | 4.996.918 | 2.298.918 | 9.856.535 | 11.635.571 | 3.209.776 | 2.109.625 | 3.116.268 | 6.487.559 |
+| `minimal` | `bootstrap` | 200 | 5.199.588 | 2.773.612 | 10.751.268 | 13.202.253 | 3.412.446 | 2.603.549 | 3.278.250 | 7.307.091 |
 | `full` | `deterministic` | 50 | 125.038.143 | 7.210.113 | 136.237.550 | 139.762.010 | 18.562.898 | 3.766.207 | 60.296.309 | 65.621.464 |
 | `full` | `poisson` | 50 | 124.550.365 | 9.075.741 | 137.090.872 | 144.121.202 | 18.075.120 | 4.786.670 | 60.008.824 | 66.744.672 |
+| `full` | `bootstrap` | 50 | 125.652.101 | 8.537.381 | 140.209.316 | 145.822.620 | 19.176.857 | 5.545.990 | 60.696.929 | 69.614.557 |
 
 RV-Anteil und Schadenzahl je Realisation:
 
@@ -977,8 +1002,10 @@ RV-Anteil und Schadenzahl je Realisation:
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | `minimal` | `deterministic` | 0,4346 | 0,5490 | 0,5752 | 1,000 | 0,000 | 1 | 1 / 1 |
 | `minimal` | `poisson` | 0,3640 | 0,4792 | 0,5096 | 4,505 | 2,127 | 8 | 0 / 10 |
+| `minimal` | `bootstrap` | 0,3594 | 0,4633 | 0,5055 | 4,915 | 2,648 | 10 | 0 / 16 |
 | `full` | `deterministic` | 0,5171 | 0,5501 | 0,5551 | 43,000 | 0,000 | 43 | 43 / 43 |
 | `full` | `poisson` | 0,5172 | 0,5545 | 0,5582 | 42,840 | 6,744 | 57 | 30 / 58 |
+| `full` | `bootstrap` | 0,5164 | 0,5539 | 0,5636 | 44,240 | 7,829 | 58 | 29 / 63 |
 
 Im `minimal`-Beispiel verliert die zeilenweise Rundung von `sicr` 3,701 der 4,701 erwarteten
 Schäden (die deterministische Fassung setzt nur einen Schaden an), weil Reste am Zeilenende
@@ -990,20 +1017,27 @@ das Brutto-SD um 25,9 %, das IBNR-SD um 27,1 % und den Brutto-TVaR um 3,1 %, wä
 Mittelwert innerhalb der Monte-Carlo-Streuung kaum verschiebt (Brutto −0,4 %, IBNR −2,6 %).
 Der RV-Anteil bleibt im `full`-Beispiel nahezu unverändert (Mittel 0,5171 vs. 0,5172); im
 `minimal`-Beispiel sinkt er, weil die höhere Bruttolast bei fester XL-Priorität den zedierten
-Anteil relativ verringert. Im Vignettenbeispiel (Reservierung 2022, `n = 20`) liegen die
-Brutto-Mittel bei 124,37 Mio. (`deterministic`) bzw. 121,30 Mio. (`poisson`), die Brutto-SD
-bei 9,36 Mio. bzw. 8,88 Mio. und die IBNR-Mittel bei 20,90 Mio. bzw. 17,83 Mio. Die
-vollständigen Tabellen stehen unter `ergebnisse/methode_m6_model_{minimal,full,vignette}.csv`,
+Anteil relativ verringert. Der nichtparametrische multiplikative O/E-Bootstrap bleibt
+mittelwertstabil: die mittlere Schadenzahl liegt bei 4,915 (`minimal`, Erwartung 4,701) bzw.
+44,240 (`full`, Erwartung 44,081, deterministisch 43); die Zählstreuung ist mit SD 2,648 bzw.
+7,829 größer als bei Poisson (2,127 bzw. 6,744). Im `minimal`-Beispiel steigt der Brutto-TVaR
+95 % auf 13,20 Mio. (Poisson 11,64 Mio., +13,4 %), das Brutto-SD auf 2,77 Mio. (Poisson 2,30 Mio.,
++20,6 %); im `full`-Beispiel liegt das IBNR-SD bei 5,55 Mio. (Poisson 4,79 Mio., +15,8 %) und
+der Brutto-TVaR 95 % bei 145,82 Mio. (Poisson 144,12 Mio., +1,2 %). Im Vignettenbeispiel
+(Reservierung 2022, `n = 20`) liegen die Brutto-Mittel bei 124,37 Mio. (`deterministic`),
+121,30 Mio. (`poisson`) bzw. 123,86 Mio. (`bootstrap`), die Brutto-SD bei 9,36 Mio., 8,88 Mio.
+bzw. 9,72 Mio. und die IBNR-Mittel bei 20,90 Mio., 17,83 Mio. bzw. 20,39 Mio. Die vollständigen
+Tabellen stehen unter `ergebnisse/methode_m6_model_{minimal,full,vignette}.csv`,
 `ergebnisse/methode_m6_variants_{minimal,full,vignette}.csv` und
 `ergebnisse/methode_m6_effect_{minimal,full,vignette}.csv` (`*_var`-Spalten sind VaR 95 %).
 
-Die optionalen Varianten `alpha_method = "mle"` und `cell_pooling = "origin_cohort"` sind
-umgesetzt und auf Beispieldaten und Vignette verglichen; offen bleiben die Kalibrierung von
-Überdispersionsprüfung, Zellbündelung und `alpha`-Schätzer auf Realbeständen, der in der
-Empfehlung genannte nichtparametrische Bootstrap der additiven Faktoren/Residuen als Alternative
-und eine Validierung der breiteren Verteilung mit M3 (Abdeckung/PIT). Die Zählschicht bleibt
-eine optionale Hülle um unverändertes `sicr`; die hohen Befunde (insbesondere C-F03 in `sicr`
-selbst und C-F05 zum letzten beobachtbaren Abwicklungsjahr) sind damit nicht behoben.
+Die optionalen Varianten `alpha_method = "mle"`, `cell_pooling = "origin_cohort"` und der
+multiplikative O/E-Bootstrap (`method = "bootstrap"`) sind umgesetzt und auf Beispieldaten und
+Vignette verglichen; offen bleiben die Kalibrierung von Überdispersionsprüfung, Zellbündelung,
+`alpha`-Schätzer und Bootstrap auf Realbeständen sowie eine Validierung der breiteren Verteilung
+mit M3 (Abdeckung/PIT). Die Zählschicht bleibt eine optionale Hülle um unverändertes `sicr`; die
+hohen Befunde (insbesondere C-F03 in `sicr` selbst und C-F05 zum letzten beobachtbaren
+Abwicklungsjahr) sind damit nicht behoben.
 
 ## Tests
 

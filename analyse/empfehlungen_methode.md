@@ -70,10 +70,14 @@ M1 gehen über den Bericht hinaus.
   Überdispersionsprüfung (Pearson-Statistik je historischer Zelle), deterministischer Fassung als
   Vergleichsfall, Seed-Kopplung und Wirkung auf Verteilung, VaR/TVaR und RV-Anteil; optional sind
   `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen (`alpha_method`, `cell_pooling`,
-  `cell_pool_width`) mit Vergleich auf Beispieldaten und Vignette; Messung in
+  `cell_pool_width`) mit Vergleich auf Beispieldaten und Vignette; als nichtparametrische
+  Alternative zieht `method = "bootstrap"` je Abwicklungsjahr historische Zellen erwartungsgewichtet
+  (Gewicht = `Expected = Exposure * Factor`) mit Zurücklegen und multipliziert die Erwartung mit dem
+  beobachteten Verhältnis O/E
+  (mittelwertstabil, stochastisches Runden); Messung in
   [`methode/README.md`](../methode/README.md). Offen: Kalibrierung von Überdispersionsprüfung,
-  Zellbündelung und `alpha`-Schätzer auf Realbeständen, nichtparametrischer Bootstrap der additiven
-  Faktoren/Residuen als Alternative und Validierung der Verteilung mit M3.
+  Zellbündelung, `alpha`-Schätzer und Bootstrap auf Realbeständen sowie Validierung der Verteilung
+  mit M3.
 - **M7, M8:** zurückgestellt; sie hängen von Materialität (M7) bzw. Residualevidenz nach M1/M3 (M8)
   ab und sollen die Methode nur bei Bedarf erweitern.
 
@@ -341,7 +345,9 @@ NB2 (`alpha > 0`) oder bei zu wenigen Zellen die deterministische Fassung;
 Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen je Abwicklungsjahr (`cell_pooling = "origin_cohort"`,
 `cell_pool_width`) wählen. `draw_ibnr_counts()` zieht die Anzahlen reproduzierbar, und
 `sicr_count_layer_run()` speist sie je Realisation in unverändertes `sicr()` ein (gekoppelte
-Seeds, Höhen weiter aus den IBNR-Pools). Auf den Beispieldaten und im Vignettenbeispiel
+Seeds, Höhen weiter aus den IBNR-Pools). Der nichtparametrische multiplikative O/E-Bootstrap
+(`method = "bootstrap"`) bleibt eine explizite Alternative ohne Änderung der `"auto"`-Wahl. Auf
+den Beispieldaten und im Vignettenbeispiel
 (Reservierung 2022) ist keine signifikante Überdispersion nachweisbar (`minimal`: Dispersion
 1,03, p = 0,42; `full`: 1,04, p = 0,37; `vignette`: 1,02, p = 0,42), daher wählt `"auto"` in
 allen Varianten Poisson; die Verteilung verbreitert sich dennoch deutlich (Brutto-TVaR 95 % in
@@ -349,8 +355,7 @@ allen Varianten Poisson; die Verteilung verbreitert sich dennoch deutlich (Brutt
 Monte-Carlo-Streuung nahe bleibt. In `minimal` verliert die deterministische Rundung 3,7 der
 4,7 erwarteten Schäden. Messung und offene Teile stehen in
 [`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung von Prüfung,
-Zellbündelung und `alpha`-Schätzer auf Realbeständen, der nichtparametrische Bootstrap der
-Faktoren/Residuen als Alternative und die Validierung mit M3.
+Zellbündelung, `alpha`-Schätzer und Bootstrap auf Realbeständen sowie die Validierung mit M3.
 
 ### M7 — AAD/AAL und weitere RV-Konstrukte bei Materialität
 
