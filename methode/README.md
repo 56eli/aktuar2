@@ -43,14 +43,17 @@ Spalte `total` oder `combined`.
     aus `pool_diagnostics()` auf denselben aus `base` gebauten Pools, ohne
     neue Simulation;
   - `metadata`: Einstellungen (`n`, `n_boot`, `n_scenario`, Seeds, `level`,
-    `probs`, `unit`, `components_separate = TRUE`, Hinweis) sowie `thin_below`
-    und `diagnostics_separate = TRUE`;
+    `probs`, `unit`, `components_separate = TRUE`, Hinweis) sowie `thin_below`,
+    `diagnostics_separate = TRUE` und `diagnostics_note`;
   - `elapsed_seconds` und `elapsed_components` (Prozess, Bootstrap,
-    Szenarien, Diagnose).
+    Szenarien, Diagnose);
+  - mit gesetztem `output_dir` zusätzlich `written_files`: die vom Writer
+    zurückgegebenen CSV-Pfade.
 - **`sicr_standard_write()`** schreibt die Tabellen als CSV nach `output_dir`
   (Standard `ergebnisse`) mit Dateinamen `<prefix>_<tabelle>[_<suffix>].csv`
   und gibt die Pfade unsichtbar zurück. Der Standardlauf kann mit
-  `output_dir`/`prefix`/`suffix` direkt schreiben.
+  `output_dir`/`prefix`/`suffix` direkt schreiben und legt die Pfade dann in
+  `written_files` ab.
 - Alle Argumente von `sicr_uncertainty_report()` (`n`, `n_boot`,
   `n_scenario`, `seed`, `process_seed`, `scenario_seed`, `level`, `probs`,
   `scenarios`, `n_boot_mc`, `progress`, `unit`) werden durchgereicht; zusätzlich
@@ -98,7 +101,7 @@ Prozessverteilung (feste Pools/Parameter):
 | Datensatz | Sicht | Mittel | VaR 95 % | TVaR 95 % |
 |---|---|---:|---:|---:|
 | `minimal` | brutto | 3.255.043 | 3.833.239 | 3.946.974 |
-| `minimal` | zediert | 911.516 | 1.057.991 | 1.090.157 |
+| `minimal` | zediert | 911.516 | 1.057.990 | 1.090.157 |
 | `minimal` | netto | 2.343.527 | 2.775.470 | 2.856.818 |
 | `full` | brutto | 123.934.642 | 124.194.580 | 124.223.462 |
 | `full` | zediert | 47.794.663 | 48.362.449 | 48.425.537 |
