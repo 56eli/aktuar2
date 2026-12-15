@@ -1,0 +1,557 @@
+# Empfehlung M5 (erster Schritt): Nachlauf, Renten-Nachlauf und Langlebigkeit.
+#
+# tail_factor_form() verallgemeinert den linearen paperkonformen Tail-Faktor
+# aus sicr 1.1.1 um optionale nichtlineare Formen (Power, Exponential). Der
+# Default "linear" ist identisch mit sicr::tail_factor().
+# stress_mortality() erzeugt Sterblichkeits- und Altersverschiebungsszenarien
+# ueber die vorhandenen mortality-/age_shift-Strukturen (Terminalalter bleibt
+# bei Wahrscheinlichkeit 1, damit die Eingaben gueltig bleiben).
+# sicr_tail_scenario_run(), sicr_tail_scenarios() und
+# sicr_tail_scenario_grid() bilden eine Szenario-Huelle um sicr() fuer M/T,
+# Tail-Form und Sterblichkeitstrend. Realisationen laufen mit denselben
+# gekoppelten Seeds (seed .. seed + n - 1); Defaults bleiben paperkonform
+# (lineare Nachlaufform, unveraenderte Sterbetafel/Altersverschiebung).
+# Die Huelle aendert weder das Paket-Namespace noch sicr()-Quelltext; fuer
+# nichtlineare Formen werden sicr() und generate_pools() in einer lokalen
+# Kind-Umgebung mit einem angepassten tail_factor aufgerufen.
+
+if (!exists("sicr_scenario_build", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M2.R"))
+}
+
+.m5_int_scalar <- function(x, name, min = NULL) {
+   if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) ||
+       x != floor(x)) {
+      stop(name, " muss eine ganze Zahl sein.", call. = FALSE)
+   }
+   if (!is.null(min) && x < min) {
+      stop(name, " muss mindestens ", min, " sein.", call. = FALSE)
+   }
+   as.integer(x)
+}
+
+.m5_num_scalar <- function(x, name) {
+   if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x)) {
+      stop(name, " muss eine endliche Zahl sein.", call. = FALSE)
+   }
+   as.numeric(x)
+}
+
+.m5_check_tail <- function(tail_form, tail_shape, tail_rate) {
+   if (!is.character(tail_form) || length(tail_form) != 1L ||
+       is.na(tail_form) ||
+       !(tail_form %in% c("linear", "power", "exponential"))) {
+      stop("tail_form muss 'linear', 'power' oder 'exponential' sein.",
+           call. = FALSE)
+   }
+   tail_shape <- .m5_num_scalar(tail_shape, "tail_shape")
+   if (tail_shape <= 0) {
+      stop("tail_shape muss positiv sein.", call. = FALSE)
+   }
+   tail_rate <- .m5_num_scalar(tail_rate, "tail_rate")
+   list(form = tail_form, shape = tail_shape, rate = tail_rate)
+}
+
+.m5_is_linear_tail <- function(tail_form, tail_shape, tail_rate) {
+   tail_form == "linear" ||
+      (tail_form == "power" && tail_shape == 1) ||
+      (tail_form == "exponential" && abs(tail_rate) < 1e-8)
+}
+
+tail_factor_form <- function(dev_year,
+                             start_of_tail,
+                             end_of_tail,
+                             form = c("linear", "power", "exponential"),
+                             shape = 1,
+                             rate = 1) {
+   if (!is.numeric(dev_year)) {
+      stop("dev_year muss numerisch sein.", call. = FALSE)
+   }
+   form <- match.arg(form)
+   start_of_tail <- .m5_int_scalar(start_of_tail, "start_of_tail", min = 1L)
+   end_of_tail <- .m5_int_scalar(end_of_tail, "end_of_tail",
+                                 min = start_of_tail)
+   shape <- .m5_num_scalar(shape, "shape")
+   if (shape <= 0) stop("shape muss positiv sein.", call. = FALSE)
+   rate <- .m5_num_scalar(rate, "rate")
+
+   span <- end_of_tail - start_of_tail + 1
+   u <- pmin(1, pmax(0, (dev_year - start_of_tail) / span))
+   out <- switch(
+      form,
+      linear = 1 - u,
+      power = (1 - u)^shape,
+      exponential = if (abs(rate) < 1e-8) {
+         1 - u
+      } else {
+         (exp(-rate * u) - exp(-rate)) / (1 - exp(-rate))
+      }
+   )
+   out[!is.na(dev_year) & dev_year <= start_of_tail] <- 1
+   out[!is.na(dev_year) & dev_year > end_of_tail] <- 0
+   out
+}
+
+stress_mortality <- function(mortality = NULL,
+                             age_shift = NULL,
+                             age_shift_delta = 0L,
+                             mortality_factor = 1) {
+   if (is.null(mortality) && is.null(age_shift)) {
+      stop("mortality und age_shift duerfen nicht beide NULL sein.",
+           call. = FALSE)
+   }
+   age_shift_delta <- .m5_int_scalar(age_shift_delta, "age_shift_delta")
+   mortality_factor <- .m5_num_scalar(mortality_factor, "mortality_factor")
+   if (mortality_factor <= 0) {
+      stop("mortality_factor muss positiv sein.", call. = FALSE)
+   }
+
+   out_mortality <- NULL
+   if (!is.null(mortality)) {
+      if (!is.data.frame(mortality)) {
+         stop("mortality muss NULL oder ein data.frame sein.", call. = FALSE)
+      }
+      fehlt <- setdiff(c("Gender", "Age", "Probability"), names(mortality))
+      if (length(fehlt)) {
+         stop("mortality fehlt: ", paste(fehlt, collapse = ", "),
+              call. = FALSE)
+      }
+      p <- as.numeric(mortality$Probability)
+      if (anyNA(p) || any(!is.finite(p)) || any(p < 0 | p > 1)) {
+         stop("mortality$Probability muss in [0, 1] liegen.", call. = FALSE)
+      }
+      p <- pmin(1, pmax(0, p * mortality_factor))
+      for (g in unique(as.character(mortality$Gender))) {
+         idx <- which(as.character(mortality$Gender) == g)
+         max_age <- max(mortality$Age[idx])
+         p[idx[mortality$Age[idx] == max_age]] <- 1
+      }
+      out_mortality <- mortality
+      out_mortality$Probability <- p
+   }
+
+   out_age_shift <- NULL
+   if (!is.null(age_shift)) {
+      if (!is.data.frame(age_shift)) {
+         stop("age_shift muss NULL oder ein data.frame sein.", call. = FALSE)
+      }
+      fehlt <- setdiff(c("Gender", "Birth_year", "Age_shift"), names(age_shift))
+      if (length(fehlt)) {
+         stop("age_shift fehlt: ", paste(fehlt, collapse = ", "),
+              call. = FALSE)
+      }
+      shift <- as.numeric(age_shift$Age_shift)
+      if (anyNA(shift) || any(!is.finite(shift))) {
+         stop("age_shift$Age_shift muss endlich und ohne NA sein.",
+              call. = FALSE)
+      }
+      out_age_shift <- age_shift
+      out_age_shift$Age_shift <- as.integer(shift + age_shift_delta)
+   }
+
+   list(mortality = out_mortality, age_shift = out_age_shift)
+}
+
+.m5_tail_fun <- function(tail_form, tail_shape, tail_rate) {
+   force(tail_form)
+   force(tail_shape)
+   force(tail_rate)
+   function(dev_year, start_of_tail, end_of_tail) {
+      tail_factor_form(dev_year, start_of_tail, end_of_tail,
+                       form = tail_form, shape = tail_shape, rate = tail_rate)
+   }
+}
+
+.m5_build_case <- function(config, tail_form, tail_shape, tail_rate) {
+   if (!is.list(config)) stop("config muss eine benannte Liste sein.",
+                              call. = FALSE)
+   required <- c("claims_data", "historic_indices", "first_orig_year",
+                 "last_orig_year", "threshold", "reserve_classes",
+                 "pool_of_annuities", "index_year", "years_for_pools",
+                 "start_of_tail", "end_of_tail")
+   unbekannt <- setdiff(names(config), .m2_config_fields())
+   if (length(unbekannt)) {
+      stop("Unbekannte Parameter in config: ",
+           paste(unbekannt, collapse = ", "), call. = FALSE)
+   }
+   fehlt <- required[vapply(required, function(nm) is.null(config[[nm]]),
+                            logical(1L))]
+   if (length(fehlt)) {
+      stop("config fehlt: ", paste(fehlt, collapse = ", "), call. = FALSE)
+   }
+   first_orig_year <- .m2_int_scalar(config$first_orig_year, "first_orig_year")
+   last_orig_year <- .m2_int_scalar(config$last_orig_year, "last_orig_year")
+   index_year <- .m2_int_scalar(config$index_year, "index_year")
+   start_of_tail <- .m2_int_scalar(config$start_of_tail, "start_of_tail",
+                                   min = 3L)
+   end_of_tail <- .m2_int_scalar(config$end_of_tail, "end_of_tail",
+                                 min = start_of_tail)
+   threshold <- .m2_num_scalar(config$threshold, "threshold")
+   expected_year <- .m2_int_scalar(
+      .m2_default(config$expected_year_of_growing_large, 3L),
+      "expected_year_of_growing_large", min = 1L
+   )
+   index_gross_future <- .m2_num_scalar(
+      .m2_default(config$index_gross_future, 0), "index_gross_future")
+   index_re_future <- .m2_num_scalar(
+      .m2_default(config$index_re_future, 0), "index_re_future")
+   lower_outlier_limit <- .m2_default(config$lower_outlier_limit, -Inf)
+   upper_outlier_limit <- .m2_default(config$upper_outlier_limit, Inf)
+   if (!is.numeric(lower_outlier_limit) || length(lower_outlier_limit) != 1L ||
+       is.na(lower_outlier_limit)) {
+      stop("lower_outlier_limit muss eine Zahl sein.", call. = FALSE)
+   }
+   if (!is.numeric(upper_outlier_limit) || length(upper_outlier_limit) != 1L ||
+       is.na(upper_outlier_limit)) {
+      stop("upper_outlier_limit muss eine Zahl sein.", call. = FALSE)
+   }
+   history_column <- .m2_default(config$history_column, "Cl_payment_cal")
+
+   indices <- sicr::add_transition_factor(
+      sicr::expand_historic_indices(config$historic_indices,
+                                    first_orig_year = first_orig_year,
+                                    last_orig_year = last_orig_year,
+                                    index_gross_future = index_gross_future,
+                                    index_re_future = index_re_future),
+      index_year = index_year
+   )
+   extended <- sicr::prepare_data(
+      claims_data = config$claims_data,
+      indices = indices,
+      threshold = threshold,
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      expected_year_of_growing_large = expected_year,
+      reserve_classes = config$reserve_classes,
+      pool_of_annuities = config$pool_of_annuities
+   )
+   gp <- sicr::generate_pools
+   if (!.m5_is_linear_tail(tail_form, tail_shape, tail_rate)) {
+      env <- new.env(parent = asNamespace("sicr"))
+      env$tail_factor <- .m5_tail_fun(tail_form, tail_shape, tail_rate)
+      environment(gp) <- env
+   }
+   pools <- gp(
+      extended_claims_data = extended,
+      reserve_classes = config$reserve_classes,
+      years_for_pools = config$years_for_pools,
+      start_of_tail = start_of_tail,
+      end_of_tail = end_of_tail,
+      lower_outlier_limit = lower_outlier_limit,
+      upper_outlier_limit = upper_outlier_limit,
+      pool_of_annuities = config$pool_of_annuities
+   )
+   large_claims_list <- sicr::generate_claims_list(
+      extended, first_orig_year, last_orig_year
+   )
+   history <- sicr::generate_history_per_claim(
+      extended, history_column, first_orig_year, last_orig_year
+   )
+   list(
+      config = config,
+      indices = indices,
+      extended = extended,
+      pools = pools,
+      large_claims_list = large_claims_list,
+      history = history
+   )
+}
+
+sicr_tail_scenario_run <- function(base,
+                                   overrides = list(),
+                                   n = 1L,
+                                   seed = 12345L,
+                                   level = 0.95,
+                                   progress = FALSE) {
+   n <- .m2_int_scalar(n, "n", min = 1L)
+   if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
+       !is.finite(seed)) {
+      stop("seed muss eine endliche Zahl sein.", call. = FALSE)
+   }
+   seed <- as.integer(seed)
+   if (!is.numeric(level) || length(level) != 1L || is.na(level) ||
+       !is.finite(level) || level <= 0 || level >= 1) {
+      stop("level muss im Bereich (0, 1) liegen.", call. = FALSE)
+   }
+   if (!is.logical(progress) || length(progress) != 1L) {
+      stop("progress muss TRUE oder FALSE sein.", call. = FALSE)
+   }
+   if (!is.list(overrides)) {
+      stop("overrides muss eine Liste sein.", call. = FALSE)
+   }
+   tail_names <- c("tail_form", "tail_shape", "tail_rate")
+   erlaubt <- c(.m2_config_fields(), tail_names)
+   if (length(overrides)) {
+      if (is.null(names(overrides)) || any(!nzchar(names(overrides)))) {
+         stop("overrides muss benannt sein.", call. = FALSE)
+      }
+      unbekannt <- setdiff(names(overrides), erlaubt)
+      if (length(unbekannt)) {
+         stop("Unbekannte Parameter in overrides: ",
+              paste(unbekannt, collapse = ", "), call. = FALSE)
+      }
+   }
+   tail_form <- .m2_default(overrides$tail_form, "linear")
+   tail_shape <- .m2_default(overrides$tail_shape, 1)
+   tail_rate <- .m2_default(overrides$tail_rate, 1)
+   tail_opts <- .m5_check_tail(tail_form, tail_shape, tail_rate)
+   cfg_overrides <- overrides[setdiff(names(overrides), tail_names)]
+   merged <- .m2_merge_config(base, cfg_overrides)
+   case <- .m5_build_case(merged, tail_opts$form, tail_opts$shape,
+                          tail_opts$rate)
+
+   lauf <- sicr::sicr
+   if (!.m5_is_linear_tail(tail_opts$form, tail_opts$shape,
+                           tail_opts$rate)) {
+      env <- new.env(parent = asNamespace("sicr"))
+      env$tail_factor <- .m5_tail_fun(tail_opts$form, tail_opts$shape,
+                                      tail_opts$rate)
+      environment(lauf) <- env
+   }
+
+   had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+   old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
+                                 inherits = FALSE) else NULL
+   on.exit({
+      if (had_seed) {
+         assign(".Random.seed", old_seed, envir = .GlobalEnv)
+      } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+         rm(".Random.seed", envir = .GlobalEnv)
+      }
+   }, add = TRUE)
+
+   start_time <- Sys.time()
+   n_known <- NROW(case$large_claims_list)
+   realisations <- vector("list", n)
+   for (i in seq_len(n)) {
+      if (progress) {
+         cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
+         utils::flush.console()
+      }
+      sim <- lauf(
+         n = 1L,
+         large_claims_list = case$large_claims_list,
+         first_orig_year = merged$first_orig_year,
+         last_orig_year = merged$last_orig_year,
+         pools = case$pools,
+         indices = case$indices,
+         history = case$history,
+         exposure = merged$exposure,
+         years_for_ibnr_pools = merged$years_for_ibnr_pools,
+         active_annuities = merged$active_annuities,
+         age_shift = merged$age_shift,
+         mortality = merged$mortality,
+         reinsurance = merged$reinsurance,
+         seed = seed - 1L + i,
+         progress = FALSE,
+         summary = FALSE
+      )
+      gross <- sum(sim[, , "Gross_sum"])
+      ceded <- sum(sim[, , "Reinsurance_sum"])
+      n_rows <- dim(sim)[1L]
+      known_rows <- if (n_known > 0L) seq_len(min(n_known, n_rows)) else integer(0)
+      known_gross <- if (length(known_rows)) {
+         sum(sim[known_rows, , "Gross_sum", drop = FALSE])
+      } else {
+         0
+      }
+      claim <- if (length(known_rows)) {
+         sum(sim[known_rows, , "Claim_payments", drop = FALSE])
+      } else {
+         0
+      }
+      active <- if (length(known_rows)) {
+         sum(sim[known_rows, , "Active_annuities_payments", drop = FALSE])
+      } else {
+         0
+      }
+      future <- if (length(known_rows)) {
+         sum(sim[known_rows, , "Future_annuities_payments", drop = FALSE])
+      } else {
+         0
+      }
+      realisations[[i]] <- data.frame(
+         realisation = i,
+         seed = seed + i - 1L,
+         gross = gross,
+         ceded = ceded,
+         net = gross - ceded,
+         claim_payments = claim,
+         active_annuities = active,
+         future_annuities = future,
+         ibnr = gross - known_gross,
+         rv_share = if (gross != 0) ceded / gross else NA_real_,
+         stringsAsFactors = FALSE
+      )
+   }
+   if (progress) cat("\n")
+   realisations <- do.call(rbind, realisations)
+
+   gross_s <- .m2_risk_summary(realisations$gross, level)
+   ceded_s <- .m2_risk_summary(realisations$ceded, level)
+   net_s <- .m2_risk_summary(realisations$net, level)
+   metrics <- data.frame(
+      gross_mean = gross_s[["mean"]],
+      gross_sd = gross_s[["sd"]],
+      gross_median = gross_s[["median"]],
+      gross_var = gross_s[["var"]],
+      gross_tvar = gross_s[["tvar"]],
+      known_gross_mean = mean(realisations$gross - realisations$ibnr),
+      ibnr_mean = mean(realisations$ibnr),
+      claim_mean = mean(realisations$claim_payments),
+      active_annuities_mean = mean(realisations$active_annuities),
+      future_annuities_mean = mean(realisations$future_annuities),
+      ceded_mean = ceded_s[["mean"]],
+      ceded_sd = ceded_s[["sd"]],
+      ceded_var = ceded_s[["var"]],
+      rv_share_mean = mean(realisations$rv_share, na.rm = TRUE),
+      rv_share_sd = if (n > 1L) stats::sd(realisations$rv_share,
+                                          na.rm = TRUE) else NA_real_,
+      net_mean = net_s[["mean"]],
+      net_sd = net_s[["sd"]],
+      net_median = net_s[["median"]],
+      net_var = net_s[["var"]],
+      net_tvar = net_s[["tvar"]],
+      stringsAsFactors = FALSE
+   )
+   list(
+      realisations = realisations,
+      metrics = metrics,
+      n = n,
+      seed = seed,
+      seed_range = c(seed, seed + n - 1L),
+      level = level,
+      overrides = overrides,
+      config = merged,
+      tail_form = tail_opts$form,
+      tail_shape = tail_opts$shape,
+      tail_rate = tail_opts$rate,
+      elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
+                                             units = "secs"))
+   )
+}
+
+sicr_tail_scenarios <- function(base,
+                                scenarios = list(),
+                                n = 10L,
+                                seed = 12345L,
+                                include_baseline = TRUE,
+                                level = 0.95,
+                                progress = FALSE) {
+   if (!is.list(scenarios)) {
+      stop("scenarios muss eine benannte Liste von Overrides sein.",
+           call. = FALSE)
+   }
+   if (length(scenarios) &&
+       (is.null(names(scenarios)) || any(!nzchar(names(scenarios))))) {
+      stop("scenarios muss benannt sein.", call. = FALSE)
+   }
+   if (!is.logical(include_baseline) || length(include_baseline) != 1L) {
+      stop("include_baseline muss TRUE oder FALSE sein.", call. = FALSE)
+   }
+   if (include_baseline && "baseline" %in% names(scenarios)) {
+      stop("'baseline' ist fuer include_baseline = TRUE reserviert.",
+           call. = FALSE)
+   }
+   if (include_baseline) scenarios <- c(list(baseline = list()), scenarios)
+   if (!length(scenarios)) {
+      stop("scenarios darf nicht leer sein.", call. = FALSE)
+   }
+
+   start_time <- Sys.time()
+   zeilen <- vector("list", length(scenarios))
+   realisations <- vector("list", length(scenarios))
+   overrides_gespeichert <- vector("list", length(scenarios))
+   names(realisations) <- names(overrides_gespeichert) <- names(scenarios)
+   for (i in seq_along(scenarios)) {
+      nm <- names(scenarios)[i]
+      run <- sicr_tail_scenario_run(base, scenarios[[i]], n = n, seed = seed,
+                                    level = level, progress = progress)
+      zeilen[[i]] <- cbind(
+         data.frame(scenario = nm, stringsAsFactors = FALSE),
+         run$metrics
+      )
+      realisations[[nm]] <- run$realisations
+      overrides_gespeichert[[nm]] <- scenarios[[i]]
+   }
+   out <- do.call(rbind, zeilen)
+   rownames(out) <- NULL
+   attr(out, "n") <- as.integer(n)
+   attr(out, "seed") <- as.integer(seed)
+   attr(out, "seed_range") <- c(as.integer(seed),
+                                as.integer(seed) + as.integer(n) - 1L)
+   attr(out, "level") <- level
+   attr(out, "overrides") <- overrides_gespeichert
+   attr(out, "realisations") <- realisations
+   attr(out, "elapsed_seconds") <- as.numeric(
+      difftime(Sys.time(), start_time, units = "secs")
+   )
+   out
+}
+
+sicr_tail_scenario_grid <- function(base,
+                                    age_shift_step = 2L,
+                                    mortality_factors = c(0.8, 1.2)) {
+   if (!is.list(base)) stop("base muss eine benannte Liste sein.",
+                            call. = FALSE)
+   required <- c("start_of_tail", "end_of_tail")
+   fehlt <- required[vapply(required, function(nm) is.null(base[[nm]]),
+                            logical(1L))]
+   if (length(fehlt)) {
+      stop("base fehlt: ", paste(fehlt, collapse = ", "), call. = FALSE)
+   }
+   age_shift_step <- .m5_int_scalar(age_shift_step, "age_shift_step",
+                                    min = 1L)
+   if (!is.numeric(mortality_factors) || length(mortality_factors) != 2L ||
+       anyNA(mortality_factors) || any(!is.finite(mortality_factors)) ||
+       any(mortality_factors <= 0)) {
+      stop("mortality_factors muss zwei positive Zahlen enthalten.",
+           call. = FALSE)
+   }
+   if (is.null(base$age_shift) && is.null(base$mortality)) {
+      stop("base braucht age_shift oder mortality fuer Sterblichkeitsszenarien.",
+           call. = FALSE)
+   }
+   start <- .m2_int_scalar(base$start_of_tail, "start_of_tail", min = 3L)
+   T_end <- .m2_int_scalar(base$end_of_tail, "end_of_tail", min = start)
+   M <- start - 1L
+   M_low <- max(2L, M - 2L)
+   M_high <- M + 2L
+   T_low <- max(start, T_end - 10L)
+   T_high <- T_end + 10L
+
+   grid <- list(
+      M_low = list(start_of_tail = as.integer(M_low + 1L)),
+      M_high = list(start_of_tail = as.integer(M_high + 1L)),
+      T_low = list(end_of_tail = as.integer(T_low)),
+      T_high = list(end_of_tail = as.integer(T_high)),
+      tail_fast = list(tail_form = "power", tail_shape = 2),
+      tail_slow = list(tail_form = "power", tail_shape = 0.5),
+      tail_exponential = list(tail_form = "exponential", tail_rate = 1)
+   )
+   if (!is.null(base$age_shift)) {
+      low <- stress_mortality(mortality = base$mortality,
+                              age_shift = base$age_shift,
+                              age_shift_delta = -age_shift_step)
+      high <- stress_mortality(mortality = base$mortality,
+                               age_shift = base$age_shift,
+                               age_shift_delta = age_shift_step)
+      grid$age_shift_longevity <- list(age_shift = low$age_shift,
+                                       mortality = low$mortality)
+      grid$age_shift_adverse <- list(age_shift = high$age_shift,
+                                     mortality = high$mortality)
+   }
+   if (!is.null(base$mortality)) {
+      low <- stress_mortality(mortality = base$mortality,
+                              age_shift = base$age_shift,
+                              mortality_factor = mortality_factors[1L])
+      high <- stress_mortality(mortality = base$mortality,
+                               age_shift = base$age_shift,
+                               mortality_factor = mortality_factors[2L])
+      grid$mortality_longevity <- list(age_shift = low$age_shift,
+                                       mortality = low$mortality)
+      grid$mortality_adverse <- list(age_shift = high$age_shift,
+                                     mortality = high$mortality)
+   }
+   grid
+}

@@ -99,3 +99,8 @@
 "tests/methode/test-M3.R","M3: Eingaben werden geprueft",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M4.R","M4: ibnr_pool_groups() gruppiert spaete und duenne IBNR-Pools",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M4.R","M4: sicr_pool_stability() entspricht sicr() und nutzt gruppierte Pools",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M5.R","M5: tail_factor_form() ist paperkonform und nichtlinear optional",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M5.R","M5: stress_mortality() skaliert Sterblichkeit und Altersverschiebung",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M5.R","M5: vollstaendiges Rentenbeispiel belegt den Renten-Nachlauf",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M5.R","M5: sicr_tail_scenario_run() koppelt Seeds und Defaults bleiben linear",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M5.R","M5: sicr_tail_scenarios() und Szenario-Raster M/T/Tail/Sterblichkeit",TRUE,FALSE,FALSE,FALSE

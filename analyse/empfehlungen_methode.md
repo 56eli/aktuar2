@@ -45,7 +45,13 @@ M1 gehen über den Bericht hinaus.
   dünne Hülle um `sicr()`, Messung der Wirkung auf Poolgrößen, Best Estimate und Verteilung sowie
   Prüfung gekürzter Historien nach 3.2.7 in [`methode/README.md`](../methode/README.md). Offen:
   Bündelung dünner Pretail-/Nachlaufklassen und Kalibrierung der Schwellen.
-- **M5–M6:** Vorschläge, noch nicht umgesetzt.
+- **M5 (erster Schritt):** umgesetzt in [`methode/M5.R`](../methode/M5.R): lineare Paper-Tailform
+  als Default plus optionale Power-/Exponential-Formen, Szenario-Hülle für M/T/Tail-Form und
+  Sterblichkeitstrend (`age_shift`/`mortality`) mit gekoppelten Seeds und Wirkung auf Best
+  Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, Messung
+  in [`methode/README.md`](../methode/README.md). Offen: Kalibrierung von M/T/Tail-Form und
+  Sterblichkeitstrend, getrennte Renten-Nachlauf-Behandlung, Generationstafel.
+- **M6:** Vorschlag, noch nicht umgesetzt.
 - **M7, M8:** zurückgestellt; sie hängen von Materialität (M7) bzw. Residualevidenz nach M1/M3 (M8)
   ab und sollen die Methode nur bei Bedarf erweitern.
 
@@ -238,6 +244,19 @@ Sterblichkeitstrend bauen; die Wirkung im Vignettenbeispiel berichten.
 
 **Grenzen.** Zusätzliche Tail-Parameter erhöhen die Modellwahl; Defaults sollten paperkonform bleiben;
 Abweichungen nur dokumentiert und sensitivitätsgeprüft.
+
+**Stand.** Der erste Schritt ist in [`methode/M5.R`](../methode/M5.R) umgesetzt:
+`tail_factor_form()` hält die lineare Paper-Form als Default und bietet Power-/Exponential-Formen
+optional an; `stress_mortality()` erzeugt Age-Shift-/Mortalitätsszenarien;
+`sicr_tail_scenario_run()`, `sicr_tail_scenarios()` und `sicr_tail_scenario_grid()` bilden die
+Szenario-Hülle um `sicr()` für M/T, Tail-Form und Sterblichkeitstrend mit gekoppelten Seeds und
+weisen Best Estimate, RV-Anteil und Netto aus. Der Verdacht zum Renten-Nachlauf ist in
+[`tests/methode/test-M5.R`](../tests/methode/test-M5.R) mit einem vollständigen Rentenbeispiel
+belegt (gesamter 130-Jahres-Cashflow einer im Nachlauf entstehenden Rente wird mit dem einen
+`tail_factor` des Ziehjahres skaliert). Messung und offene Teile stehen in
+[`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung von M/T/Tail-Form und
+Sterblichkeitstrend an Nachlaufdiagnosen/Backtesting, eine getrennte Renten-Nachlauf-Behandlung
+oder Default-Änderung und eine Generationstafel.
 
 ### M6 — Spätgroßschadenzahlen stochastisch modellieren
 
