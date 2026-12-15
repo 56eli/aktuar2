@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 143 `test_that`-Blöcke mit 2022 `expect_`-Aufrufen, alle
+- **Belege:** 145 `test_that`-Blöcke mit 2154 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,12 +252,12 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 143 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 145 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 61 in `tests/methode/`; sie enthalten
-zusammen 2022 `expect_`-Aufrufe (148 + 82 + 51 + 133 + 130 + 163 + 281 +
-382 + 270 + 60 + 156 + 166); alle sind grün. Die Both-ways-Prüfung hat
+und Validierungstests) und 63 in `tests/methode/`; sie enthalten
+zusammen 2154 `expect_`-Aufrufe (148 + 82 + 51 + 133 + 130 + 163 + 281 +
+382 + 402 + 60 + 156 + 166); alle sind grün. Die Both-ways-Prüfung hat
 alle 30 Fehler gegen Original, Korrektur und Mutant geprüft (Original
 grün, Korrektur rot, Mutant rot). Die Nachprüfung wiederholte das mit
 eigenen Mutanten für eine Stichprobe von 10 Befunden (10/10 ok) und
@@ -443,15 +443,20 @@ additive Erwartungsmatrix, Überdispersionsprüfung, optionale `alpha`-MLE
 und Zellbündelung, multiplikativer O/E-Bootstrap der additiven
 Faktoren/Residuen als explizite Alternative, deterministische Fassung
 als Vergleichsfall, Validierung mit der M3-Abdeckung im
-Vignetten-/Beispielszenario) in [`methode/M6.R`](../methode/M6.R), die
-End-to-End-Validierung mit synthetischer Wahrheit (Gamma-DGP,
-Normalisierung, Permutations- und Failure-Injection-Prüfung,
-Bias-/Abdeckungs-/ SBC-Lauf) in [`methode/E2E.R`](../methode/E2E.R) und
-die zentrale Eingabe- und Annahme-Prüfung samt Reconciliation
-(Jahreszuordnung, Exposure-Vollständigkeit, G gegen RV-Priorität,
-M/T-Konsistenz, bestehende Eingabeprüfungen, Brutto = Zediert + Netto)
-in [`methode/Validierung.R`](../methode/Validierung.R); Messung und
-offene Teile stehen in [`methode/README.md`](../methode/README.md).
+Vignetten-/Beispielszenario, Kalibrierungsdiagnose von
+Überdispersionsprüfung, Zellbündelung, `alpha`-Schätzer und Bootstrap
+samt synthetischer NB2-/Poisson-Kalibrierung gegen bekannte Wahrheit und
+Empfehlung/Entscheidungsvorlage in
+[`methode/M6_Kalibrierung.md`](../methode/M6_Kalibrierung.md)) in
+[`methode/M6.R`](../methode/M6.R), die End-to-End-Validierung mit
+synthetischer Wahrheit (Gamma-DGP, Normalisierung, Permutations- und
+Failure-Injection-Prüfung, Bias-/Abdeckungs-/ SBC-Lauf) in
+[`methode/E2E.R`](../methode/E2E.R) und die zentrale Eingabe- und
+Annahme-Prüfung samt Reconciliation (Jahreszuordnung,
+Exposure-Vollständigkeit, G gegen RV-Priorität, M/T-Konsistenz,
+bestehende Eingabeprüfungen, Brutto = Zediert + Netto) in
+[`methode/Validierung.R`](../methode/Validierung.R); Messung und offene
+Teile stehen in [`methode/README.md`](../methode/README.md).
 
 ## Grenzen der Prüfung
 

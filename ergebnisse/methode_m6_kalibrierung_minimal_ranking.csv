@@ -1,0 +1,7 @@
+"datensatz","data_origin","variant","alpha_method","cell_pooling","cell_pool_width","dispersion_alpha","n_rows","coverage_error","pit_error","score","mean_crps","delta_score_vs_baseline","improves_baseline","rank"
+"minimal","example","baseline","moments","none",1,0.05,6,0.224074074074074,0.0555555555555555,0.27962962962963,3877.56828622405,0,FALSE,1
+"minimal","example","alpha_mle","mle","none",1,0.05,6,0.224074074074074,0.0555555555555555,0.27962962962963,3877.56828622405,0,FALSE,2
+"minimal","example","dispersion_alpha_0_10","moments","none",1,0.1,6,0.224074074074074,0.0555555555555555,0.27962962962963,3877.56828622405,0,FALSE,3
+"minimal","example","pooling_w2","moments","origin_cohort",2,0.05,6,0.224074074074074,0.0555555555555555,0.27962962962963,3877.56828622405,0,FALSE,4
+"minimal","example","pooling_w3","moments","origin_cohort",3,0.05,6,0.224074074074074,0.0555555555555555,0.27962962962963,3877.56828622405,0,FALSE,5
+"minimal","example","mle_pooling_w2","mle","origin_cohort",2,0.05,6,0.224074074074074,0.0555555555555555,0.27962962962963,3877.56828622405,0,FALSE,6

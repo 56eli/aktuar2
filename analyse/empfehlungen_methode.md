@@ -439,9 +439,18 @@ Monte-Carlo-Streuung nahe bleibt. In `minimal` verliert die deterministische Run
 4,7 erwarteten Schäden. Die M3-Verteilungsabdeckung (Intervallüberdeckung, PIT, CRPS) der im
 Ist-Jahr groß werdenden IBNR-Zellen wird über `sicr_count_layer_calibration()` und
 `skripte/methode_m6_backtest.R` im Vignetten-/Beispielszenario für Anzahl und Bruttoschaden
-verglichen (keine Default-Änderung). Messung und offene Teile stehen in
-[`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung von Prüfung,
-Zellbündelung, `alpha`-Schätzer, Bootstrap und Validierung auf Realbeständen.
+verglichen (keine Default-Änderung). `sicr_count_calibration_diagnostic()` in
+[`methode/M6.R`](../methode/M6.R) vergleicht Varianten von Überdispersionsschwelle,
+Zellbündelung, `alpha`-Schätzer und Zählmethoden (inklusive Bootstrap) mit der M3-Abdeckung,
+erzeugt Ranking, Themenbelege, Empfehlung und Entscheidungsvorlage
+([`methode/M6_Kalibrierung.md`](../methode/M6_Kalibrierung.md)); `sicr_m6_synthetic_calibration()`
+kalibriert Größe/Power der Überdispersionsprüfung und Bias/RMSE der `alpha`-Schätzer auf
+synthetischen NB2-/Poisson-Daten mit bekanntem `alpha` und validiert die prädiktive
+M3-Abdeckung gegen die bekannte Wahrheit (`skripte/methode_m6_kalibrierung.R`, Messung in
+[`methode/README.md`](../methode/README.md)). Auf den Beispieldaten ist keine Überdispersion
+signifikant; die synthetische Kalibrierung zeigt Niveau nahe `dispersion_level`, hohe Power
+und eine systematische `alpha`-Dämpfung durch Zellbündelung. Defaults bleiben unverändert;
+offen bleiben die Kalibrierung auf Realbeständen und die Default-Entscheidungen des Owners.
 
 ### M7 — AAD/AAL und weitere RV-Konstrukte bei Materialität
 

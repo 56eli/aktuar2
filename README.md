@@ -120,7 +120,10 @@ Spätgroßschadenzahlen: Poisson-/Negativ-Binomial-Zählschicht um die additive 
 Überdispersionsprüfung, optionale `alpha`-MLE und Zellbündelung, deterministische Fassung als
 Vergleichsfall, nichtparametrischer multiplikativer O/E-Bootstrap der additiven
 Faktoren/Residuen als explizite Alternative, Validierung der Verteilung mit der M3-Abdeckung im
-Vignetten-/Beispielszenario) in [`methode/M6.R`](methode/M6.R), die End-to-End-Validierung mit
+Vignetten-/Beispielszenario, Kalibrierungsdiagnose von Überdispersionsprüfung, Zellbündelung,
+`alpha`-Schätzer und Bootstrap samt synthetischer NB2-/Poisson-Kalibrierung mit
+Empfehlung/Entscheidungsvorlage in [`methode/M6_Kalibrierung.md`](methode/M6_Kalibrierung.md))
+in [`methode/M6.R`](methode/M6.R), die End-to-End-Validierung mit
 synthetischer Wahrheit (Gamma-DGP, Normalisierung, Permutations- und Failure-Injection-Prüfung,
 Bias-/Abdeckungs-/SBC-Lauf) in [`methode/E2E.R`](methode/E2E.R) und die zentrale Eingabe- und
 Annahme-Prüfung samt Reconciliation (Jahreszuordnung, Exposure-Vollständigkeit, G gegen
@@ -155,7 +158,7 @@ jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 | [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, die [Paperabgleich-Matrix](analyse/paper_abgleich.md) und die [Empfehlungen zur Methode](analyse/empfehlungen_methode.md) |
 | [`befunde/`](befunde/) | `test-<ID>.R`: ein Test je Fehler; grün heißt, der Fehler besteht in sicr 1.1.1 |
 | [`verbesserungen/`](verbesserungen/) | `<ID>.R`: Korrekturen und Verbesserungen als Funktionen `<name>_v()`; gemeinsame Fassung je Funktion, Laden über `laden.R`, Übersicht in [`README.md`](verbesserungen/README.md) |
-| [`methode/`](methode/) | Lauffähige Umsetzungen der methodischen Empfehlungen (M1 in `M1.R`/`M1b.R`, M2 in `M2.R`, Standardlauf M1 + M2 mit optionalem M3/M5-Backtest in `Standard.R`, End-to-End-Validierung in `E2E.R`, Eingabe-/Annahme-Prüfung und Reconciliation in `Validierung.R`, M3 in `M3.R`, M4 in `M4.R` mit Entscheidungsvorlage `M4_AltSchaeden.md`, M5 in `M5.R` mit Entscheidungsvorlage `M5_Entscheidung.md`, M6 in `M6.R`), Übersicht in [`README.md`](methode/README.md) |
+| [`methode/`](methode/) | Lauffähige Umsetzungen der methodischen Empfehlungen (M1 in `M1.R`/`M1b.R`, M2 in `M2.R`, Standardlauf M1 + M2 mit optionalem M3/M5-Backtest in `Standard.R`, End-to-End-Validierung in `E2E.R`, Eingabe-/Annahme-Prüfung und Reconciliation in `Validierung.R`, M3 in `M3.R`, M4 in `M4.R` mit Entscheidungsvorlage `M4_AltSchaeden.md`, M5 in `M5.R` mit Entscheidungsvorlage `M5_Entscheidung.md`, M6 in `M6.R` mit Kalibrierung/Entscheidungsvorlage `M6_Kalibrierung.md`), Übersicht in [`README.md`](methode/README.md) |
 | [`tests/verbesserungen/`](tests/verbesserungen/), [`tests/methode/`](tests/methode/) | Gleichheits-, Kombinations- und Validierungstests gegen das Original; Tests der methodischen Umsetzungen |
 | [`bench/`](bench/) | Benchmarks der Effizienzvorschläge (`bench::mark`) |
 | [`gegenpruefung/`](gegenpruefung/) | Unabhängige Gegenprüfung (Runde 2), Both-ways-Nachweise, Urteile und Handoff `upstream.md` |
@@ -199,7 +202,9 @@ die M5-Kalibrierungs-/Diagnoseauswertung mit M3-Zeitreihe
 M5-Kalibrierungsdiagnose mit Entscheidungsvorlage
 `Rscript skripte/methode_m5_kalibrierung.R minimal 5` (oder `full 2`) und die
 M6-Validierung mit der M3-Abdeckung
-`Rscript skripte/methode_m6_backtest.R minimal 10` (oder `full 10`)
+`Rscript skripte/methode_m6_backtest.R minimal 10` (oder `full 10`), die
+M6-Kalibrierung von Überdispersion, Zellbündelung, `alpha`-Schätzer und Bootstrap
+`Rscript skripte/methode_m6_kalibrierung.R minimal 2` (oder `full 2`)
 sowie die End-to-End-Validierung `Rscript skripte/methode_e2e.R` (optional `R n`) und die
 Eingabe-/Annahme-Prüfung mit Reconciliation `Rscript skripte/methode_validierung.R minimal`
 (oder `full`).
