@@ -64,6 +64,7 @@ test_that("M6: ibnr_count_model() baut Zaehlmodell und prueft Ueberdispersion", 
    expect_length(m$bootstrap$ratios, 21L)
    expect_length(m$bootstrap$weights, 21L)
    expect_equal(m$bootstrap$weights, m$bootstrap$cells$Expected)
+   expect_equal(m$bootstrap$missing_dev_years, integer(0))
    add <- sicr::get_additive_ibnr_model(fx$lcl, fx$first_orig_year,
                                         fx$last_orig_year, fx$exposure,
                                         fx$years_for_ibnr_pools)
@@ -351,7 +352,7 @@ test_that("M6: nichtparametrischer Bootstrap der Faktoren/Residuen als Alternati
       )
    }
    # Bei ungleicher Exposure unterscheidet sich das ungewichtete mittlere
-   # O/E-Verhaeltnis von 1; die Exposure-Gewichtung bleibt mittelwertstabil.
+   # O/E-Verhaeltnis von 1; die Expected-Gewichtung bleibt mittelwertstabil.
    fxa <- fxo
    fxa$exposure$Exposure <- seq(500, 1400, length.out = 10)
    ma <- ibnr_count_model(fxa$lcl, fxa$first_orig_year, fxa$last_orig_year,
@@ -416,6 +417,15 @@ test_that("M6: nichtparametrischer Bootstrap der Faktoren/Residuen als Alternati
                 "bootstrap benoetigt")
    expect_error(draw_ibnr_counts(m0, method = "bootstrap"),
                 "bootstrap benoetigt")
+   # Ein Ziel-Abwicklungsjahr ohne positive historische Zelle wird nicht
+   # stillschweigend mit der Erwartung aufgefuellt.
+   mbad <- mo
+   mbad$bootstrap$missing_dev_years <- 4L
+   expect_error(draw_ibnr_counts(mbad, method = "bootstrap"),
+                "fehlen historische Zellen")
+   expect_error(.m6_check_bootstrap(list(n_cells = 1L,
+                                         missing_dev_years = c(2L, 3L))),
+                "2, 3")
 })
 
 baue_m6_base <- function() {

@@ -71,8 +71,9 @@ M1 gehen über den Bericht hinaus.
   Vergleichsfall, Seed-Kopplung und Wirkung auf Verteilung, VaR/TVaR und RV-Anteil; optional sind
   `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen (`alpha_method`, `cell_pooling`,
   `cell_pool_width`) mit Vergleich auf Beispieldaten und Vignette; als nichtparametrische
-  Alternative zieht `method = "bootstrap"` je Abwicklungsjahr historische Zellen exposure-gewichtet
-  mit Zurücklegen und multipliziert die Erwartung mit dem beobachteten Verhältnis O/E
+  Alternative zieht `method = "bootstrap"` je Abwicklungsjahr historische Zellen erwartungsgewichtet
+  (Gewicht = `Expected = Exposure * Factor`) mit Zurücklegen und multipliziert die Erwartung mit dem
+  beobachteten Verhältnis O/E
   (mittelwertstabil, stochastisches Runden); Messung in
   [`methode/README.md`](../methode/README.md). Offen: Kalibrierung von Überdispersionsprüfung,
   Zellbündelung, `alpha`-Schätzer und Bootstrap auf Realbeständen sowie Validierung der Verteilung

@@ -12,11 +12,12 @@
 # Negativ-Binomial-Verteilung (NB2) gewaehlt, sonst Poisson. Beide haben den
 # Exposure-Offset bereits in der erwarteten Matrix. Als nichtparametrische
 # Alternative zieht method = "bootstrap" je Realisation und Abwicklungsjahr
-# historische Anfalljahrszellen mit Zuruecklegen (Gewicht proportional zur
-# erwarteten Anzahl) und multipliziert die Zielerwartung mit dem beobachteten
-# Verhaeltnis O/E der gezogenen Zelle; das exposure-gewichtete mittlere
-# Verhaeltnis ist 1, der Mittelwert bleibt also nahe der Erwartungsmatrix. Das
-# Ergebnis wird stochastisch gerundet. draw_ibnr_counts() zieht Anzahlen je Realisation,
+# historische Anfalljahrszellen mit Zuruecklegen (Gewicht = Expected =
+# Exposure * Faktor) und multipliziert die Zielerwartung mit dem beobachteten
+# Verhaeltnis O/E der gezogenen Zelle; das Expected-gewichtete mittlere
+# Verhaeltnis ist sum(O)/sum(E) (in den Beispieldaten 1), der Mittelwert bleibt
+# also nahe der Erwartungsmatrix. Das Ergebnis wird stochastisch gerundet.
+# draw_ibnr_counts() zieht Anzahlen je Realisation,
 # sicr_count_layer_run() speist die gezogenen Anzahlen in unveraendertem
 # sicr() ueber eine lokale Kind-Umgebung ein (ohne Paket-Namespace oder
 # sicr()-Quelltext zu aendern); die Hoehen werden wie bisher aus den
@@ -228,7 +229,7 @@ if (!exists("sicr_scenario_build", mode = "function")) {
    )
 }
 
-.m6_bootstrap_setup <- function(overdispersion) {
+.m6_bootstrap_setup <- function(overdispersion, expected) {
    cells <- overdispersion$cells
    pos <- cells[cells$Expected > 0, , drop = FALSE]
    if (nrow(pos)) {
@@ -242,6 +243,8 @@ if (!exists("sicr_scenario_build", mode = "function")) {
       ratio_mean <- NA_real_
       ratio_sd <- NA_real_
    }
+   target_devs <- as.integer(colnames(expected))[colSums(expected > 0) > 0]
+   missing_dev_years <- setdiff(target_devs, sort(unique(pos$Dev_year)))
    list(
       cells = pos,
       n_cells = nrow(pos),
@@ -249,8 +252,22 @@ if (!exists("sicr_scenario_build", mode = "function")) {
       ratios = ratios,
       weights = weights,
       ratio_mean = ratio_mean,
-      ratio_sd = ratio_sd
+      ratio_sd = ratio_sd,
+      missing_dev_years = as.integer(missing_dev_years)
    )
+}
+
+.m6_check_bootstrap <- function(bootstrap) {
+   if (is.null(bootstrap) || bootstrap$n_cells < 1L) {
+      stop("bootstrap benoetigt historische Zellen mit positiver Erwartung.",
+           call. = FALSE)
+   }
+   if (length(bootstrap$missing_dev_years)) {
+      stop(paste("bootstrap fehlen historische Zellen fuer Abwicklungsjahr",
+                 paste(bootstrap$missing_dev_years, collapse = ", "), "."),
+           call. = FALSE)
+   }
+   invisible(TRUE)
 }
 
 ibnr_count_model <- function(large_claims_list,
@@ -325,7 +342,7 @@ ibnr_count_model <- function(large_claims_list,
       cell_pooling = cell_pooling,
       cell_pool_width = cell_pool_width
    )
-   bootstrap <- .m6_bootstrap_setup(over)
+   bootstrap <- .m6_bootstrap_setup(over, expected)
    if (method == "auto") {
       if (is.na(over$df) || over$df <= 0L) {
          selected <- "deterministic"
@@ -344,9 +361,8 @@ ibnr_count_model <- function(large_claims_list,
          stop("negbin benoetigt eine positive Ueberdispersion (alpha > 0).",
               call. = FALSE)
       }
-      if (selected == "bootstrap" && bootstrap$n_cells < 1L) {
-         stop("bootstrap benoetigt historische Zellen mit positiver Erwartung.",
-              call. = FALSE)
+      if (selected == "bootstrap") {
+         .m6_check_bootstrap(bootstrap)
       }
    }
 
@@ -394,15 +410,14 @@ ibnr_count_model <- function(large_claims_list,
       stop("negbin benoetigt eine positive Ueberdispersion (alpha > 0).",
            call. = FALSE)
    }
-   if (method == "bootstrap" &&
-       (is.null(model$bootstrap) || model$bootstrap$n_cells < 1L)) {
-      stop("bootstrap benoetigt historische Zellen mit positiver Erwartung.",
-           call. = FALSE)
+   if (method == "bootstrap") {
+      .m6_check_bootstrap(model$bootstrap)
    }
    method
 }
 
 .m6_bootstrap_counts <- function(model, n) {
+   .m6_check_bootstrap(model$bootstrap)
    expected <- model$expected
    dims <- dim(expected)
    out <- array(0L, dim = c(dims, n),

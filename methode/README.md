@@ -842,22 +842,26 @@ unverändert und die deterministische Erwartung bleibt Vergleichsfall:
   `"deterministic"` und `"bootstrap"` (nur mit historischen Zellen positiver Erwartung) sind
   explizit wählbar; `"bootstrap"` ändert die `"auto"`-Wahl nicht. Der nichtparametrische
   `"bootstrap"` zieht je Abwicklungsjahr die historischen Zellen (Anfalljahr × Abwicklungsjahr)
-  mit Zurücklegen und Gewicht proportional zur erwarteten Anzahl (Exposure) und multipliziert die
-  Zielerwartung mit dem beobachteten Verhältnis `O/E` der gezogenen Zelle; das exposure-gewichtete
-  mittlere `O/E`-Verhältnis ist `sum(O)/sum(E) = 1`, sodass der Mittelwert bei der
-  Erwartungsmatrix bleibt, und die empirische Verteilung der `O/E`-Verhältnisse liefert die
-  Streuung (inklusive Nullzellen und Mehrfachschäden). Zurückgegeben werden `expected`,
+  mit Zurücklegen und Gewicht `Expected = Exposure * Factor` (proportional zur Exposure je
+  Abwicklungsjahr) und multipliziert die Zielerwartung mit dem beobachteten Verhältnis `O/E` der
+  gezogenen Zelle; das `Expected`-gewichtete mittlere `O/E`-Verhältnis ist `sum(O)/sum(E)` (in den
+  Beispieldaten 1), sodass der Mittelwert nahe der Erwartungsmatrix bleibt, und die empirische
+  Verteilung der `O/E`-Verhältnisse liefert die Streuung (inklusive Nullzellen und
+  Mehrfachschäden). Jedes Ziel-Abwicklungsjahr mit positiver Erwartung muss mindestens eine
+  positive historische Zelle haben, sonst bricht `"bootstrap"` mit klarer Meldung ab.
+  Zurückgegeben werden `expected`,
   `deterministic`, `deterministic_claims`, `alpha_method`, `cell_pooling`, `cell_pool_width`,
   `overdispersion` (Zellen `cells`, Schätzellen `estimation_cells`, `chi2`, `df`, `dispersion`,
   `p_value`, `alpha_moments_raw`, `alpha_moments`, `alpha_mle`, `alpha_raw`, `alpha`, `size`,
   `loglik_poisson`, `loglik_mle`), `bootstrap` (positive Zellen `cells`, `n_cells`,
-  `n_dev_years`, `ratios` = `O/E`, `weights` = `Expected`, `ratio_mean`, `ratio_sd`), gewählte
-  Methode mit Begründung sowie `expected_total`, `deterministic_total`, `rounding_difference`.
+  `n_dev_years`, `ratios` = `O/E`, `weights` = `Expected`, `ratio_mean`, `ratio_sd`,
+  `missing_dev_years`), gewählte Methode mit Begründung sowie `expected_total`,
+  `deterministic_total`, `rounding_difference`.
 - **`draw_ibnr_counts(model, n = 1L, seed = 12345L, method = NULL)`** zieht `n`
   Zählmatrizen `[Anfalljahr, Abwicklungsjahr, Realisation]` mit Zellmittel `expected`:
   Poisson über `rpois(mu)` oder NB2 über `rnbinom(mu, size = 1 / alpha)`; Zellen mit
   `expected <= 0` bleiben 0; `"deterministic"` kopiert die gerundete Matrix; `"bootstrap"` zieht
-  je Zielzelle und Abwicklungsjahr ein historisches `O/E`-Verhältnis exposure-gewichtet mit
+  je Zielzelle und Abwicklungsjahr ein historisches `O/E`-Verhältnis `Expected`-gewichtet mit
   Zurücklegen, multipliziert damit die Erwartung und rundet stochastisch (`floor(x + U)`), sodass
   der Mittelwert ganzzahlig erhalten bleibt. Die Ziehung ist über `seed` reproduzierbar und stellt
   den Sitzungs-Zufallsseed wieder her.
@@ -937,8 +941,9 @@ synthetischen überdispersen Testfall abgedeckt (Dispersion 9,33, p < 0,001, Mom
 `alpha = 5,33`, `size = 0,1875`, MLE `alpha = 20,38`) und ist nur bei signifikanter
 Überdispersion automatisch aktiv. Für den multiplikativen O/E-Bootstrap stehen in allen drei
 Datensätzen positive historische Zellen bereit (`minimal` 30, `full` 149, `vignette` 134); das
-exposure-gewichtete mittlere `O/E`-Verhältnis ist jeweils 1, die gewichtete Streuung
-`ratio_sd` beträgt 2,639 (`minimal`), 1,191 (`full`) und 1,156 (`vignette`).
+`Expected`-gewichtete mittlere `O/E`-Verhältnis `sum(O)/sum(E)` ist in den Beispieldaten jeweils
+1, die gewichtete Streuung `ratio_sd` beträgt 2,639 (`minimal`), 1,191 (`full`) und 1,156
+(`vignette`).
 
 Variantenvergleich von `alpha`-Schätzer und Zellbündelung (`vignette`: Reservierung 2022;
 Werte gerundet; Schätzellen sind die positiven historischen Zellen nach der Bündelung):
