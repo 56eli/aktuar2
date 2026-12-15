@@ -3,7 +3,7 @@
 #
 # E-F01: Der XL-Anteil der Spaetgrossschaeden (IBNR) wird nicht in
 # large_ceded_xl_payments aufgenommen. sim_result enthaelt diese Anteile in
-# Matrix 6 auch fuer die IBNR-Zeilen (R/sicr.R:591-592), und der Quotenanteil
+# Matrix 6 auch fuer die IBNR-Zeilen (sicr::sicr()), und der Quotenanteil
 # der IBNR-Zeilen wird beruecksichtigt. "Netto = Brutto - gedeckt" (Paper S. 55)
 # ist damit zu hoch.
 # E-F02: Die Quotenrueckversicherung wird ueber die Zeilenposition zugeordnet

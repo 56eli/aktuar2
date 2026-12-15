@@ -3,8 +3,8 @@ library(sicr)
 
 # ---------------------------------------------------------------------------
 # A-F02: Fuer start_of_tail <= 2 liefert 2:(start_of_tail - 1) eine absteigende
-# Folge. In generate_pools() (R/generate_pools.R:73) entstehen dann Pretail-Pools
-# fuer Abwicklungsjahr 1 (bzw. 1 und 0), in pools2matrix() (R/sampling_preparation.R:85) laeuft die Schleife ebenfalls
+# Folge. In generate_pools() (sicr::generate_pools()) entstehen dann Pretail-Pools
+# fuer Abwicklungsjahr 1 (bzw. 1 und 0), in pools2matrix() (sicr:::pools2matrix()) laeuft die Schleife ebenfalls
 # absteigend bzw. greift bei korrekt leerer Pretail-Liste auf lengths_vector[0] zu.
 # Zusaetzlich wird eine Beobachtung im
 # Abwicklungsjahr 2 doppelt (Pretail und Nachlauf) verwendet.

@@ -1,5 +1,5 @@
 # Korrektur zu C-F03
-# get_expected_ibnr_numbers() (R/ibnr.R:96-122) setzt stillschweigend voraus, dass
+# get_expected_ibnr_numbers() (sicr::get_expected_ibnr_numbers()) setzt stillschweigend voraus, dass
 # 'exposure' aufsteigend nach Origin_year sortiert ist:
 #   - Zeile 104 bildet rev(exposure$Exposure),
 #   - Zeile 109 dreht die Zeilen der Matrix wieder um,

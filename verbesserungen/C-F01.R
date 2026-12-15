@@ -1,5 +1,5 @@
 # Korrektur zu C-F01
-# roll_out_single_claim() (R/special_claims.R:28-72) setzt in Zeile 30 die Variable
+# roll_out_single_claim() (sicr::roll_out_single_claim()) setzt in Zeile 30 die Variable
 # 'art' statt 'type'. Ein ungueltiges 'type' wird daher nicht auf "linear" gesetzt,
 # die Warnung verspricht aber genau das. Die Funktion liefert dann still einen
 # Nullvektor, d.h. der Sonderschaden erhaelt keine Zahlung.

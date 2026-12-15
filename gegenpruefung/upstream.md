@@ -4,6 +4,9 @@ Gegenstand: **sicr 1.1.1**, Commit `c0ad2ade80dad83b1d6faec1bd4e34bd20233c92` (S
 `refs/heads/main` unverändert, 0 offene Issues, 0 Pull Requests; `packageVersion()` im Prüf-Image 1.1.1).
 Jeder Block läuft gegen **unverändertes sicr** und braucht nur `library(sicr)` und Base R.
 
+Die Zeilenangaben („Z. …“) beziehen sich auf die Quelldateien von `sicr` 1.1.1 (Commit `c0ad2ad`);
+**Fundstelle** nennt die betroffene Paketfunktion.
+
 Geprüft habe ich die Befunde nicht durch Lesen, sondern durch Rechnen: für jeden der 30 Fehler ist die
 Gegenrichtung hergestellt (Originalfunktion durch die vorgeschlagene Korrektur gepatcht; der Befundtest
 wird rot), zusätzlich durch einen offensichtlich falschen Mutanten (der Test wird ebenfalls rot). Der
@@ -51,7 +54,7 @@ attr(d, "threshold") <- 400000; attr(d, "index_year") <- 2020
 p <- generate_pools(d, c(1), 2020L, 17, 50, -500, 1000, NULL)
 p[[2]][[1]]$Ind_cl_payment_cal     # 1000 -500, erwartet 34000 -17000
 ```
-**Datei:** `R/generate_pools.R:129-139` (Hochskalierung in Z. 129, Grenzen in Z. 137).
+**Fundstelle:** `sicr::generate_pools()` (Hochskalierung in Z. 129, Grenzen in Z. 137).
 **Wirkung.** Auf den Beispielpools sinkt die Nachlaufpoolmasse um 4,95 % (Grenzen 0/100.000),
 3,82 % (0/250.000) bzw. 2,90 % (0/500.000); ohne Grenzen 0,00 %. Die Reserve folgt der Poolmasse.
 **Vorschlag.** Grenzen vor der Division anwenden:
@@ -76,7 +79,7 @@ h <- data.frame(Calendar_year = c(2021, 2020, 2022), Index_gross = c(0.02, 0.05,
 e <- expand_historic_indices(h, 2020, 2022, 0.03, 0.02)
 e$Index_gross[e$Calendar_year %in% c(2020, 2021)]   # 0.02 0.05, erwartet 0.05 0.02
 ```
-**Datei:** `R/data_functions.R:47-49`.
+**Fundstelle:** `sicr::expand_historic_indices()`.
 **Wirkung.** Mit permutierter Beispielreihe sind 19,7 % der Jahre falsch, die größte Abweichung im
 Übergangsfaktor 26,2 %; die korrigierte Fassung weicht 0,0 % ab, also exakt.
 **Vorschlag.** Nach `Calendar_year` sortieren, Lücken prüfen und dann die 250 Zukunftswerte anhängen;
@@ -98,7 +101,7 @@ s <- data.frame(Origin_year = 2020:2023, Exposure = c(1000, 1200, 1500, 1900))
 get_expected_ibnr_numbers(m, s)["2023", ]    # 23.75 9.50 4.75
 get_expected_ibnr_numbers(m, s[4:1, ])["2023", ]  # 0 0 0
 ```
-**Datei:** `R/ibnr.R:104-118`.
+**Fundstelle:** `sicr::get_expected_ibnr_numbers()`.
 **Wirkung.** Auf den Beispieldaten 35 statt 43 erwartete Spätgroßschäden (−18,6 %), 30 von 910
 Anfalljahren falsch belegt.
 **Vorschlag.** Exposure über `match(orig_years, exposure$Origin_year)` ziehen, nicht über die
@@ -132,13 +135,13 @@ m <- which(gross != 0)
 unique(round(r$small_ceded_quota_payments[m] / gross[m], 2))
 # 0.3 0.2 0.1 in Zeilenreihenfolge, erwartet 0.1 0.2 0.3
 ```
-**Datei:** `R/small_claims.R:613`.
+**Fundstelle:** `sicr::compute_small_claims()`.
 **Wirkung.** Auf der Beispiel-RV (`reinsurance_xmpl`) erhalten 19 von 35 Anfalljahren eine falsche
 Quote, maximal 50 Prozentpunkte; die Jahressumme bleibt nur zufällig gleich. Die Messung ist für D-F03
 und E-F02 dieselbe, weil beide Funktionen dieselbe Zuordnung benutzen (`%in%` statt `match`);
 `gegenpruefung/wirkung_roh.txt`, Zeile „D-F03/E-F02“.
 **Vorschlag.** `reinsurance$Quota_share[match(first:last, reinsurance$Origin_year)]`, fehlende Jahre
-abbrechen (so macht es auch `xl_cashflow()`, `R/reinsurance.R:296`).
+abbrechen (so macht es auch `sicr::xl_cashflow()`).
 **Test.** Quoten 0,1/0,2/0,3 statt 0,3/0,2/0,1.
 
 ### D-F07 — Künftige Basisrenten hängen vom gewählten Indexjahr ab
@@ -173,7 +176,7 @@ lauf <- function(iy) {
 }
 round(c(lauf(2022), lauf(2018)))   # 3941 4266 - derselbe Bestand, -7.6 %
 ```
-**Datei:** `R/small_claims_future_annuities.R:311-315`.
+**Fundstelle:** `sicr::generate_small_claims_future_annuities()`.
 **Wirkung.** Auf den Beispieldaten −10,6 % bei vier Jahren Indexjahrabstand, im Mini-Beispiel −7,6 %;
 mit der Korrektur exakt 0,0 %.
 **Vorschlag.** Zeilenweise vom eigenen Anfalljahr in das Zukunftsjahr indexieren (`apply_index(...,
@@ -182,7 +185,7 @@ origin_year[row], new_year, indices)`), wie in `verbesserungen/D-F07.R`.
 
 ### E-F01 — XL-Anteil der Spätgroßschäden fehlt in der Aggregation  *(Schwere: hoch, nicht kritisch)*
 
-**Symptom.** `sicr()` schreibt den XL-Anteil auch für die IBNR-Zeilen (`R/sicr.R:591-592`);
+**Symptom.** `sicr()` schreibt den XL-Anteil auch für die IBNR-Zeilen;
 `aggregate_large_claims_results()` übernimmt für das XL-Dreieck nur die bekannten Schäden
 (`ind_known_claims`), für die Quote dagegen alle Zeilen. Netto ist zu hoch.
 
@@ -201,7 +204,7 @@ a <- aggregate_large_claims_results(sim,
        matrix(0, 1, 1), NULL, data.frame(Calendar_year = 2023L), 2023L, 2023L)
 sum(a$large_ceded_xl_payments)   # 0, erwartet 400
 ```
-**Datei:** `R/aggregate_large_claims_results.R:157-163` (IBNR nur Spalte 1) und `:181` (XL nur
+**Fundstelle:** `sicr::aggregate_large_claims_results()` (IBNR nur Spalte 1; XL nur
 `ind_known_claims`).
 **Wirkung.** Auf den Beispieldaten mit dem mitgelieferten RV-Programm (Priorität 1,0–1,5 Mio.)
 **0,0 %**: kein IBNR-Schaden übersteigt die Priorität. Mit Priorität 500.000: zediertes XL −7,07 %,
@@ -217,7 +220,7 @@ large_ceded_xl_prediction[ind_ibnr, ] <- convert_single2dev_year_prediction(
 ### E-F02 — Quotenabgabe im Aggregat über die Zeilenposition
 
 **Symptom.** Dieselbe Ursache wie D-F03, eine Ebene höher:
-`reinsurance$Quota_share[reinsurance$Origin_year %in% first:last]` (`R/aggregate_large_claims_results.R:194`).
+`reinsurance$Quota_share[reinsurance$Origin_year %in% first:last]` (`sicr::aggregate_large_claims_results()`).
 
 **Reproduktion**
 ```r
@@ -239,7 +242,7 @@ a <- suppressWarnings(aggregate_large_claims_results(sim, lcl, ed, h, re, idx, 2
 a$large_ceded_quota_payments["2020", "2022"]   # 50, erwartet 10
 a$large_ceded_quota_payments["2021", "2022"]   # 20, erwartet 100
 ```
-**Datei:** `R/aggregate_large_claims_results.R:190-194`.
+**Fundstelle:** `sicr::aggregate_large_claims_results()`.
 **Wirkung.** Dieselbe Zuordnung wie D-F03 (gemeinsame Messung, `wirkung_roh.txt`, Zeile
 „D-F03/E-F02“): 19 von 35 Anfalljahren falsch, bis 50 Prozentpunkte; die Jahressumme kann gleich
 bleiben.
@@ -258,7 +261,7 @@ i <- add_transition_factor(expand_historic_indices(historic_indices_xmpl, 1989, 
 tf <- function(j) i$Transition_factor[match(j, i$Calendar_year)]
 tf(c(2024, 2028))    # 1.0912 1.2282 -> +9,1 % bzw. +22,8 %
 ```
-**Datei:** `R/plots.R:1239, 1466` (Ist-Wert) gegen `R/sicr.R:451` (nominale Prognose).
+**Fundstelle:** `sicr::backtesting_1y_per_reserve_class(), sicr::backtesting_1y_per_origin_year()` (Ist-Wert) gegen `sicr::sicr()` (nominale Prognose).
 **Wirkung.** Die Verzerrung ist genau der Übergangsfaktor des Ist-Jahres relativ zum Indexjahr. Im
 Vignetten-Backtesting 2023 (Indexjahr 2022) hebt die Korrektur den Ist-Wert um den Faktor 1,0595 an
 (+5,95 %); für Jahre mit größerem Abstand wächst der Faktor entsprechend (z. B. +9,1 % / +22,8 % bei
@@ -290,7 +293,7 @@ round(c(ohne = s(mk_idx(2099)), schub2014 = s(mk_idx(2014)),
         schub2015 = s(mk_idx(2015)), schub2016 = s(mk_idx(2016))))
 # 100000 100000 80000 100000 - nur der Schub im Basisjahr 2015 wirkt, erwartet 100000
 ```
-**Datei:** `R/reinsurance.R:76-85`.
+**Fundstelle:** `sicr::generate_xl_indices_per_claim()`.
 **Wirkung.** Ein Schub im Basisjahr senkt den XL-Anteil um 20 %, obwohl die Klausel dort noch nicht
 greifen darf; die Priorität ist um ein Indexjahr zu hoch.
 **Vorschlag.** Kumulation ab B+1 beginnen und den Vektor ab B ablegen.
@@ -310,7 +313,7 @@ lcl <- data.frame(Claim_id = "C1", Origin_year = 2019, Large_since = 2023,
 m <- get_additive_ibnr_model(lcl, 2019, 2023, ex, 2019:2023)
 nrow(m); sum(m$Ibnr_numbers)     # 4 und 0, erwartet 5 und 1
 ```
-**Datei:** `R/ibnr.R:49`.
+**Fundstelle:** `sicr::get_additive_ibnr_model()`.
 **Wirkung.** Erwartete Spätgroßschäden im letzten Abwicklungsjahr fehlen vollständig; Paper 2.4.5
 (S. 16) verlangt „für jedes Abwicklungsjahr“.
 **Vorschlag.** `max_dev_year <- max(1, NROW(orig_years))`.
@@ -334,7 +337,7 @@ probs <- generate_annuity_probabilities(an, mort, sh)
 roll_out_annuity(generate_annuity_payments(an, 2023), probs,
                  stop.at = "end_of_probs")[1, 1:2]      # 1000 0, erwartet 1000 1000
 ```
-**Datei:** `R/annuity_functions.R:161, 172`.
+**Fundstelle:** `sicr::generate_annuity_probabilities()`.
 **Wirkung.** Undiskontierte Zahlungen der Beispielrenten +1,86 % (9.239.437 statt 9.070.927), also
 systematisch vorsichtig. Die Einstufung hängt an der Alterskonvention; der Pool-Pfad desselben Pakets
 stützt q(x+1).
@@ -361,13 +364,13 @@ p <- generate_pools(d, c(1), 2020L, 2, 5, -Inf, Inf, NULL)
 length(p[[1]][[1]])                       # 2, erwartet 0
 sum(p[[2]][[1]]$Ind_cl_payment_cal == 10) # 1, die Beobachtung ist doppelt
 ```
-**Datei:** `R/generate_pools.R:73`, `R/sampling_preparation.R:85`.
+**Fundstelle:** `sicr::generate_pools()`, `sicr:::pools2matrix()`.
 **Wirkung.** Doppelte Verwendung einer Zahlung und ein Zugriff auf `lengths_vector[0]`.
 **Vorschlag.** `seq_len(max(0, start_of_tail - 2)) + 1` an beiden Stellen.
 **Test.** 0 Pretail-Jahre, ein Nachlaufpool. (Die Korrektur ist auf A-F01.R und A-F02.R verteilt.)
 
 ### A-F03 — Zukunftsindexierung setzt `max(indices) == last_orig_year + 250` voraus
-**Symptom.** `tail(indices$Transition_factor, 250)[year]` (`R/sicr.R:451`) nimmt die letzten 250 Zeilen;
+**Symptom.** `tail(indices$Transition_factor, 250)[year]` (`sicr::sicr()`) nimmt die letzten 250 Zeilen;
 liefert der Nutzer mehr Zukunftjahre (z. B. Indexdaten bis 2024 bei Bewertung 2023), verschiebt sich
 die gesamte Indexierung.
 **Reproduktion** (32 Zeilen, weil `sicr()` Objekte braucht; läuft wie abgedruckt)
@@ -401,94 +404,94 @@ lauf <- function(ind) sicr(n = 1, large_claims_list = lcl, first_orig_year = 202
 lauf(mk(0))[1, 1, 1]   # 1010
 lauf(mk(1))[1, 1, 1]   # 1020.1 - ein zusätzliches Indexjahr verschiebt alles, erwartet 1010
 ```
-**Datei:** `R/sicr.R:451`.
+**Fundstelle:** `sicr::sicr()`.
 **Wirkung.** Alle künftigen Zahlungen sind um ein Indexjahr verschoben, ohne Meldung.
 **Vorschlag.** Zugriff über `match(last_orig_year + year, indices$Calendar_year)`.
 **Test.** Beide Reihen liefern dieselbe Zahlung.
 
 ### B-F02 — Fehlendes `index_year` bricht mit `numeric(0)` ab
 `sicr::add_transition_factor(data.frame(Calendar_year = 2015:2017, Index_gross = 0.02), 2020)`
-→ „replacement has 0 rows, data has 3“. **Datei:** `R/data_functions.R:78-79`. **Vorschlag:** prüfen,
+→ „replacement has 0 rows, data has 3“. **Fundstelle:** `sicr::add_transition_factor()`. **Vorschlag:** prüfen,
 dass `index_year` genau ein Wert und in `Calendar_year` enthalten ist. **Test:** klare Meldung.
 
 ### B-F03 — `inc2cum()` stürzt bei leerer Matrix ab
-`inc2cum(matrix(0, 0, 3))` → „subscript out of bounds“ (`for (i in 1:NROW(...))`, `R/basic.R:433-438`).
+`inc2cum(matrix(0, 0, 3))` → „subscript out of bounds“ (`for (i in 1:NROW(...))`, `sicr::inc2cum()`).
 **Vorschlag:** `seq_len(NROW(...))`. **Test:** leere Matrix bleibt leer.
 
 ### B-F04 — `cum2inc(numeric(0))` liefert `NA`
-`cum2inc(numeric(0))` → `NA` statt `numeric(0)` (`R/basic.R:450-453`). **Vorschlag:** leere Eingabe
+`cum2inc(numeric(0))` → `NA` statt `numeric(0)` (`sicr::cum2inc()`). **Vorschlag:** leere Eingabe
 früh zurückgeben. **Test:** `numeric(0)`.
 
 ### C-F01 — Ungültiger `Rollout_type` liefert still einen Null-Cashflow
 `sicr::roll_out_single_claim(1000, 5, type = "quadratic")` → Summe 0, die Warnung verspricht „linear“
-(`art <- "linear"` statt `type`, `R/special_claims.R:28-32`). **Vorschlag:** `type <- "linear"`.
+(`art <- "linear"` statt `type`, `sicr::roll_out_single_claim()`). **Vorschlag:** `type <- "linear"`.
 **Test:** identisch zu `type = "linear"`.
 
 ### C-F02 — `output == "future"` statt Zuweisung
-`sicr::xl_cashflow(..., output = "futur")` liefert 252 statt 250 Spalten (`R/reinsurance.R:310-313`).
+`sicr::xl_cashflow(..., output = "futur")` liefert 252 statt 250 Spalten (`sicr::xl_cashflow()`).
 **Vorschlag:** `output <- "future"`. **Test:** 250 Spalten.
 
 ### D-F02 — `!is.null("reinsurance")` ist immer wahr
 `sicr::compute_small_claims(...)` ohne RV-Programm liefert für `small_ceded_quota_payments` einen
-leeren Vektor statt der Nullmatrix (`R/small_claims.R:609`). **Vorschlag:** `!is.null(reinsurance)`.
+leeren Vektor statt der Nullmatrix (`sicr::compute_small_claims()`). **Vorschlag:** `!is.null(reinsurance)`.
 **Test:** Nullmatrix.
 
 ### D-F04 — `generate_pattern()` stürzt bei einspaltigem Dreieck ab
 `sicr::generate_pattern(matrix(1000, 1, 1))` → „dev_year must be integer greater 0“ (`1:0`,
-`R/small_claims.R:81-82`). **Vorschlag:** nur über vorhandene Abwicklungsjahre iterieren.
+`sicr::generate_pattern()`). **Vorschlag:** nur über vorhandene Abwicklungsjahre iterieren.
 **Test:** `numeric(0)`.
 
 ### D-F05 — `fill_up_triangle()` stürzt bei einspaltigem Dreieck ab
 `sicr::fill_up_triangle(matrix(1000, 1, 1), pattern = 1.1)` → „subscript out of bounds“
-(`R/small_claims.R:132-133`). **Vorschlag:** `seq_len`-Schleife. **Test:** 1×2-Matrix 1000/1100.
+(`sicr::fill_up_triangle()`). **Vorschlag:** `seq_len`-Schleife. **Test:** 1×2-Matrix 1000/1100.
 
 ### D-F06 — Künftige Basisrenten brechen bei einem Anfalljahr ab
 `sicr::generate_small_claims_future_annuities(params, matrix(1000,1,1,dimnames=list("2023","2023")), idx)`
-→ „subscript out of bounds“ (`2:years_count`, `R/small_claims_future_annuities.R:307,320`).
+→ „subscript out of bounds“ (`2:years_count`, `sicr::generate_small_claims_future_annuities()`).
 **Vorschlag:** mit klarer Meldung abbrechen (so macht es die aktuelle Korrektur). **Test:** Meldung
 statt Absturz.
 
 ### E-F03 — Leere Schadenliste bricht mit unklarem Fehler ab
 `ind_known_claims <- 1:NROW(large_claims_list)` ist bei leerer Liste `c(1,0)`; die 1 selektiert die
-IBNR-Zeile → „cashflow must have same number of rows“ (`R/aggregate_large_claims_results.R:93`).
+IBNR-Zeile → „cashflow must have same number of rows“ (`sicr::aggregate_large_claims_results()`).
 **Vorschlag:** `seq_len(NROW(...))`. **Test:** Nullmatrizen.
 
 ### E-F04 — `indices_ok()` prüft die Struktur nicht
 `indices_ok(data.frame(Calendar_year = 1989:2273, Index_gross = 0.02), 1989, 2023)` → `TRUE`, obwohl
-`Index_re` und `Transition_factor` fehlen (`R/data_checks.R:477-501`; der Aufruf von
+`Index_re` und `Transition_factor` fehlen (`sicr::indices_ok()`; der Aufruf von
 `check_dataframe_structure()` fehlt). **Vorschlag:** Struktur prüfen, `Transition_factor`
 aufnehmen. **Test:** `FALSE` für den lückenhaften Datensatz.
 
 ### E-F05 — `indices_ok(NULL)` liefert den Character `"FALSE"`
-`indices_ok(NULL, 1989, 2023)` → `"FALSE"` (character) statt logisch (`R/data_checks.R:494`).
+`indices_ok(NULL, 1989, 2023)` → `"FALSE"` (character) statt logisch (`sicr::indices_ok()`).
 **Vorschlag:** `FALSE` zurückgeben. **Test:** `isFALSE()`.
 
 ### E-F06 — Tippfehler legt die Wertebereichsprüfung der Sterbetafel lahm
-`mortality_ok()` liest `df$Probabilty` (`R/data_checks.R:685`); q = −5 wird akzeptiert (`TRUE`).
+`mortality_ok()` liest `df$Probabilty`; q = −5 wird akzeptiert (`TRUE`).
 **Vorschlag:** `df$Probability`. **Test:** `FALSE` für q = −5.
 
 ### E-F07 — `reinsurance_ok()` verlangt `Limit` nicht
 Ein RV-Datensatz ohne `Limit` gilt als gültig, obwohl `xl_cashflow()` die Spalte braucht
-(`R/data_checks.R:551-558`). **Vorschlag:** Spalte in `structure_list` aufnehmen (Typ prüfen, `NA`
+(`sicr::reinsurance_ok()`). **Vorschlag:** Spalte in `structure_list` aufnehmen (Typ prüfen, `NA`
 nur zulassen, wenn kein XL verwendet wird). **Test:** `FALSE` ohne `Limit`. Die Korrektur in
 `verbesserungen/E-F07.R` weist zusätzlich Spalten für AAD/AAL ab, weil sicr 1.1.1 diese nicht
 implementiert und sie sonst stillschweigend ignoriert würden.
 
 ### E-F08 — `add_sicr_worksheet()` lässt eine globale Option stehen
-`options(openxlsx2.string_nums = TRUE)` (`R/Excel_Output.R:95`) wird nie zurückgesetzt; nach dem
+`options(openxlsx2.string_nums = TRUE)` (`sicr::add_sicr_worksheet()`) wird nie zurückgesetzt; nach dem
 Aufruf ist die Option der Session `TRUE`. **Vorschlag:** `on.exit(options(...))`. **Test:** alter Wert
 wiederhergestellt.
 
 ### F-F02 — Quantilslegende passt nicht zu den Balken
 Die Balken sind Inkremente (Q75 = q25…q75, Q90 = q75…q90, Q99 = q90…q99); beschriftet werden sie als
-„1%-99%“, „10%-90%“, „25%-75%“ in der Reihenfolge Q99/Q90/Q75 (`R/plots.R:1309-1315`).
+„1%-99%“, „10%-90%“, „25%-75%“ in der Reihenfolge Q99/Q90/Q75 (`sicr::backtesting_1y_single_per_dev_year()`).
 **Reproduktion:** Legende im Plot `backtesting_1y_single_per_dev_year()` ansehen; Q99 trägt
 „25% - 75%“. **Vorschlag:** Labels an die Faktorstufen binden (benannte Vektoren) und die
 Segment- oder Bandkonvention einheitlich wählen. **Test:** Labels je Stufe prüfen.
 
 ### F-F03 — Mehrjahres-Backtesting erfindet ohne Folgejahr ein Jahr
 Bei `n_years = 0` läuft `1:0`, `Year` wird `c(reserving_year + 1, reserving_year)`
-(`R/plots.R:1983-2005`). **Vorschlag:** bei `n_years < 1` mit Meldung abbrechen. **Test:** ein Jahr
+(`sicr::backtesting_multiyears()`). **Vorschlag:** bei `n_years < 1` mit Meldung abbrechen. **Test:** ein Jahr
 bzw. Meldung.
 
 ---
@@ -514,7 +517,7 @@ die Zuordnung ist nachvollziehbar und wird nicht beanstandet.
 4. **Segment- oder Bandkonvention der Quantilslegende.** Auch nach F-F02 bleibt offen, ob die Legende
    Bänder (25–75 %) oder Segmente (75–90 %) beschriftet; eine Entscheidung im Code wäre gut.
 5. **Reserveklasse 0 in `plot_pools_overview()`.** Die Funktion zeigt `RC1..RCn`, legt aber auch
-   Klasse 0 an (`R/plots.R:738-789`); die Auslassung ist nicht dokumentiert.
+   Klasse 0 an (`sicr::plot_pools_overview()`); die Auslassung ist nicht dokumentiert.
 6. **`check_dataframe_structure()` mit leerer Strukturliste.** `for (column in 1:NROW(structure))`
    läuft über 1 und 0 und bricht mit „argument is of length zero“ ab; aus der öffentlichen API nicht
    erreichbar, deshalb nur ein Hinweis.

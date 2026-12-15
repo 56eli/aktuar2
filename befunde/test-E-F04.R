@@ -7,7 +7,7 @@ test_that("E-F04: indices_ok prueft die Spaltenstruktur nicht (Index_re darf feh
    attr(indices_bad, "index_year") <- 2022
 
    # fehlerhaft: die in Zeile 479-485 definierte Struktur wird nie geprueft, deshalb
-   # gilt ein indices-Dataframe ohne Spalte Index_re als gueltig. In sicr() (R/sicr.R:331)
+   # gilt ein indices-Dataframe ohne Spalte Index_re als gueltig. In sicr() (sicr::sicr())
    # kommt ein solcher Datensatz durch die Pruefung und xl_cashflow()/apply_index()
    # scheitern erst spaeter bzw. liefern falsche Werte.
    expect_true(indices_ok(indices_bad, 1989, 2023))

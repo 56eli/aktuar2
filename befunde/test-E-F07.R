@@ -2,8 +2,8 @@ library(sicr)
 library(testthat)
 
 test_that("E-F07: reinsurance_ok prueft die Spalte Limit nicht", {
-   # alle Spalten aus structure_list (R/data_checks.R:551-558), aber ohne Limit -
-   # Limit wird von xl_cashflow() zwingend benoetigt (R/reinsurance.R:300)
+   # alle Spalten aus structure_list (sicr::reinsurance_ok()), aber ohne Limit -
+   # Limit wird von xl_cashflow() zwingend benoetigt (sicr::xl_cashflow())
    reinsurance_bad <- data.frame(Origin_year = 1989:2023,
                                  Priority = 1e6,
                                  Base_year = 0L,

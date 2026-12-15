@@ -7,6 +7,15 @@ Die Prüfung umfasst alle 83 Funktionen, stützt sich auf ausführbare Tests, ei
 eine Nachrechnung mit eigenen Mutanten. Belegt sind 30 Fehler; zusätzlich liegen 12 Verbesserungsvorschläge
 als lauffähiger Code vor.
 
+Die Quelldateien und die Vignette von sicr 1.1.1 (Commit `c0ad2ad`) liegen nicht in diesem Repository.
+Die in den Gruppenanalysen, Tests und Korrekturen genannten Dateinamen (`sicr.R`, `data_checks.R`, …),
+Vignettenverweise (`vignettes/sicr.Rmd`) und Zeilenangaben („Z. …“, „Zeile …“) beziehen sich auf dessen
+Quellcode und Vignette am Commit `c0ad2ad`
+([`R/`](https://github.com/dskowasch/sicr/tree/c0ad2ad/R),
+`vignettes/`); Funktionsverweise nennen die Paketfunktion. Die in `gegenpruefung/urteile.csv` genannten
+Seitenextrakte `gegenpruefung/paper/seite_*.txt` werden nicht eingecheckt (Erzeugung in
+[`gegenpruefung/reproduktion.md`](gegenpruefung/reproduktion.md)).
+
 **Kernergebnis.** Das Verfahren ist im Kern paperkonform. Kein Befund ist kritisch; acht Fehler sind hoch und
 in realistischen Datenlagen oder bei gesetzten Parametern reserve- oder auswertungsrelevant: positionsabhängige
 Zuordnungen (B-F01, C-F03, D-F03, E-F02), Indexjahrabhängigkeit der künftigen Basisrenten (D-F07),

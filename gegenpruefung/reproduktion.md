@@ -114,7 +114,7 @@ stehen in `nachpruefung/ergebnisse/benchmarks_spanne_zusammenfassung.csv`, die E
 Rscript skripte/metriken.R /sicr
 ```
 
-Erwartet für `R/plots.R`: 1301 Codezeilen, Duplikatanteil 0,390; lintr 770 Meldungen; höchste
+Erwartet für `plots.R` (Quelldatei von sicr 1.1.1): 1301 Codezeilen, Duplikatanteil 0,390; lintr 770 Meldungen; höchste
 Komplexität `sicr()` 53. Die abgeleiteten Tabellen liegen in `ergebnisse/`.
 
 ## 7. Paper als Primärquelle

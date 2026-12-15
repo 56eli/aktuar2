@@ -1,9 +1,9 @@
 # Korrektur zu C-F04
-# generate_xl_indices_per_claim() (R/reinsurance.R:47-104) verankert die Indexklausel
+# generate_xl_indices_per_claim() (sicr::generate_xl_indices_per_claim()) verankert die Indexklausel
 # ein Jahr zu frueh. Zeile 76 bildet
 #     cum_indices <- cumprod((1 + Index_re)[B : n])
 # und Zeile 78/85 legt diesen Vektor ab Stelle B in die Matrix. Damit ist der Faktor
-# im Basisjahr B bereits (1 + Index_re[B]) statt 1. Laut Doku (R/reinsurance.R:139-158)
+# im Basisjahr B bereits (1 + Index_re[B]) statt 1. Laut Doku (sicr::xl_cashflow())
 # gilt aber f_i = 1, solange I_i/I_B < 1 + alpha, und im Basisjahr ist I_B/I_B = 1.
 # Der implementierte Faktor entspricht I_i/I_(B-1): die Prioritaet wird um ein volles
 # Indexjahr zu stark hochindexiert (und die Klausel greift ein Jahr zu frueh), wodurch

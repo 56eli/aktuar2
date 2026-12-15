@@ -1,4 +1,4 @@
-# E-V02: Verbesserung zu exposure_ok() (R/data_checks.R:353-389)
+# E-V02: Verbesserung zu exposure_ok() (sicr::exposure_ok())
 # Die Funktion sammelt alle Befunde im Flag `p` und kehrt erst am Ende zurueck. Mit fruehen
 # Rueckgaben (early returns) entfaellt das Flag, die Funktion wird kuerzer und der Ablauf
 # offensichtlicher. Der Rueckgabewert ist identisch; bei mehreren Befunden wird nur noch die
