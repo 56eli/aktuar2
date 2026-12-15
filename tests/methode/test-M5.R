@@ -104,6 +104,11 @@ test_that("M5: stress_mortality() skaliert Sterblichkeit und Altersverschiebung"
    expect_equal(s2$mortality$Probability, rep(c(0.3, 0.6, 0.9, 1), 2))
    expect_null(s2$age_shift)
 
+   # Faktor 5 kappt bereits mittlere, nicht-terminale Altersstufen (0.2*5 und
+   # 0.3*5) auf 1; ohne die pmin(1, ...)-Kappung waere hier 1.5.
+   s3 <- stress_mortality(m, mortality_factor = 5)
+   expect_equal(s3$mortality$Probability, rep(c(0.5, 1, 1, 1), 2))
+
    nur_a <- stress_mortality(age_shift = a, age_shift_delta = 2L)
    expect_null(nur_a$mortality)
    expect_equal(nur_a$age_shift$Age_shift, c(3L, 4L, 3L, 4L))
