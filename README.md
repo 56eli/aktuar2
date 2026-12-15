@@ -38,7 +38,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
 | Befunde | 30 belegt: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
 | Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
 | Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Absicherung | 125 `test_that`-Blöcke mit 1513 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
+| Absicherung | 129 `test_that`-Blöcke mit 1567 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
 
 ## Die acht hohen Befunde
 
@@ -115,7 +115,9 @@ Spätgroßschadenzahlen: Poisson-/Negativ-Binomial-Zählschicht um die additive 
 Überdispersionsprüfung, optionale `alpha`-MLE und Zellbündelung, deterministische Fassung als
 Vergleichsfall, nichtparametrischer multiplikativer O/E-Bootstrap der additiven
 Faktoren/Residuen als explizite Alternative, Validierung der Verteilung mit der M3-Abdeckung im
-Vignetten-/Beispielszenario) in [`methode/M6.R`](methode/M6.R); Messung und offene Teile stehen in
+Vignetten-/Beispielszenario) in [`methode/M6.R`](methode/M6.R) und die End-to-End-Validierung mit
+synthetischer Wahrheit (Gamma-DGP, Normalisierung, Permutations- und Failure-Injection-Prüfung,
+Bias-/Abdeckungs-/SBC-Lauf) in [`methode/E2E.R`](methode/E2E.R); Messung und offene Teile stehen in
 [`methode/README.md`](methode/README.md).
 
 ## Paperkonformität
@@ -131,8 +133,8 @@ Paperbezug (D.11.4). Die vollständige Matrix mit Codefundstellen und Begründun
 Jeder Fehler ist durch einen testthat-Test belegt (`befunde/test-<ID>.R`): Der Test ist grün, solange der Fehler
 in sicr 1.1.1 besteht, und prüft, wo vorhanden, zusätzlich die Korrektur. Die Befunde wurden unabhängig
 gegengeprüft (Both-ways: Original grün, Korrektur rot, Mutant rot) und in einer zweiten Runde mit eigenen
-Mutanten für 10 der 30 Fehler sowie für alle 12 Verbesserungen nachgeprüft. Die Testsuite umfasst 122
-`test_that`-Blöcke mit 1513 Erwartungen; die GitHub-Action führt Tests, Wächterprüfungen und das Rendern bei
+Mutanten für 10 der 30 Fehler sowie für alle 12 Verbesserungen nachgeprüft. Die Testsuite umfasst 129
+`test_that`-Blöcke mit 1567 Erwartungen; die GitHub-Action führt Tests, Wächterprüfungen und das Rendern bei
 jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 [`gegenpruefung/bericht.md`](gegenpruefung/bericht.md), [`nachpruefung/bericht.md`](nachpruefung/bericht.md).
 
@@ -145,7 +147,7 @@ jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 | [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, die [Paperabgleich-Matrix](analyse/paper_abgleich.md) und die [Empfehlungen zur Methode](analyse/empfehlungen_methode.md) |
 | [`befunde/`](befunde/) | `test-<ID>.R`: ein Test je Fehler; grün heißt, der Fehler besteht in sicr 1.1.1 |
 | [`verbesserungen/`](verbesserungen/) | `<ID>.R`: Korrekturen und Verbesserungen als Funktionen `<name>_v()`; gemeinsame Fassung je Funktion, Laden über `laden.R`, Übersicht in [`README.md`](verbesserungen/README.md) |
-| [`methode/`](methode/) | Lauffähige Umsetzungen der methodischen Empfehlungen (M1 in `M1.R`/`M1b.R`, M2 in `M2.R`, Standardlauf M1 + M2 in `Standard.R`, M3 in `M3.R`, M4 in `M4.R`, M5 in `M5.R`, M6 in `M6.R`), Übersicht in [`README.md`](methode/README.md) |
+| [`methode/`](methode/) | Lauffähige Umsetzungen der methodischen Empfehlungen (M1 in `M1.R`/`M1b.R`, M2 in `M2.R`, Standardlauf M1 + M2 in `Standard.R`, End-to-End-Validierung in `E2E.R`, M3 in `M3.R`, M4 in `M4.R`, M5 in `M5.R`, M6 in `M6.R`), Übersicht in [`README.md`](methode/README.md) |
 | [`tests/verbesserungen/`](tests/verbesserungen/), [`tests/methode/`](tests/methode/) | Gleichheits-, Kombinations- und Validierungstests gegen das Original; Tests der methodischen Umsetzungen |
 | [`bench/`](bench/) | Benchmarks der Effizienzvorschläge (`bench::mark`) |
 | [`gegenpruefung/`](gegenpruefung/) | Unabhängige Gegenprüfung (Runde 2), Both-ways-Nachweise, Urteile und Handoff `upstream.md` |
@@ -185,7 +187,8 @@ Nachlauf-/Sterblichkeitsszenarien `Rscript skripte/methode_m5.R minimal 5` (oder
 sowie die M5-Kalibrierungs-/Diagnoseauswertung mit M3-Zeitreihe
 `Rscript skripte/methode_m5_backtest.R minimal 5` (oder `full 2`) und die
 M6-Validierung mit der M3-Abdeckung
-`Rscript skripte/methode_m6_backtest.R minimal 10` (oder `full 10`).
+`Rscript skripte/methode_m6_backtest.R minimal 10` (oder `full 10`)
+sowie die End-to-End-Validierung `Rscript skripte/methode_e2e.R` (optional `R n`).
 
 Die vollständigen Befehle für Metriken, Benchmarks, Wirkungs- und Mutantenprüfungen stehen im Abschnitt
 [Reproduktion](bericht/bericht.md#reproduktion) des Berichts, in [`nachpruefung/README.md`](nachpruefung/README.md)
