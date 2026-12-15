@@ -623,7 +623,8 @@ denselben Draw wie die Baseline); `full` zeigt die erwartete Richtung: Langlebig
 höhere Sterblichkeit senkt beide. Die getrennte Renten-Sensitivität wirkt im `full`-
 Datensatz erwartungsgemäß: die künftigen Renten steigen von 4.308.891 auf 5.010.519
 (+16,3 %), Schadenzahlungen und aktive Renten bleiben unverändert, Brutto steigt um
-708.582 (+0,57 %) und der RV-Anteil sinkt leicht um 0,08 Prozentpunkte; im `minimal`-
+708.582 (+0,57 %) und der RV-Anteil sinkt leicht um 0,076 % relativ (rund 0,03
+Prozentpunkte); im `minimal`-
 Datensatz werden in den 5 Realisationen keine künftigen Renten gezogen, daher ist die
 Wirkung dort 0. Offen bleiben die Kalibrierung von M, T, Tail-Form und Sterblichkeitstrend
 auf Realbestände und eine Generationstafel.
