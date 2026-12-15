@@ -612,6 +612,8 @@ test_that("M6: Kalibrierung speist Zaehlschicht in M3-Abdeckung ein", {
                      "expected", "deterministic") %in% names(ic$cells)))
    expect_equal(dim(ic$series$count), c(nrow(ic$cells), 1L, 1L))
    expect_equal(dim(ic$series$gross), dim(ic$series$count))
+   expect_equal(sum(ic$series$gross[, 1L, 1L]), 1075117, tolerance = 1)
+   expect_equal(sum(ic$series$ceded[, 1L, 1L]), 215023.5, tolerance = 1)
    expect_equal(sum(ic$series$count[, 1L, 1L]), sum(ic$cells$deterministic))
    expect_error(sicr_count_layer_run(base, n = 1L,
                                      count_method = "deterministic",
