@@ -228,7 +228,11 @@ test_that("M1b: bootstrap_claims() resampelt Kalenderjahreskohorten", {
    ohne_origin <- cd
    ohne_origin$Origin_year[1] <- NA_integer_
    expect_error(bootstrap_claims(ohne_origin, seed = 1L,
-                                 unit = "calendar_year"), "Origin_year")
+                                 unit = "calendar_year"), "ganzzahlig")
+   ungerade <- cd
+   ungerade$Origin_year[4] <- 2001.5
+   expect_error(bootstrap_claims(ungerade, seed = 1L,
+                                 unit = "calendar_year"), "ganzzahlig")
 })
 
 test_that("M1b: sicr_bootstrap() baut Pools/Anzahlen neu und koppelt Seeds", {
@@ -307,8 +311,13 @@ test_that("M1b: sicr_bootstrap() baut Pools/Anzahlen neu und koppelt Seeds", {
    # Auch die Kalenderjahr-Einheit laeuft durch die volle Bootstrap-Huelle.
    b_cal <- sicr_bootstrap(base, n_boot = 1L, n = 1L, seed = 77L,
                            process_seed = 77L, unit = "calendar_year")
+   boot_cal <- bootstrap_claims(base$claims_data, base$pool_of_annuities,
+                                base$active_annuities, seed = 77L,
+                                unit = "calendar_year")
    expect_equal(b_cal$unit, "calendar_year")
    expect_equal(nrow(b_cal$replicates), 1L)
+   expect_equal(b_cal$replicates$n_distinct_source_claims,
+                boot_cal$n_distinct_source_claims)
    expect_true(is.finite(b_cal$replicates$gross_mean))
 })
 
@@ -370,4 +379,26 @@ test_that("M1b: sicr_uncertainty_report() weist Komponenten getrennt aus", {
    expect_error(sicr_uncertainty_report(base, n_scenario = 0L),
                 "mindestens")
    expect_error(sicr_uncertainty_report(base, level = 0), "Bereich")
+   expect_error(sicr_uncertainty_report(base, n = 1L, n_boot = 1L,
+                                        n_scenario = 1L, unit = "year"),
+                "unit")
+
+   # unit wird auch im vollstaendigen Bericht bis in den Bootstrap durchgereicht.
+   rep_cal <- sicr_uncertainty_report(
+      base,
+      n = 1L,
+      n_boot = 1L,
+      n_scenario = 1L,
+      seed = 42L,
+      process_seed = 42L,
+      scenario_seed = 42L,
+      scenarios = list(G_low = list(threshold = 320000)),
+      unit = "calendar_year"
+   )
+   expect_equal(rep_cal$metadata$unit, "calendar_year")
+   boot_cal <- bootstrap_claims(base$claims_data, base$pool_of_annuities,
+                                base$active_annuities, seed = 42L,
+                                unit = "calendar_year")
+   expect_equal(rep_cal$parameter_bootstrap$n_distinct_source_claims,
+                boot_cal$n_distinct_source_claims)
 })

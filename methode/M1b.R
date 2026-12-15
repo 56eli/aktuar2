@@ -6,6 +6,9 @@
 # unit = "calendar_year" werden stattdessen ganze Anfalljahreskohorten
 # (Origin_year, das Kalenderjahr des Schadens) gezogen; die vollstaendige
 # Schadenhistorie und die verknuepften Renten bleiben dabei zusammen.
+# Eine Gruppierung nach der Spalte Calendar_year wuerde Schaeden ueber
+# mehrere Jahre zerschneiden; Origin_year ordnet jeden Schaden eindeutig
+# genau einer Kalenderjahr-Kohorte zu.
 # sicr_bootstrap() baut je Bootstrap-Replikation Pools, Liste der bekannten
 # Schaeden und Historie ueber sicr_scenario_build() neu; die IBNR-Erwartung
 # schaetzen prepare_ibnr()/sicr() dabei ebenfalls neu. Die Prozessrealisationen

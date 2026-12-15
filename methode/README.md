@@ -93,7 +93,8 @@ Parametern und Modell. Die getrennte Parameter- und Modellunsicherheit setzt der
   `active_annuities`, `claim_ids` (Ziehung, `source_unit`, Quell-Claim, neuer Claim), `units` (Ziehung,
   `source_unit`, Zahl der Schäden je Ziehung), `unit`, `seed`, `n_units`, `n_claims`,
   `n_distinct_source_claims` und `n_distinct_source_units`; der Sitzungs-Zufallsseed wird
-  wiederhergestellt.
+  wiederhergestellt. Bei `calendar_year` ist `n_claims` die Gesamtzahl gezogener Schäden (nicht die
+  Zahl der Einheiten) und `claim_ids$draw` der Index der Kohortziehung.
 - **`sicr_bootstrap(base, n_boot = 10L, n = 10L, seed = 12345L, process_seed = seed, level = 0.95, progress = FALSE, unit = "claim")`**
   baut je Bootstrap-Replikation über `sicr_scenario_build()` Pools, Liste der bekannten Schäden und
   Historie aus den neu gezogenen Schäden neu; die IBNR-Erwartung wird über `prepare_ibnr()`/`sicr()`
