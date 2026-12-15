@@ -92,7 +92,8 @@ Schritt von M3 (Ultimate-Backtesting, Verteilungsabdeckung) in [`methode/M3.R`](
 M4 (Poolstabilität: IBNR-Pools und dünne Pretail-/Nachlaufklassen bündeln, Mindestpoolgröße,
 gekürzte Historien prüfen) in [`methode/M4.R`](methode/M4.R), M5 (Nachlauf, Renten-Nachlauf mit
 belegtem Verdacht und optionaler getrennter Renten-Sensitivität, nichtlineare Tail-Form optional,
-M/T-/Sterblichkeitsszenarien) in [`methode/M5.R`](methode/M5.R) und M6 (stochastische
+M/T-/Sterblichkeitsszenarien, Kalibrierungs-/Diagnoseauswertung mit M3-Abdeckung und
+Ultimate-Backtesting) in [`methode/M5.R`](methode/M5.R) und M6 (stochastische
 Spätgroßschadenzahlen: Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix,
 Überdispersionsprüfung, optionale `alpha`-MLE und Zellbündelung, deterministische Fassung als
 Vergleichsfall) in [`methode/M6.R`](methode/M6.R); Messung und offene Teile stehen in
@@ -158,7 +159,9 @@ Bootstrap und Szenario-Ensemble `Rscript skripte/methode_m1b.R minimal 5 5 2` (o
 `full 2 3 2`), die Pooldiagnose mit Szenarien `Rscript skripte/methode_m2.R minimal 10`
 (oder `full 5`), das Backtesting `Rscript skripte/methode_m3.R minimal 10` (oder `full 2`) und
 die Poolstabilität `Rscript skripte/methode_m4.R minimal 10` (oder `full 5`) und die
-Nachlauf-/Sterblichkeitsszenarien `Rscript skripte/methode_m5.R minimal 5` (oder `full 2`).
+Nachlauf-/Sterblichkeitsszenarien `Rscript skripte/methode_m5.R minimal 5` (oder `full 2`)
+sowie die M5-Kalibrierungs-/Diagnoseauswertung `Rscript skripte/methode_m5_backtest.R minimal 5`
+(oder `full 2`).
 
 Die vollständigen Befehle für Metriken, Benchmarks, Wirkungs- und Mutantenprüfungen stehen im Abschnitt
 [Reproduktion](bericht/bericht.md#reproduktion) des Berichts, in [`nachpruefung/README.md`](nachpruefung/README.md)

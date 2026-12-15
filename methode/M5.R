@@ -623,3 +623,408 @@ sicr_tail_scenario_grid <- function(base,
    }
    grid
 }
+
+# --- Kalibrierungs-/Diagnoseauswertung der M5-Szenarien -----------------------
+# Verbindet die M5-Szenario-Huelle mit den M3-Diagnosen: im Vignettenbeispiel
+# (Reservierung valuation_year, Ist im Folgejahr) wird je Szenario die
+# Verteilungsabdeckung (Intervallueberdeckung, PIT, CRPS) ueber
+# distribution_coverage() ausgewertet; zusaetzlich kann das historische
+# Ultimate-Backtesting aus ultimate_backtest() fuer die vorhandenen Dreiecke
+# mitgefuehrt werden. Die Defaults der Szenario-Huelle bleiben unveraendert
+# paperkonform; Abweichungen werden nur ausgewiesen.
+
+if (!exists("distribution_coverage", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M3.R"))
+}
+
+.m5_vignette_base <- function(base, valuation_year) {
+   if (!is.list(base)) stop("base muss eine benannte Liste sein.", call. = FALSE)
+   first_orig_year <- .m2_int_scalar(base$first_orig_year, "first_orig_year")
+   last_orig_year <- .m2_int_scalar(base$last_orig_year, "last_orig_year")
+   valuation_year <- .m2_int_scalar(valuation_year, "valuation_year")
+   if (valuation_year < first_orig_year || valuation_year >= last_orig_year) {
+      stop("valuation_year muss vor base$last_orig_year liegen.", call. = FALSE)
+   }
+   if (!is.null(base$index_year) &&
+       as.integer(base$index_year) > valuation_year) {
+      stop("valuation_year muss mindestens base$index_year sein.",
+           call. = FALSE)
+   }
+   if (is.null(base$claims_data) || !is.data.frame(base$claims_data) ||
+       !all(c("Calendar_year", "Origin_year") %in% names(base$claims_data))) {
+      stop("base$claims_data braucht Calendar_year und Origin_year.",
+           call. = FALSE)
+   }
+   if (!any(as.integer(base$claims_data$Calendar_year) > valuation_year)) {
+      stop("base$claims_data enthaelt kein Ist-Jahr nach valuation_year.",
+           call. = FALSE)
+   }
+   if (is.null(base$historic_indices) || !is.data.frame(base$historic_indices) ||
+       !("Calendar_year" %in% names(base$historic_indices))) {
+      stop("base$historic_indices braucht Calendar_year.", call. = FALSE)
+   }
+   out <- base
+   out$claims_data <- base$claims_data[
+      as.integer(base$claims_data$Calendar_year) <= valuation_year, ,
+      drop = FALSE
+   ]
+   out$historic_indices <- base$historic_indices[
+      as.integer(base$historic_indices$Calendar_year) <= valuation_year, ,
+      drop = FALSE
+   ]
+   out$last_orig_year <- valuation_year
+   if (!is.null(base$years_for_pools)) {
+      out$years_for_pools <- base$years_for_pools[
+         base$years_for_pools <= valuation_year
+      ]
+   }
+   if (!is.null(base$years_for_ibnr_pools)) {
+      out$years_for_ibnr_pools <- base$years_for_ibnr_pools[
+         base$years_for_ibnr_pools <= valuation_year
+      ]
+   }
+   if (!is.null(base$active_annuities)) {
+      a <- base$active_annuities
+      if (!is.data.frame(a) ||
+          !all(c("Entering_year", "Annuity_start", "Annuity_end") %in%
+               names(a))) {
+         stop("active_annuities braucht Entering_year, Annuity_start und Annuity_end.",
+              call. = FALSE)
+      }
+      a <- a[a$Entering_year <= valuation_year &
+                a$Annuity_start <= valuation_year &
+                (a$Annuity_end == 0L | a$Annuity_end > valuation_year), ,
+             drop = FALSE
+      ]
+      a$Calendar_year <- valuation_year
+      out$active_annuities <- a
+   }
+   if (!is.null(base$reinsurance)) {
+      r <- base$reinsurance
+      if (!is.data.frame(r) || !("Origin_year" %in% names(r))) {
+         stop("reinsurance braucht Origin_year.", call. = FALSE)
+      }
+      out$reinsurance <- r[r$Origin_year <= valuation_year, , drop = FALSE]
+   }
+   out
+}
+
+.m5_variant_series <- function(case, config, tail_opts, annuity_tail,
+                               n, seed, views, progress = FALSE) {
+   lauf <- .m5_make_sicr(tail_opts, annuity_tail)
+   n_known <- NROW(case$large_claims_list)
+   if (n_known < 1L) {
+      stop("Vignette enthaelt keine bekannten Schaeden.", call. = FALSE)
+   }
+   listen <- stats::setNames(
+      lapply(views, function(v) vector("list", n)), views
+   )
+   for (i in seq_len(n)) {
+      if (progress) {
+         cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
+         utils::flush.console()
+      }
+      # Wie im M3-Vignettenbeispiel ohne Exposure/IBNR-Zeilen; die Abdeckung
+      # wertet die bekannten Schaeden (drop_ibnr_claims) gegen den Ist-Wert aus.
+      sim <- lauf(
+         n = 1L,
+         large_claims_list = case$large_claims_list,
+         first_orig_year = config$first_orig_year,
+         last_orig_year = config$last_orig_year,
+         pools = case$pools,
+         indices = case$indices,
+         history = case$history,
+         exposure = NULL,
+         years_for_ibnr_pools = NULL,
+         active_annuities = config$active_annuities,
+         age_shift = config$age_shift,
+         mortality = config$mortality,
+         reinsurance = config$reinsurance,
+         seed = seed - 1L + i,
+         progress = FALSE,
+         summary = FALSE,
+         detailed_export = TRUE
+      )
+      max_index <- min(n_known, dim(sim)[1L])
+      hole <- function(cols) {
+         rowSums(sim[seq_len(max_index), , cols, drop = FALSE], dims = 2)
+      }
+      claims <- hole("Claim_payments")
+      annuities <- hole(c("Active_annuities_payments",
+                          "Future_annuities_payments"))
+      werte <- list(
+         claims = claims,
+         annuities = annuities,
+         gross = claims + annuities,
+         rv = hole("Reinsurance_sum")
+      )
+      for (v in views) listen[[v]][[i]] <- werte[[v]]
+   }
+   if (progress) cat("\n")
+   out <- lapply(listen, function(lst) {
+      arr <- simplify2array(lst)
+      dimnames(arr)[[3L]] <- as.character(seed:(seed + n - 1L))
+      arr
+   })
+   spalten <- list(
+      claims = "Claim_payments",
+      annuities = c("Active_annuities_payments",
+                    "Future_annuities_payments"),
+      gross = c("Claim_payments", "Active_annuities_payments",
+                "Future_annuities_payments"),
+      rv = "Reinsurance_sum"
+   )
+   for (v in views) {
+      attr(out[[v]], "last_orig_year") <- config$last_orig_year
+      attr(out[[v]], "columns") <- spalten[[v]]
+      attr(out[[v]], "large_claims_list") <- case$large_claims_list
+   }
+   out
+}
+
+.m5_vignette_actual <- function(full_base, vignette_base, case,
+                                backtest_year) {
+   ids <- as.character(case$large_claims_list$Claim_id)
+   claims_data <- full_base$claims_data
+   actual_claims <- actual_payments_matrix(
+      claims_data, ids, backtest_year, columns = "Cl_payment_cal"
+   )
+   actual_annuities <- actual_payments_matrix(
+      claims_data, ids, backtest_year, columns = "An_payment_cal"
+   )
+   actual_gross <- actual_claims + actual_annuities
+   actual_rv <- matrix(
+      0, nrow = length(ids), ncol = 1L,
+      dimnames = list(ids, as.character(backtest_year))
+   )
+   if (!is.null(full_base$reinsurance)) {
+      future_actual <- matrix(
+         0, nrow = length(ids), ncol = 250L,
+         dimnames = list(ids,
+                         as.character(backtest_year:(backtest_year + 249L)))
+      )
+      future_actual[, 1L] <- actual_gross[, 1L]
+      xl_indices <- generate_xl_indices_per_claim(
+         claims_list = case$large_claims_list,
+         reinsurance = full_base$reinsurance,
+         indices = case$indices,
+         first_orig_year = vignette_base$first_orig_year,
+         last_orig_year = vignette_base$last_orig_year
+      )
+      actual_rv_future <- xl_cashflow(
+         future_payments = future_actual,
+         claims_list = case$large_claims_list,
+         history = case$history,
+         reinsurance = full_base$reinsurance,
+         indices = case$indices,
+         xl_indices_per_claim = xl_indices,
+         output = "future"
+      )
+      actual_rv <- actual_rv_future[, 1L, drop = FALSE]
+      rownames(actual_rv) <- ids
+      colnames(actual_rv) <- as.character(backtest_year)
+   }
+   list(claims = actual_claims, annuities = actual_annuities,
+        gross = actual_gross, rv = actual_rv)
+}
+
+sicr_tail_scenario_calibration <- function(base,
+                                           scenarios = NULL,
+                                           n = 10L,
+                                           seed = 12345L,
+                                           valuation_year = NULL,
+                                           levels = c(0.5, 0.9, 0.95),
+                                           views = c("claims", "annuities",
+                                                     "gross", "rv"),
+                                           groups = c("reserve_class",
+                                                      "origin_year",
+                                                      "dev_year"),
+                                           paid = NULL,
+                                           reserved = NULL,
+                                           benchmarks = NULL,
+                                           include_baseline = TRUE,
+                                           progress = FALSE) {
+   if (!is.list(base)) stop("base muss eine benannte Liste sein.", call. = FALSE)
+   n <- .m2_int_scalar(n, "n", min = 1L)
+   if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
+       !is.finite(seed)) {
+      stop("seed muss eine endliche Zahl sein.", call. = FALSE)
+   }
+   seed <- as.integer(seed)
+   if (!is.logical(progress) || length(progress) != 1L) {
+      stop("progress muss TRUE oder FALSE sein.", call. = FALSE)
+   }
+   if (!is.logical(include_baseline) || length(include_baseline) != 1L) {
+      stop("include_baseline muss TRUE oder FALSE sein.", call. = FALSE)
+   }
+   if (!is.character(views) || length(views) < 1L || anyDuplicated(views) ||
+       !all(views %in% c("claims", "annuities", "gross", "rv"))) {
+      stop("views muss eine Teilmenge von claims, annuities, gross, rv sein.",
+           call. = FALSE)
+   }
+   if (is.null(valuation_year)) {
+      last <- .m2_int_scalar(base$last_orig_year, "last_orig_year")
+      valuation_year <- last - 1L
+   }
+   valuation_year <- .m2_int_scalar(valuation_year, "valuation_year")
+   backtest_year <- valuation_year + 1L
+   if (xor(is.null(paid), is.null(reserved))) {
+      stop("paid und reserved muessen gemeinsam gesetzt oder NULL sein.",
+           call. = FALSE)
+   }
+   vignette_base <- .m5_vignette_base(base, valuation_year)
+   if (is.null(scenarios)) {
+      scenarios <- sicr_tail_scenario_grid(base)
+   }
+   if (!is.list(scenarios)) {
+      stop("scenarios muss eine benannte Liste von Overrides sein.",
+           call. = FALSE)
+   }
+   if (length(scenarios) &&
+       (is.null(names(scenarios)) || any(!nzchar(names(scenarios))))) {
+      stop("scenarios muss benannt sein.", call. = FALSE)
+   }
+   if (include_baseline && "baseline" %in% names(scenarios)) {
+      stop("'baseline' ist fuer include_baseline = TRUE reserviert.",
+           call. = FALSE)
+   }
+   if (include_baseline) scenarios <- c(list(baseline = list()), scenarios)
+   if (!length(scenarios)) {
+      stop("scenarios darf nicht leer sein.", call. = FALSE)
+   }
+   tail_names <- c("tail_form", "tail_shape", "tail_rate", "annuity_tail")
+   erlaubt <- c(.m2_config_fields(), tail_names)
+   if (length(scenarios)) {
+      for (nm in names(scenarios)) {
+         ov <- scenarios[[nm]]
+         if (!is.list(ov)) {
+            stop("overrides fuer '", nm, "' muessen eine Liste sein.",
+                 call. = FALSE)
+         }
+         if (length(ov)) {
+            if (is.null(names(ov)) || any(!nzchar(names(ov)))) {
+               stop("overrides fuer '", nm, "' muessen benannt sein.",
+                    call. = FALSE)
+            }
+            unbekannt <- setdiff(names(ov), erlaubt)
+            if (length(unbekannt)) {
+               stop("Unbekannte Parameter in overrides: ",
+                    paste(unbekannt, collapse = ", "), call. = FALSE)
+            }
+            if (any(c("claims_data", "first_orig_year", "last_orig_year") %in%
+                    names(ov))) {
+               stop("Szenario '", nm,
+                    "' darf Datenbasis und Bewertungsjahre im Backtest nicht aendern.",
+                    call. = FALSE)
+            }
+         }
+      }
+   }
+
+   baseline_case <- .m5_build_case(vignette_base, "linear", 1, 1)
+   actual <- .m5_vignette_actual(base, vignette_base, baseline_case,
+                                 backtest_year)
+
+   had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+   old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
+                                 inherits = FALSE) else NULL
+   on.exit({
+      if (had_seed) {
+         assign(".Random.seed", old_seed, envir = .GlobalEnv)
+      } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+         rm(".Random.seed", envir = .GlobalEnv)
+      }
+   }, add = TRUE)
+
+   start_time <- Sys.time()
+   zeilen <- list()
+   detail <- list()
+   for (i in seq_along(scenarios)) {
+      nm <- names(scenarios)[i]
+      ov <- scenarios[[nm]]
+      tail_form <- .m2_default(ov$tail_form, "linear")
+      tail_shape <- .m2_default(ov$tail_shape, 1)
+      tail_rate <- .m2_default(ov$tail_rate, 1)
+      annuity_tail <- .m5_check_annuity_tail(
+         .m2_default(ov$annuity_tail, "shared")
+      )
+      tail_opts <- .m5_check_tail(tail_form, tail_shape, tail_rate)
+      cfg_over <- ov[setdiff(names(ov), tail_names)]
+      merged <- .m2_merge_config(vignette_base, cfg_over)
+      case <- .m5_build_case(merged, tail_opts$form, tail_opts$shape,
+                             tail_opts$rate)
+      serien <- .m5_variant_series(case, merged, tail_opts, annuity_tail,
+                                   n = n, seed = seed, views = views,
+                                   progress = progress)
+      detail[[nm]] <- list()
+      for (view in views) {
+         cov <- distribution_coverage(
+            serien[[view]], actual[[view]],
+            levels = levels, groups = groups
+         )
+         detail[[nm]][[view]] <- cov
+         gesamt <- cov[cov$group == "overall", , drop = FALSE]
+         zeile <- cbind(
+            data.frame(scenario = nm, view = view,
+                       stringsAsFactors = FALSE),
+            gesamt[, setdiff(names(gesamt), c("group", "level")), drop = FALSE]
+         )
+         rownames(zeile) <- NULL
+         zeilen[[length(zeilen) + 1L]] <- zeile
+      }
+   }
+   coverage <- do.call(rbind, zeilen)
+   rownames(coverage) <- NULL
+   metric_cols <- c(
+      grep("^coverage_", names(coverage), value = TRUE),
+      "pit_mean", "crps_mean"
+   )
+   delta_cols <- paste0("delta_", metric_cols)
+   for (dc in delta_cols) coverage[[dc]] <- NA_real_
+   if (include_baseline) {
+      baseline <- coverage[coverage$scenario == "baseline", , drop = FALSE]
+      for (k in seq_len(nrow(coverage))) {
+         base_row <- baseline[baseline$view == coverage$view[k], ,
+                              drop = FALSE]
+         if (nrow(base_row) == 1L) {
+            for (m in metric_cols) {
+               coverage[[paste0("delta_", m)]][k] <-
+                  coverage[[m]][k] - base_row[[m]][1L]
+            }
+         }
+      }
+   }
+
+   ultimate <- NULL
+   if (!is.null(paid) && !is.null(reserved)) {
+      ultimate <- ultimate_backtest(paid, reserved, benchmarks = benchmarks)
+   }
+   attr(coverage, "n") <- as.integer(n)
+   attr(coverage, "seed_range") <- c(seed, seed + n - 1L)
+   attr(coverage, "valuation_year") <- as.integer(valuation_year)
+   attr(coverage, "backtest_year") <- as.integer(backtest_year)
+   attr(coverage, "levels") <- as.numeric(levels)
+   attr(coverage, "views") <- views
+   attr(coverage, "note") <- paste(
+      "M5-Szenarien im Vignettenbeispiel gegen Ist-Zahlungen des Folgejahres;",
+      "delta_* ist die Abweichung zur Baseline (paperkonform).",
+      "Keine Default-Aenderung ohne Validierung auf Realbestaenden."
+   )
+   list(
+      coverage = coverage,
+      coverage_detail = detail,
+      ultimate = ultimate,
+      ultimate_summary = if (!is.null(ultimate)) ultimate$summary else NULL,
+      valuation_year = as.integer(valuation_year),
+      backtest_year = as.integer(backtest_year),
+      n = as.integer(n),
+      seed = seed,
+      seed_range = c(seed, seed + n - 1L),
+      levels = as.numeric(levels),
+      views = views,
+      groups = groups,
+      overrides = scenarios,
+      elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
+                                             units = "secs"))
+   )
+}

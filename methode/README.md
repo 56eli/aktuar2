@@ -14,7 +14,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **erster Schritt umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Paketversionen/Drift-Hinweis offen | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft; offen: Schwellen kalibrieren/validieren und 3.2.7-Schätzung des Jahres des Großwerdens prüfen | `M4.R` |
-| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; offen: Kalibrierung von M/T/Tail-Form und Sterblichkeitstrend, Generationstafel | `M5.R` |
+| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; offen: Kalibrierung/Default-Entscheidung auf Realbeständen, Generationstafel | `M5.R` |
 | M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; offen: Kalibrierung auf Realbeständen, nichtparametrischer Bootstrap der Faktoren, Validierung mit M3 | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
@@ -512,6 +512,23 @@ Alt-Schäden aus `large_claims_list`/IBNR-Pools gewollt ist.
   `age_shift_longevity`/`age_shift_adverse` (`age_shift_delta = -/+2`) sowie
   `mortality_longevity`/`mortality_adverse` (`mortality_factor = 0.8`/`1.2`). Die Szenarien
   sind optionale Sensitivitäten; ohne Overrides bleibt alles wie in `sicr` 1.1.1.
+- **`sicr_tail_scenario_calibration(base, scenarios = NULL, n = 10, seed = 12345,
+  valuation_year = NULL, levels = c(0.5, 0.9, 0.95), views = c("claims", "annuities",
+  "gross", "rv"), groups = c("reserve_class", "origin_year", "dev_year"),
+  paid = NULL, reserved = NULL, benchmarks = NULL, include_baseline = TRUE, progress = FALSE)`**
+  wertet die M5-Szenarien im Vignettenbeispiel aus: `base` wird auf `valuation_year`
+  (Default `last_orig_year - 1`, im Beispiel 2022) gekürzt, Ist-Zahlungen des Folgejahres
+  (2023) werden wie in `skripte/methode_m3.R` aus `claims_data`, `An_payment_cal` und über
+  `xl_cashflow()` für den RV-Anteil gebildet; die Serien laufen wie dort ohne
+  Exposure/IBNR-Zeilen und werten die bekannten Schäden gegen die Ist-Zahlungen aus. Je Szenario laufen `sicr_series`-artige
+  Realisationen mit denselben gekoppelten Seeds `seed .. seed + n - 1` durch die
+  M5-Tail-/Sterblichkeits-/Rentenhülle (je Realisation eine `sicr()`-Ziehung für alle Sichten);
+  `distribution_coverage()` aus `M3.R` liefert Abdeckung, PIT und CRPS je Sicht sowie
+  `delta_*` gegen die Baseline. Optional wird `ultimate_backtest()` aus `M3.R` auf die
+  übergebenen historischen Dreiecke angewandt und als `ultimate`/`ultimate_summary`
+  mitgeführt; das Ultimate-Backtesting hängt nicht vom Szenario ab und dient als historischer
+  Abgleich. Defaults bleiben unverändert paperkonform; `coverage_detail` hält die vollen
+  Gruppentabellen. Der Sitzungs-Zufallsseed wird wiederhergestellt.
 
 Beispiel aus der Repo-Wurzel:
 
@@ -626,8 +643,50 @@ Datensatz erwartungsgemäß: die künftigen Renten steigen von 4.308.891 auf 5.0
 708.582 (+0,57 %) und der RV-Anteil sinkt leicht um 0,076 % relativ (rund 0,03
 Prozentpunkte); im `minimal`-
 Datensatz werden in den 5 Realisationen keine künftigen Renten gezogen, daher ist die
-Wirkung dort 0. Offen bleiben die Kalibrierung von M, T, Tail-Form und Sterblichkeitstrend
-auf Realbestände und eine Generationstafel.
+Wirkung dort 0.
+
+### Kalibrierungs-/Diagnoseauswertung (erster Schritt)
+
+Aufruf aus der Repo-Wurzel (Seed 12345, gekoppelte Realisationsseeds, Reservierung 2022, Ist
+2023, Benchmark 10 % illustrativ; R 4.3.3, sicr 1.1.1, 2026-12-15 UTC):
+
+```sh
+Rscript skripte/methode_m5_backtest.R minimal 5
+Rscript skripte/methode_m5_backtest.R full 2
+```
+
+Die Baseline-Abdeckung entspricht exakt der M3-Messung (kleine Abweichungen nur durch `n`);
+`delta_*` ist die Abweichung eines Szenarios von der paperkonformen Baseline. Auszug der
+Abweichungen (vollständige Tabellen unter
+`ergebnisse/methode_m5_backtest_coverage_<datensatz>.csv` und
+`ergebnisse/methode_m5_backtest_groups_<datensatz>.csv`):
+
+| Datensatz | n | Sicht | Baseline Abdeckung 50/90/95 % | PIT | CRPS | stärkste Δ CRPS gegen Baseline |
+|---|---:|---|---|---:|---:|---|
+| `minimal` | 5 | Schadenzahlungen | 0,733 / 0,733 / 0,733 | 0,533 | 11.191,1 | `M_high` −1.092,5; `M_low` −620,0; `tail_slow` +7,4 |
+| `minimal` | 5 | Renten | 0,867 / 0,867 / 0,867 | 0,567 | 279,5 | keine (alle 0,0) |
+| `minimal` | 5 | brutto | 0,667 / 0,667 / 0,667 | 0,560 | 11.418,9 | `M_high` −1.092,5; `M_low` −671,6; `tail_fast` +6,9 |
+| `minimal` | 5 | RV-Anteil | 0,800 / 0,800 / 0,800 | 0,373 | 1.287,8 | `M_high` +113,1; `M_low` +27,9; `T_low` −12,7 |
+| `full` | 2 | Schadenzahlungen | 0,550 / 0,595 / 0,600 | 0,501 | 13.140,4 | `M_high` −291,3; `T_low` −257,1; `tail_fast` +676,8 |
+| `full` | 2 | Renten | 0,874 / 0,875 / 0,875 | 0,491 | 664,9 | `M_low` −7,0; `M_high` −2,9; `annuity_tail_separate` +0,4 |
+| `full` | 2 | brutto | 0,524 / 0,568 / 0,574 | 0,494 | 13.462,0 | `M_high` −308,3; `T_low` −248,5; `tail_fast` +665,3 |
+| `full` | 2 | RV-Anteil | 0,543 / 0,546 / 0,548 | 0,335 | 3.791,0 | `M_high` −222,5; `T_low` −56,1; `M_low` +302,4 |
+
+Das historische Ultimate-Backtesting auf den Beispieldreiecken bleibt unverändert zum
+M3-Befund (`claims`: Mittel 0,363, 33/34 Jahre über Benchmark 10 %, 0 über eigener Historie;
+`annuities`: Mittel 0,101, 8/29 über Benchmark, 3 über eigener Historie; Datei
+`ergebnisse/methode_m5_backtest_ultimate_<datensatz>.csv`). Es ist szenariounabhängig, weil die
+Dreiecke historische Ist-/Reservewerte enthalten; die szenarioabhängige Evidenz liefert die
+Verteilungsabdeckung im Vignettenbeispiel. Die Abweichungen sind klein und nicht einheitlich:
+`M_high`/`T_low` verbessern die CRPS der Schadenzahlungen leicht, `tail_fast` verschlechtert
+sie im `full`-Beispiel; die Abdeckung selbst ändert sich kaum, die PIT-Werte bleiben um 0,5
+bzw. beim RV-Anteil um 0,33–0,38. Der einjährige Horizont (2023) erfasst Sterblichkeits- und
+Age-Shift-Szenarien sowie die getrennte Renten-Tail-Behandlung kaum (in der Tabelle 0,0 bzw.
+kleine Änderungen), obwohl ihre langfristige Best-Estimate-Wirkung in der M5-Szenariotabelle
+sichtbar ist; für deren Kalibrierung braucht es mehrere Horizonte und Realbestände. Daher wird
+kein Default geändert: M, T, Tail-Form, gemeinsamer Renten-Tail-Faktor und unveränderte
+Sterbetafel bleiben paperkonform; offen bleiben die Kalibrierung auf Realbeständen, eine
+Mehrjahres-/Nachlaufdiagnose und die Generationstafel.
 
 ## M6 — Spätgroßschadenzahlen stochastisch modellieren
 
@@ -847,7 +906,10 @@ und die Wirkung der gruppierten Pools im Beispiel.
 Grenzen, nichtlineare Formen), `stress_mortality()`, den vollständigen Renten-Nachlauf-Beleg
 samt optionaler Variante `annuity_tail = "none"` (getrennte Renten-Komponente, Schadenzahlung
 und nichtlineare Tail-Form unverändert), die Gleichheit der linearen Szenario-Hülle mit
-`sicr_scenario_run()` sowie Szenario-Raster, Seed-Kopplung und Tornados. `tests/methode/test-M6.R` prüft `ibnr_count_model()` (Erwartungsmatrix
+`sicr_scenario_run()` sowie Szenario-Raster, Seed-Kopplung und Tornados; für
+`sicr_tail_scenario_calibration()` prüft es die Sichten/Delta-Spalten gegen Baseline,
+die Übereinstimmung der linearen Serie mit `sicr_series()`, die Einbindung von
+`ultimate_backtest()`, die Wirkung eines starken Overrides und die Eingabeprüfungen. `tests/methode/test-M6.R` prüft `ibnr_count_model()` (Erwartungsmatrix
 und deterministische Rundung aus `sicr`, Unabhängigkeit von der Exposure-Reihenfolge,
 Überdispersionskennzahlen und Methodenwahl Poissons/Negativ-Binomial/deterministisch,
 Eingabeprüfungen und Rückfall auf deterministisch bei zu wenigen Zellen), die optionalen

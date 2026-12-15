@@ -437,3 +437,154 @@ test_that("M5: sicr_tail_scenarios() und Szenario-Raster M/T/Tail/Sterblichkeit"
    ohne$age_shift <- NULL
    expect_error(sicr_tail_scenario_grid(ohne), "Sterblichkeit")
 })
+
+test_that("M5: Kalibrierungsauswertung vergleicht Szenarien mit M3-Diagnosen", {
+   base <- baue_m5_base()
+   vb <- .m5_vignette_base(base, 2022L)
+   case <- .m5_build_case(vb, "linear", 1, 1)
+   szenarien <- list(
+      tail_fast = list(tail_form = "power", tail_shape = 2),
+      annuity_none = list(annuity_tail = "none"),
+      early_tail = list(start_of_tail = 5L, end_of_tail = 10L)
+   )
+
+   jahre <- 2020:2022
+   paid <- matrix(0, 3, 3, dimnames = list(as.character(jahre),
+                                           as.character(jahre)))
+   reserved <- paid
+   paid["2020", ] <- c(100, 50, 25)
+   reserved["2020", ] <- c(300, 200, 100)
+   paid["2021", ] <- c(0, 80, 40)
+   reserved["2021", ] <- c(0, 240, 120)
+   paid["2022", ] <- c(0, 0, 60)
+   reserved["2022", ] <- c(0, 0, 180)
+
+   set.seed(999)
+   vorher <- .Random.seed
+   res <- sicr_tail_scenario_calibration(
+      base, scenarios = szenarien, n = 2L, seed = 12345L,
+      valuation_year = 2022L,
+      paid = paid, reserved = reserved, benchmarks = 0.10
+   )
+   expect_equal(.Random.seed, vorher)
+
+   expect_true(is.list(res))
+   expect_equal(res$valuation_year, 2022L)
+   expect_equal(res$backtest_year, 2023L)
+   expect_equal(res$seed_range, c(12345L, 12346L))
+   expect_equal(names(res$overrides),
+                c("baseline", "tail_fast", "annuity_none", "early_tail"))
+   cov <- res$coverage
+   expect_equal(unique(cov$scenario),
+                c("baseline", "tail_fast", "annuity_none", "early_tail"))
+   expect_equal(unique(cov$view),
+                c("claims", "annuities", "gross", "rv"))
+   expect_equal(nrow(cov), 16L)
+   expect_true(all(c("coverage_50", "coverage_90", "coverage_95",
+                     "pit_mean", "crps_mean", "delta_crps_mean") %in%
+                      names(cov)))
+   expect_equal(unique(cov$n_cells), NROW(case$large_claims_list))
+   expect_equal(unique(cov$n_claims), NROW(case$large_claims_list))
+   expect_true(all(res$coverage_detail$baseline$claims$group ==
+                      "reserve_class" |
+                      res$coverage_detail$baseline$claims$group ==
+                      "origin_year" |
+                      res$coverage_detail$baseline$claims$group ==
+                      "dev_year" |
+                      res$coverage_detail$baseline$claims$group == "overall"))
+   basis <- cov[cov$scenario == "baseline", , drop = FALSE]
+   expect_true(all(basis$delta_crps_mean == 0))
+   expect_true(all(basis$delta_coverage_50 == 0))
+   for (s in c("tail_fast", "annuity_none", "early_tail")) {
+      for (v in res$views) {
+         z <- cov[cov$scenario == s & cov$view == v, , drop = FALSE]
+         b <- cov[cov$scenario == "baseline" & cov$view == v, ,
+                  drop = FALSE]
+         expect_equal(z$delta_coverage_95,
+                      z$coverage_95 - b$coverage_95)
+         expect_equal(z$delta_pit_mean,
+                      z$pit_mean - b$pit_mean)
+         expect_equal(z$delta_crps_mean,
+                      z$crps_mean - b$crps_mean)
+      }
+   }
+
+   # Ein starkes Override veraendert die Abdeckung nachweisbar; der Default
+   # bleibt unveraendert.
+   frueh <- cov[cov$scenario == "early_tail" & cov$view == "claims", ,
+                drop = FALSE]
+   basis_claims <- cov[cov$scenario == "baseline" & cov$view == "claims", ,
+                       drop = FALSE]
+   expect_false(isTRUE(all.equal(frueh$crps_mean,
+                                 basis_claims$crps_mean)))
+   expect_false(isTRUE(all.equal(frueh$coverage_50,
+                                 basis_claims$coverage_50)))
+
+   expect_equal(res$ultimate$summary,
+                ultimate_backtest(paid, reserved, benchmarks = 0.10)$summary)
+   expect_equal(res$ultimate_summary, res$ultimate$summary)
+   expect_match(attr(res$ultimate, "benchmark_origin"), "Feuer, Sach")
+
+   # Linearer Default der Szenario-Serie stimmt mit sicr_series() ueberein.
+   serien <- .m5_variant_series(
+      case, vb, list(form = "linear", shape = 1, rate = 1), "shared",
+      n = 1L, seed = 77L, views = c("claims", "annuities", "gross", "rv")
+   )
+   gemeinsam <- list(
+      n = 1L, large_claims_list = case$large_claims_list,
+      first_orig_year = vb$first_orig_year,
+      last_orig_year = vb$last_orig_year,
+      pools = case$pools, indices = case$indices, history = case$history,
+      exposure = NULL, years_for_ibnr_pools = NULL,
+      active_annuities = vb$active_annuities,
+      age_shift = vb$age_shift, mortality = vb$mortality,
+      reinsurance = vb$reinsurance, seed = 77L, progress = FALSE
+   )
+   direkt_claims <- do.call(sicr_series,
+                            c(gemeinsam, list(columns = "Claim_payments")))
+   direkt_ann <- do.call(
+      sicr_series,
+      c(gemeinsam,
+        list(columns = c("Active_annuities_payments",
+                         "Future_annuities_payments")))
+   )
+   direkt_rv <- do.call(sicr_series,
+                        c(gemeinsam, list(columns = "Reinsurance_sum")))
+   expect_equal(serien$claims, direkt_claims)
+   expect_equal(serien$annuities, direkt_ann)
+   expect_equal(serien$rv, direkt_rv)
+   expect_equal(dim(serien$gross), dim(serien$claims))
+   expect_equal(as.numeric(serien$gross),
+                as.numeric(serien$claims + serien$annuities))
+
+   # Ohne Baseline bleiben die Delta-Spalten NA; Eingaben werden geprueft.
+   ohne <- sicr_tail_scenario_calibration(
+      base, scenarios = list(tail_fast = list(tail_form = "power")),
+      n = 1L, seed = 3L, valuation_year = 2022L, views = "claims",
+      include_baseline = FALSE
+   )
+   expect_equal(nrow(ohne$coverage), 1L)
+   expect_true(all(is.na(ohne$coverage$delta_crps_mean)))
+   expect_null(ohne$ultimate)
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(), include_baseline = FALSE
+   ), "leer")
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(baseline = list())
+   ), "reserviert")
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(x = list(last_orig_year = 2020L))
+   ), "Bewertungsjahre")
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(x = list(unbekannt = 1))
+   ), "Unbekannte")
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(x = list()), valuation_year = 2023L
+   ), "last_orig_year")
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(x = list()), views = "foo"
+   ), "views")
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(x = list()), paid = paid
+   ), "gemeinsam")
+})
