@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 119 `test_that`-Blöcke mit 1377 `expect_`-Aufrufen, alle
+- **Belege:** 121 `test_that`-Blöcke mit 1414 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,11 +252,11 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 119 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 121 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 37 in `tests/methode/`; sie enthalten
-zusammen 1377 `expect_`-Aufrufe (148 + 82 + 51 + 92 + 130 + 163 + 151 +
+und Validierungstests) und 39 in `tests/methode/`; sie enthalten
+zusammen 1414 `expect_`-Aufrufe (148 + 82 + 51 + 92 + 130 + 163 + 188 +
 290 + 270); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler
 gegen Original, Korrektur und Mutant geprüft (Original grün, Korrektur
 rot, Mutant rot). Die Nachprüfung wiederholte das mit eigenen Mutanten
@@ -419,8 +419,9 @@ Parameterdiagnostik, Szenario-/Tornado-Hülle) in
 [`methode/M2.R`](../methode/M2.R), M3 (Ultimate-Backtesting,
 Kalibrierung aus eigener Historie, Verteilungsabdeckung) in
 [`methode/M3.R`](../methode/M3.R), M4 (Poolstabilität mit gebündelten
-IBNR-Pools sowie Pretail-/Nachlaufklassen, Mindestpoolgröße und Prüfung
-gekürzter Historien) in [`methode/M4.R`](../methode/M4.R) und M5
+IBNR-Pools sowie Pretail-/Nachlaufklassen, Mindestpoolgröße und Schätzung
+des Jahres des Großwerdens aus vollständigen Jahrgängen) in
+[`methode/M4.R`](../methode/M4.R) und M5
 (Nachlauf, Renten-Nachlauf mit belegtem Verdacht und optionaler
 getrennter Renten-Sensitivität, nichtlineare Tail-Form optional,
 M/T-/Sterblichkeits-/Generationstafel-Szenarien,

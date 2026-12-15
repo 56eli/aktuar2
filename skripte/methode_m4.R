@@ -5,8 +5,9 @@
 #   Rscript skripte/methode_m4.R [minimal|full] [n]
 # Vergleicht die unveraenderten IBNR-Pools mit gruppierten Varianten
 # (group_from, min_pool_size), schreibt Poolgroessen und Wirkung auf Best
-# Estimate/Verteilung nach ergebnisse/ und prueft den Beitrag gekuerzter
-# Historien nach 3.2.7.
+# Estimate/Verteilung nach ergebnisse/, schaetzt das Jahr des Grosswerdens
+# aus den vollen Jahrgaengen (3.2.7) und prueft den Beitrag gekuerzter
+# Historien.
 suppressPackageStartupMessages(library(sicr))
 args <- commandArgs(trailingOnly = TRUE)
 datensatz <- if (length(args) >= 1L) args[[1L]] else "minimal"
@@ -251,6 +252,111 @@ for (nm in names(varianten)) {
    )
 }
 
+# 3.2.7: Jahr des Grosswerdens aus den vollstaendigen Jahrgaengen schaetzen
+# und die Wirkung der geschaetzten Large_since fuer gekuerzte Historien messen.
+growth_data <- prepare_data_growing_large(
+   claims_data = base$claims_data,
+   indices = fall$indices,
+   threshold = base$threshold,
+   first_orig_year = first_orig_year,
+   last_orig_year = last_orig_year,
+   reserve_classes = reserve_classes,
+   pool_of_annuities = pool_annuities,
+   method = "median"
+)
+growth_est <- attr(growth_data, "growing_large_estimate")
+growth_pools <- sicr::generate_pools(
+   extended_claims_data = growth_data,
+   reserve_classes = reserve_classes,
+   years_for_pools = base$years_for_pools,
+   start_of_tail = base$start_of_tail,
+   end_of_tail = base$end_of_tail,
+   lower_outlier_limit = base$lower_outlier_limit,
+   upper_outlier_limit = base$upper_outlier_limit,
+   pool_of_annuities = pool_annuities
+)
+growth_lcl <- sicr::generate_claims_list(growth_data, first_orig_year,
+                                         last_orig_year)
+growth_history <- sicr::generate_history_per_claim(
+   growth_data, "Cl_payment_cal", first_orig_year, last_orig_year
+)
+zeit_growth <- system.time({
+   growth_realisierungen <- lapply(seq_len(n), function(i) {
+      sim <- sicr_pool_stability(
+         n = 1L,
+         large_claims_list = growth_lcl,
+         first_orig_year = first_orig_year,
+         last_orig_year = last_orig_year,
+         pools = growth_pools,
+         indices = fall$indices,
+         history = growth_history,
+         exposure = exposure_xmpl,
+         years_for_ibnr_pools = base$years_for_ibnr_pools,
+         active_annuities = active_annuities,
+         age_shift = age_shift_xmpl,
+         mortality = mortality_xmpl,
+         reinsurance = reinsurance_xmpl,
+         seed = 12345L + i - 1L,
+         progress = FALSE,
+         summary = FALSE,
+         detailed_export = FALSE
+      )
+      ibnr_rows <- seq.int(NROW(growth_lcl) + 1L, dim(sim)[1L])
+      gross <- sum(sim[, , "Gross_sum"])
+      ceded <- sum(sim[, , "Reinsurance_sum"])
+      list(gross = gross,
+           ibnr = sum(sim[ibnr_rows, , "Gross_sum"]),
+           ceded = ceded,
+           net = gross - ceded)
+   })
+})
+growth_ergebnis <- data.frame(
+   gross = vapply(growth_realisierungen, `[[`, numeric(1), "gross"),
+   ibnr = vapply(growth_realisierungen, `[[`, numeric(1), "ibnr"),
+   ceded = vapply(growth_realisierungen, `[[`, numeric(1), "ceded"),
+   net = vapply(growth_realisierungen, `[[`, numeric(1), "net")
+)
+growth_gs <- risikokennzahlen(growth_ergebnis$gross)
+growth_ib <- risikokennzahlen(growth_ergebnis$ibnr)
+growth_ns <- risikokennzahlen(growth_ergebnis$net)
+effekt_tabellen[["estimate_growing_large_median"]] <- data.frame(
+   variant = "estimate_growing_large_median",
+   group_from = NA_integer_,
+   min_pool_size = NA_integer_,
+   min_pretail_tail_pool_size = NA_integer_,
+   n = n,
+   gross_mean = growth_gs[["mean"]],
+   gross_sd = growth_gs[["sd"]],
+   gross_var = growth_gs[["var"]],
+   gross_tvar = growth_gs[["tvar"]],
+   ibnr_mean = growth_ib[["mean"]],
+   net_mean = growth_ns[["mean"]],
+   net_var = growth_ns[["var"]],
+   net_tvar = growth_ns[["tvar"]],
+   elapsed_seconds = zeit_growth[["elapsed"]],
+   stringsAsFactors = FALSE
+)
+growth_table <- data.frame(
+   datensatz = datensatz,
+   first_orig_year = first_orig_year,
+   method = growth_est$method,
+   estimate = growth_est$estimate,
+   estimate_mean_rounded = as.integer(floor(growth_est$mean + 0.5)),
+   estimate_mode = growth_est$mode,
+   n_claims_full_history = growth_est$n_claims,
+   mean = growth_est$mean,
+   median = growth_est$median,
+   mode = growth_est$mode,
+   min = growth_est$min,
+   max = growth_est$max,
+   n_claims_short_history = length(unique(
+      growth_data$Claim_id[growth_data$Origin_year < first_orig_year]
+   )),
+   n_rows_short_history = sum(growth_data$Origin_year < first_orig_year),
+   stringsAsFactors = FALSE
+)
+growth_distribution <- cbind(datensatz = datensatz, growth_est$distribution)
+
 pool_gruppen <- do.call(rbind, pool_tabellen[!grepl("_summary$", names(pool_tabellen))])
 rownames(pool_gruppen) <- NULL
 pool_uebersicht <- do.call(rbind, pool_tabellen[grepl("_summary$", names(pool_tabellen))])
@@ -290,6 +396,12 @@ write.csv(effekt,
           row.names = FALSE)
 write.csv(side_uebersicht,
           file.path("ergebnisse", paste0("methode_m4_side_summary_", datensatz, ".csv")),
+          row.names = FALSE)
+write.csv(growth_table,
+          file.path("ergebnisse", paste0("methode_m4_growing_large_", datensatz, ".csv")),
+          row.names = FALSE)
+write.csv(growth_distribution,
+          file.path("ergebnisse", paste0("methode_m4_growing_large_distribution_", datensatz, ".csv")),
           row.names = FALSE)
 
 # Gekuerzte Historien nach 3.2.7: Alt-Schaeden mit Origin_year vor
@@ -332,6 +444,10 @@ cat("Wirkung auf Best Estimate und Verteilung:\n")
 print(effekt[, c("variant", "gross_mean", "ibnr_mean", "gross_sd",
                  "gross_var", "gross_tvar", "net_mean", "net_var")],
       row.names = FALSE)
+cat("Schaetzung Jahres des Grosswerdens aus vollen Jahrgaengen (3.2.7):\n")
+print(growth_table, row.names = FALSE)
+cat("Verteilung der vollen Jahrgaenge:\n")
+print(growth_est$distribution, row.names = FALSE)
 cat("Gekuerzte Historien (3.2.7):\n")
 print(geschichte, row.names = FALSE)
 cat("Vollstaendige Tabellen unter ergebnisse/methode_m4_*_", datensatz,

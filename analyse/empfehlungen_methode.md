@@ -43,13 +43,15 @@ M1 gehen über den Bericht hinaus.
   Versionssätze mit Drift-Hinweis ist mit `sicr_tail_scenario_timeseries()` in
   [`methode/M5.R`](../methode/M5.R) umgesetzt; offen bleibt die Kalibrierung auf reale
   Bestände und die Festlegung von Statistik/Fenster.
-- **M4 (Schritte 1–2):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
+- **M4 (Schritte 1–2 + 3.2.7-Schätzung):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
   IBNR-Abwicklungsjahre (`group_from`) und dünner Pools (`min_pool_size`) mit Anfalljahrsgrenze,
   Bündelung dünner Pretail-Zellen entlang Abwicklungsjahren und dünner Nachlaufklassen entlang
   Reserveklassen (`pretail_tail_pool_groups()`, `min_pretail_tail_pool_size`), dünne Hülle um
-  `sicr()`, Messung der Wirkung auf Poolgrößen, Best Estimate und Verteilung sowie Prüfung
-  gekürzter Historien nach 3.2.7 in [`methode/README.md`](../methode/README.md). Offen:
-  Kalibrierung/Validierung der Schwellen mit M3 und 3.2.7-Schätzung des Jahres des Großwerdens.
+  `sicr()`, Messung der Wirkung auf Poolgrößen, Best Estimate und Verteilung sowie Schätzung des
+  Jahres des Großwerdens aus den vollständigen Jahrgängen als optionale Hülle
+  (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`) in
+  [`methode/README.md`](../methode/README.md). Offen: Kalibrierung/Validierung der Schwellen und
+  des Schätzers auf Realbeständen.
 - **M5 (erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel):** umgesetzt
   in [`methode/M5.R`](../methode/M5.R):
   lineare Paper-Tailform als Default plus optionale Power-/Exponential-Formen, Szenario-Hülle für
@@ -245,7 +247,8 @@ zeigen; danach die Historien-Erweiterung nach 3.2.7 prüfen.
 **Grenzen.** Bündeln und Shrinkage verändern die Homogenität der Pools; der Gewinn muss gegen
 mögliche Verzerrung durch Backtesting und Sensitivität abgewogen werden.
 
-**Stand.** Die ersten beiden Schritte sind in [`methode/M4.R`](../methode/M4.R) umgesetzt:
+**Stand.** Die ersten beiden Schritte und die 3.2.7-Schätzung des Jahres des Großwerdens sind in
+[`methode/M4.R`](../methode/M4.R) umgesetzt:
 `ibnr_pool_groups()` bündelt IBNR-Pools optional über `group_from` (späte Abwicklungsjahre) und
 `min_pool_size` (dünne Gruppen mit Nachbarn) und berücksichtigt dabei die Anfalljahresgrenze von
 `sample_ibnr()`; `pretail_tail_pool_groups()` bündelt dünne Pretail-Zellen innerhalb der
@@ -253,9 +256,12 @@ Reserveklasse entlang Abwicklungsjahren und dünne Nachlaufklassen entlang benac
 Reserveklassen, entfernt Dummy-Nullzeilen aus Gruppen mit echten Zeilen und behält nur für ganz
 leere Gruppen eine Dummy-Zeile; `sicr_pool_stability()` ist die dünne Hülle um `sicr()` (mit
 `min_pool_size`/`group_from` für IBNR und `min_pretail_tail_pool_size` für Pretail/Nachlauf).
-Beispiel- und Messlauf sowie die Prüfung gekürzter Historien nach 3.2.7 stehen in
+`estimate_year_of_growing_large()` schätzt das Jahr des Großwerdens (Default Median, alternativ
+Mittel oder Modus) aus den Großschäden mit voller Historie, und `prepare_data_growing_large()` ist
+die optionale Hülle um `sicr::prepare_data()`, die diese Schätzung für die gekürzte Historie
+einspeist, ohne volle Jahrgänge oder `sicr` zu verändern. Beispiel- und Messlauf stehen in
 [`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung/Validierung der
-Schwellen mit M3, die 3.2.7-Schätzung des Jahres des Großwerdens aus vollständigen Jahrgängen und
+Schwellen und des Schätzers auf Realbeständen (inklusive rechtszensierter junger Jahrgänge) und
 die Klärung des Ausschlusses der Alt-Schäden aus `large_claims_list`/IBNR-Pools.
 
 ### M5 — Nachlauf kalibrieren, Renten-Nachlauf trennen, Langlebigkeit stressen

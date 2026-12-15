@@ -399,3 +399,121 @@ test_that("M4: pretail_tail_pool_groups() buendelt duenne Pretail-/Nachlaufklass
    expect_error(pretail_tail_pool_groups(pools, min_pool_size = NA),
                 "min_pool_size")
 })
+
+test_that("M4: estimate_year_of_growing_large() schaetzt aus vollen Jahrgaengen", {
+   df <- data.frame(
+      Claim_id = c("A", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J",
+                   "K"),
+      Origin_year = c(2012, 2012, 2012, 2012, 2012, 2012, 2012, 2013, 2013,
+                      2011, 2010, 2012),
+      Dev_year_of_growing_large = c(1, 1, 1, 1, 1, 2, 2, 9, 9, 5, 5, NA),
+      stringsAsFactors = FALSE
+   )
+   med <- estimate_year_of_growing_large(df, 2012L, method = "median")
+   expect_equal(names(med),
+                c("estimate", "method", "n_claims", "mean", "median", "mode",
+                  "min", "max", "distribution"))
+   expect_equal(med$estimate, 2L)
+   expect_equal(med$method, "median")
+   expect_equal(med$n_claims, 8L)
+   expect_equal(med$mean, 26 / 8)
+   expect_equal(med$median, 1.5)
+   expect_equal(med$mode, 1L)
+   expect_equal(med$min, 1L)
+   expect_equal(med$max, 9L)
+   expect_equal(med$distribution$dev_year, c(1L, 2L, 9L))
+   expect_equal(med$distribution$n, c(4L, 2L, 2L))
+   expect_equal(med$distribution$share, c(0.5, 0.25, 0.25))
+
+   expect_equal(estimate_year_of_growing_large(df, 2012L, "mean")$estimate,
+                3L)
+   expect_equal(estimate_year_of_growing_large(df, 2012L, "mode")$estimate,
+                1L)
+
+   expect_error(estimate_year_of_growing_large(list(), 2012L),
+                "data.frame")
+   expect_error(estimate_year_of_growing_large(df[, "Origin_year", drop = FALSE],
+                                               2012L),
+                "fehlt")
+   expect_error(estimate_year_of_growing_large(df, 2012L, method = "foo"),
+                "arg")
+   expect_error(estimate_year_of_growing_large(df, "2012"),
+                "ganze Zahl")
+   expect_error(estimate_year_of_growing_large(df[df$Origin_year < 2012L, ],
+                                               2012L),
+                "voller Historie")
+})
+
+test_that("M4: prepare_data_growing_large() nutzt die Schaetzung fuer gekuerzte Historien", {
+   args <- list(
+      claims_data = minimal_claims_data_xmpl,
+      indices = add_transition_factor(
+         expand_historic_indices(historic_indices_xmpl,
+                                 first_orig_year = 1989L,
+                                 last_orig_year = 2023L,
+                                 index_gross_future = 0.03,
+                                 index_re_future = 0.02),
+         index_year = 2022L
+      ),
+      threshold = 400000,
+      first_orig_year = 1989L,
+      last_orig_year = 2023L,
+      reserve_classes = c(1, 200001, 400001, 700001, 1400001),
+      pool_of_annuities = minimal_pool_of_annuities_xmpl
+   )
+   basis <- do.call(sicr::prepare_data,
+                    c(args, list(expected_year_of_growing_large = 3L)))
+   est_data <- do.call(prepare_data_growing_large,
+                       c(args, list(method = "median")))
+   info <- attr(est_data, "growing_large_estimate")
+   expect_equal(info$estimate, 2L)
+   expect_equal(info$n_claims, 15L)
+   expect_equal(info$mean, 4.26666666666667, tolerance = 1e-6)
+   expect_equal(info$median, 2)
+   expect_equal(info$mode, 1L)
+   expect_equal(info$distribution$dev_year, c(1L, 2L, 4L, 5L, 8L, 26L))
+   expect_equal(info$distribution$n, c(5L, 4L, 3L, 1L, 1L, 1L))
+   expect_equal(attr(est_data, "expected_year_of_growing_large"), 2L)
+
+   spalten <- c("Claim_id", "Origin_year", "Calendar_year", "Large_since",
+                "Dev_year_of_growing_large", "Dev_year_since_large")
+   expect_equal(est_data[est_data$Origin_year >= 1989L, spalten],
+                basis[basis$Origin_year >= 1989L, spalten])
+   kurz <- est_data$Origin_year < 1989L
+   expect_true(all(est_data$Large_since[kurz] ==
+                      est_data$Origin_year[kurz] + 1L))
+   expect_true(all(est_data$Dev_year_of_growing_large[kurz] == 2L))
+   expect_equal(sum(est_data$Dev_year_of_growing_large[kurz] !=
+                       basis$Dev_year_of_growing_large[kurz]), sum(kurz))
+
+   mean_data <- do.call(prepare_data_growing_large,
+                        c(args, list(method = "mean")))
+   expect_equal(attr(mean_data, "growing_large_estimate")$estimate, 4L)
+   mode_data <- do.call(prepare_data_growing_large,
+                        c(args, list(method = "mode")))
+   expect_equal(attr(mode_data, "growing_large_estimate")$estimate, 1L)
+
+   pools_args <- list(
+      reserve_classes = args$reserve_classes,
+      years_for_pools = 2014:2023,
+      start_of_tail = 17,
+      end_of_tail = 50,
+      lower_outlier_limit = -Inf,
+      upper_outlier_limit = Inf,
+      pool_of_annuities = args$pool_of_annuities
+   )
+   pools_basis <- do.call(
+      sicr::generate_pools,
+      c(list(extended_claims_data = basis), pools_args)
+   )
+   pools_est <- do.call(
+      sicr::generate_pools,
+      c(list(extended_claims_data = est_data), pools_args)
+   )
+   expect_equal(attr(pools_est, "threshold"), attr(pools_basis, "threshold"))
+   expect_equal(pools_basis[[1L]], pools_est[[1L]])
+   expect_false(identical(pools_basis[[2L]], pools_est[[2L]]))
+   expect_error(do.call(prepare_data_growing_large,
+                        c(args, list(method = "foo"))),
+                "arg")
+})
