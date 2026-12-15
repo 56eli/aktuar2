@@ -8,12 +8,17 @@
 # bei Wahrscheinlichkeit 1, damit die Eingaben gueltig bleiben).
 # sicr_tail_scenario_run(), sicr_tail_scenarios() und
 # sicr_tail_scenario_grid() bilden eine Szenario-Huelle um sicr() fuer M/T,
-# Tail-Form und Sterblichkeitstrend. Realisationen laufen mit denselben
-# gekoppelten Seeds (seed .. seed + n - 1); Defaults bleiben paperkonform
-# (lineare Nachlaufform, unveraenderte Sterbetafel/Altersverschiebung).
+# Tail-Form, Renten-Nachlauf und Sterblichkeitstrend. Realisationen laufen mit
+# denselben gekoppelten Seeds (seed .. seed + n - 1); Defaults bleiben paperkonform
+# (lineare Nachlaufform, gemeinsamer Tail-Faktor fuer Schaeden und Renten,
+# unveraenderte Sterbetafel/Altersverschiebung).
 # Die Huelle aendert weder das Paket-Namespace noch sicr()-Quelltext; fuer
 # nichtlineare Formen werden sicr() und generate_pools() in einer lokalen
-# Kind-Umgebung mit einem angepassten tail_factor aufgerufen.
+# Kind-Umgebung mit einem angepassten tail_factor aufgerufen. Fuer
+# annuity_tail = "none" wird nur in einer lokalen Kopie von sicr() die
+# Multiplikation der kuenftigen Rentenzahlungen mit dem Schadentail-Faktor durch
+# annuity_tail_factor() (Rueckgabe 1) ersetzt; Schadenzahlungen und Pools bleiben
+# unveraendert.
 
 if (!exists("sicr_scenario_build", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M2.R"))
@@ -56,6 +61,71 @@ if (!exists("sicr_scenario_build", mode = "function")) {
    tail_form == "linear" ||
       (tail_form == "power" && tail_shape == 1) ||
       (tail_form == "exponential" && abs(tail_rate) < 1e-8)
+}
+
+.m5_check_annuity_tail <- function(annuity_tail) {
+   if (!is.character(annuity_tail) || length(annuity_tail) != 1L ||
+       is.na(annuity_tail) ||
+       !(annuity_tail %in% c("shared", "none"))) {
+      stop("annuity_tail muss 'shared' oder 'none' sein.", call. = FALSE)
+   }
+   annuity_tail
+}
+
+# Ersetzt in einer lokalen Kopie von sicr() nur den Tail-Faktor-Aufruf der
+# kuenftigen Rentenzahlungen (dev_year aus large_claims_list$Dev_year_since_large)
+# durch annuity_tail_factor(); der Tail-Faktor der Schadenzahlungen und Pools
+# bleibt unberuehrt.
+.m5_patch_annuity_tail <- function(fun) {
+   treffer <- 0L
+   walk <- function(expr) {
+      if (is.call(expr)) {
+         if (is.name(expr[[1L]]) &&
+             identical(as.character(expr[[1L]]), "tail_factor") &&
+             !is.null(names(expr)) && "dev_year" %in% names(expr) &&
+             any(grepl("Dev_year_since_large", deparse(expr$dev_year)))) {
+            treffer <<- treffer + 1L
+            expr[[1L]] <- as.name("annuity_tail_factor")
+            return(expr)
+         }
+         if (length(expr) > 1L) {
+            for (i in seq.int(2L, length(expr))) {
+               if (!is.null(expr[[i]])) expr[[i]] <- walk(expr[[i]])
+            }
+         }
+      }
+      expr
+   }
+   body(fun) <- walk(body(fun))
+   if (treffer != 1L) {
+      stop("sicr()-Quelltext passt nicht zur erwarteten Renten-Tail-Stelle (",
+           treffer, " Treffer).", call. = FALSE)
+   }
+   fun
+}
+
+.m5_make_sicr <- function(tail_opts, annuity_tail) {
+   lauf <- sicr::sicr
+   nichtlinear <- !.m5_is_linear_tail(tail_opts$form, tail_opts$shape,
+                                      tail_opts$rate)
+   if (annuity_tail == "none") {
+      lauf <- .m5_patch_annuity_tail(lauf)
+   }
+   if (nichtlinear || annuity_tail != "shared") {
+      env <- new.env(parent = asNamespace("sicr"))
+      if (nichtlinear) {
+         env$tail_factor <- .m5_tail_fun(tail_opts$form, tail_opts$shape,
+                                         tail_opts$rate)
+      }
+      if (annuity_tail == "none") {
+         env$annuity_tail_factor <- function(dev_year, start_of_tail,
+                                             end_of_tail) {
+            rep(1, length(dev_year))
+         }
+      }
+      environment(lauf) <- env
+   }
+   lauf
 }
 
 tail_factor_form <- function(dev_year,
@@ -279,7 +349,7 @@ sicr_tail_scenario_run <- function(base,
    if (!is.list(overrides)) {
       stop("overrides muss eine Liste sein.", call. = FALSE)
    }
-   tail_names <- c("tail_form", "tail_shape", "tail_rate")
+   tail_names <- c("tail_form", "tail_shape", "tail_rate", "annuity_tail")
    erlaubt <- c(.m2_config_fields(), tail_names)
    if (length(overrides)) {
       if (is.null(names(overrides)) || any(!nzchar(names(overrides)))) {
@@ -294,20 +364,16 @@ sicr_tail_scenario_run <- function(base,
    tail_form <- .m2_default(overrides$tail_form, "linear")
    tail_shape <- .m2_default(overrides$tail_shape, 1)
    tail_rate <- .m2_default(overrides$tail_rate, 1)
+   annuity_tail <- .m5_check_annuity_tail(
+      .m2_default(overrides$annuity_tail, "shared")
+   )
    tail_opts <- .m5_check_tail(tail_form, tail_shape, tail_rate)
    cfg_overrides <- overrides[setdiff(names(overrides), tail_names)]
    merged <- .m2_merge_config(base, cfg_overrides)
    case <- .m5_build_case(merged, tail_opts$form, tail_opts$shape,
                           tail_opts$rate)
 
-   lauf <- sicr::sicr
-   if (!.m5_is_linear_tail(tail_opts$form, tail_opts$shape,
-                           tail_opts$rate)) {
-      env <- new.env(parent = asNamespace("sicr"))
-      env$tail_factor <- .m5_tail_fun(tail_opts$form, tail_opts$shape,
-                                      tail_opts$rate)
-      environment(lauf) <- env
-   }
+   lauf <- .m5_make_sicr(tail_opts, annuity_tail)
 
    had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
    old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
@@ -426,6 +492,7 @@ sicr_tail_scenario_run <- function(base,
       tail_form = tail_opts$form,
       tail_shape = tail_opts$shape,
       tail_rate = tail_opts$rate,
+      annuity_tail = annuity_tail,
       elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
                                              units = "secs"))
    )
@@ -527,7 +594,8 @@ sicr_tail_scenario_grid <- function(base,
       T_high = list(end_of_tail = as.integer(T_high)),
       tail_fast = list(tail_form = "power", tail_shape = 2),
       tail_slow = list(tail_form = "power", tail_shape = 0.5),
-      tail_exponential = list(tail_form = "exponential", tail_rate = 1)
+      tail_exponential = list(tail_form = "exponential", tail_rate = 1),
+      annuity_tail_separate = list(annuity_tail = "none")
    )
    if (!is.null(base$age_shift)) {
       low <- stress_mortality(mortality = base$mortality,
