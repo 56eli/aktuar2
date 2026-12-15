@@ -255,7 +255,7 @@ fester Punktwert.
 Von den 112 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 29 in `tests/methode/`; sie enthalten
+und Validierungstests) und 30 in `tests/methode/`; sie enthalten
 zusammen 1102 `expect_`-Aufrufe (148 + 82 + 51 + 92 + 130 + 115 + 151 +
 193 + 140); alle sind grün. Die Both-ways-Prüfung hat alle 30 Fehler
 gegen Original, Korrektur und Mutant geprüft (Original grün, Korrektur
