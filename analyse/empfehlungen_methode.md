@@ -52,9 +52,12 @@ M1 gehen über den Bericht hinaus.
   M/T/Tail-Form und Sterblichkeitstrend (`age_shift`/`mortality`) mit gekoppelten Seeds und
   Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen
   Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante
-  `annuity_tail = "none"` getrennt ausgewiesen (Default `"shared"` bleibt paperkonform), Messung
-  in [`methode/README.md`](../methode/README.md). Offen: Kalibrierung von M/T/Tail-Form und
-  Sterblichkeitstrend, Generationstafel.
+  `annuity_tail = "none"` getrennt ausgewiesen (Default `"shared"` bleibt paperkonform),
+  Kalibrierungs-/Diagnoseauswertung `sicr_tail_scenario_calibration()` vergleicht die
+  M5-Varianten über die M3-Verteilungsabdeckung im Vignettenbeispiel und führt das historische
+  Ultimate-Backtesting mit, Messung in [`methode/README.md`](../methode/README.md). Offen:
+  Kalibrierung/Default-Entscheidung auf Realbeständen (mehrere Horizonte, Nachlaufdiagnosen)
+  und Generationstafel.
 - **M6 (erster Schritt + Varianten):** umgesetzt in [`methode/M6.R`](../methode/M6.R):
   Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit
   Überdispersionsprüfung (Pearson-Statistik je historischer Zelle), deterministischer Fassung als
@@ -275,10 +278,17 @@ Sensitivitätsvariante `annuity_tail = "none"` umgesetzt: künftige Rentenzahlun
 ihrer eigenen Sterblichkeit und ihrem Auszahlungsverlauf, ohne mit dem Schadentail-Faktor des
 Entstehungsjahres skaliert zu werden; die Renten-Komponente wird getrennt von den
 Schadenzahlungen ausgewiesen und im vollständigen Rentenbeispiel gemessen. Der Default
-`annuity_tail = "shared"` bleibt unverändert paperkonform. Messung und offene Teile stehen in
-[`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung von M/T/Tail-Form und
-Sterblichkeitstrend an Nachlaufdiagnosen/Backtesting, eine Default-Änderung der
-Renten-Nachlauf-Behandlung und eine Generationstafel.
+`annuity_tail = "shared"` bleibt unverändert paperkonform.
+`sicr_tail_scenario_calibration()` ergänzt die Kalibrierungs-/Diagnoseauswertung: Es kürzt die
+Basiskonfiguration auf ein Bewertungsjahr, simuliert die M5-Szenarien mit gekoppelten Seeds im
+Vignettenbeispiel und wertet die Intervallüberdeckung/PIT/CRPS je Sicht mit
+`distribution_coverage()` (M3) aus; das historische Ultimate-Backtesting aus
+`ultimate_backtest()` (M3) wird für die Beispiel-Dreiecke mitgeführt. Die Abweichungen gegen die
+paperkonforme Baseline werden nur dokumentiert; keine Default-Änderung ohne Evidenz. Messung und
+offene Teile stehen in [`methode/README.md`](../methode/README.md). Offen bleiben die
+Kalibrierung von M/T/Tail-Form und Sterblichkeitstrend auf Realbeständen (mehrere Horizonte,
+Nachlaufdiagnosen), eine Default-Entscheidung zur Renten-Nachlauf-Behandlung und eine
+Generationstafel.
 
 ### M6 — Spätgroßschadenzahlen stochastisch modellieren
 
