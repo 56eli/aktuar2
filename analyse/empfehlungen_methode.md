@@ -30,9 +30,12 @@ M1 gehen über den Bericht hinaus.
 - **M1:** umgesetzt in [`methode/M1.R`](../methode/M1.R) (erster Schritt: Realisationsausgabe,
   Risikomaße und Monte-Carlo-Fehler) und [`methode/M1b.R`](../methode/M1b.R) (zweiter Schritt:
   äußerer Schaden-Bootstrap mit optionaler Kalenderjahr-Kohorte (`unit = "calendar_year"`) und
-  Szenario-Ensemble, Komponenten getrennt ausgewiesen); Messung und Einordnung in
-  [`methode/README.md`](../methode/README.md). Offen bleiben Regeln für eine kombinierte
-  Unsicherheitsaussage, weitere Resampling-Einheiten und die Kalibrierung der Szenariobreiten.
+  Szenario-Ensemble, Komponenten getrennt ausgewiesen); Regeln für eine kombinierte
+  Unsicherheitsaussage als Entscheidungsvorlage in
+  [`methode/M1_Regeln.md`](../methode/M1_Regeln.md), Messung und Einordnung in
+  [`methode/README.md`](../methode/README.md). Offen bleiben die Owner-Entscheidungen E1–E3,
+  eine optionale kombinierte Ausgabe, weitere Resampling-Einheiten und die Kalibrierung der
+  Szenariobreiten.
 - **M2:** umgesetzt in [`methode/M2.R`](../methode/M2.R); Poolbesetzung und -zusammensetzung,
   Parameterstand und Szenario-/Tornado-Hülle mit gekoppelten Seeds, Messung in
   [`methode/README.md`](../methode/README.md).
@@ -139,9 +142,13 @@ ganze Anfalljahreskohorten (`Origin_year`) gezogen und die vollständige Schaden
 zusammen. `sicr_bootstrap()` schätzt je Replikation Pools und Anzahlen neu und koppelt die
 Prozessseeds, `sicr_uncertainty_report()` weist Prozessverteilung, Parameter-Bootstrap und
 Szenario-Ensemble über G, M, T, Reserveklassen, Indexierung und Historienfenster getrennt aus, ohne
-die Komponenten zu addieren. Laufzeit-, Speicher- und Komponentenmessung in
-[`methode/README.md`](../methode/README.md); offen bleiben Regeln für eine kombinierte
-Unsicherheitsaussage und weitere Resampling-Einheiten.
+die Komponenten zu addieren. Die Regeln für eine kombinierte Unsicherheitsaussage
+(Default getrennt, keine Additions-/Mischannahmen ohne Begründung, Szenarien nur deterministisch)
+und die offenen Owner-Entscheidungen E1–E3 stehen als Entscheidungsvorlage in
+[`methode/M1_Regeln.md`](../methode/M1_Regeln.md); eine optionale kombinierte Ausgabe ist noch
+nicht implementiert. Laufzeit-, Speicher- und Komponentenmessung in
+[`methode/README.md`](../methode/README.md); offen bleiben die Owner-Entscheidungen E1–E3,
+eine solche optionale Ausgabe und weitere Resampling-Einheiten.
 
 ### M2 — Pool- und Parameterdiagnostik als Pflichtausgabe
 
