@@ -905,3 +905,194 @@ test_that("M5: Zeitreihe validiert specs und Eingaben", {
    expect_false(eq$has_scenarios)
    expect_equal(res$seed_range, c(7L, 7L))
 })
+
+test_that("M5: Kalibrierungsdiagnose liefert Ranking, Themenbelege und Entscheidungsvorlage", {
+   base <- baue_m5_base()
+   base$index_year <- 2020L
+   gen <- generation_table(base$mortality, base$age_shift, cohort_trend = -0.05)
+   szenarien <- list(
+      tail_fast = list(tail_form = "power", tail_shape = 2),
+      annuity_none = list(annuity_tail = "none"),
+      generation = list(age_shift = gen$age_shift)
+   )
+   jahre <- 2020:2022
+   paid <- matrix(0, 3, 3, dimnames = list(as.character(jahre),
+                                           as.character(jahre)))
+   reserved <- paid
+   paid["2020", ] <- c(100, 50, 25)
+   reserved["2020", ] <- c(300, 200, 100)
+   paid["2021", ] <- c(0, 80, 40)
+   reserved["2021", ] <- c(0, 240, 120)
+   paid["2022", ] <- c(0, 0, 60)
+   reserved["2022", ] <- c(0, 0, 180)
+
+   set.seed(999)
+   vorher <- .Random.seed
+   res <- sicr_tail_calibration_diagnostic(
+      base,
+      scenarios = szenarien,
+      n = 1L,
+      seed = 12345L,
+      valuation_year = 2020L,
+      horizons = 2L,
+      views = c("claims", "annuities"),
+      groups = "origin_year",
+      paid = paid,
+      reserved = reserved,
+      benchmarks = 0.10,
+      data_origin = "example",
+      portfolio_label = "minimal"
+   )
+   expect_equal(.Random.seed, vorher)
+   expect_true(is.list(res))
+   expect_equal(res$data_origin, "example")
+   expect_equal(res$portfolio_label, "minimal")
+   expect_equal(res$valuation_year, 2020L)
+   expect_equal(res$backtest_year, 2021L)
+   expect_equal(res$backtest_years, c(2021L, 2022L))
+   expect_equal(res$horizons, 2L)
+   expect_equal(res$calibration$horizons, 2L)
+   expect_equal(res$calibration$backtest_years, c(2021L, 2022L))
+   expect_equal(attr(res$coverage, "horizons"), 2L)
+   expect_equal(attr(res$coverage, "backtest_years"), c(2021L, 2022L))
+
+   expect_equal(res$metadata$data_origin, "example")
+   expect_equal(res$metadata$portfolio_label, "minimal")
+   expect_equal(res$metadata$horizons, 2L)
+   expect_equal(res$metadata$backtest_years, c(2021L, 2022L))
+   expect_equal(res$metadata$n_scenarios, 4L)
+   expect_equal(res$metadata$calibration_status, "illustrativ")
+   expect_false(res$metadata$default_changed)
+   expect_match(res$metadata$note, "Entscheidungsvorlage")
+   expect_length(res$limitations, 2L)
+   expect_match(res$limitations[1L], "Beispiel")
+   expect_match(res$limitations[2L], "Mehrjahres-Horizont 2")
+
+   cov <- res$coverage
+   expect_equal(unique(cov$scenario),
+                c("baseline", "tail_fast", "annuity_none", "generation"))
+   expect_equal(unique(cov$view), c("claims", "annuities"))
+   expect_equal(nrow(cov), 8L)
+   expect_equal(unique(cov$n_cells), 2L * unique(cov$n_claims))
+   expect_equal(res$ultimate$summary,
+                ultimate_backtest(paid, reserved, benchmarks = 0.10)$summary)
+   expect_equal(res$ultimate_summary, res$ultimate$summary)
+
+   ranking <- res$ranking
+   expect_equal(ranking$scenario,
+                c("baseline", "tail_fast", "annuity_none", "generation"))
+   expect_equal(ranking$rank, 1:4)
+   expect_equal(ranking$score, ranking$coverage_error + ranking$pit_error)
+   expect_equal(ranking$delta_score_vs_baseline[1L], 0)
+   expect_true(all(is.logical(ranking$improves_baseline)))
+   expect_equal(res$recommended_scenario, ranking$scenario[1L])
+   rv <- res$ranking_by_view
+   expect_equal(nrow(rv), 8L)
+   expect_equal(unique(rv$view), c("claims", "annuities"))
+   expect_true(all(rv$rank_in_view %in% 1:4))
+
+   tev <- res$topic_evidence
+   expect_equal(tev$topic,
+                c("tail_m_t_form", "annuity_tail", "mortality_generation"))
+   expect_equal(tev$n_scenarios, c(1L, 1L, 1L))
+   expect_equal(tev$best_scenario,
+                c("tail_fast", "annuity_none", "generation"))
+   expect_equal(tev$baseline_score, rep(ranking$score[1L], 3L))
+   expect_equal(tev$evidence_status, rep("illustrativ", 3L))
+   expect_match(tev$current_default[1L], "linear")
+   expect_match(tev$current_default[2L], "shared")
+   expect_match(tev$current_default[3L], "Generationstafel")
+
+   rec <- res$recommendation
+   expect_equal(nrow(rec), 3L)
+   expect_equal(rec$topic, tev$topic)
+   expect_equal(rec$best_scenario, tev$best_scenario)
+   expect_true(all(!rec$default_change))
+   expect_true(all(rec$decision_status == "owner_decision_required"))
+   expect_true(all(rec$calibration_status == "illustrativ"))
+   expect_true(all(rec$data_origin == "example"))
+   expect_true(all(rec$portfolio_label == "minimal"))
+   expect_match(rec$recommendation[1L], "Baseline")
+
+   dt <- res$decision_template
+   expect_equal(nrow(dt), 9L)
+   expect_equal(unique(dt$topic), tev$topic)
+   expect_equal(sum(dt$recommended), 3L)
+   expect_true(all(dt$option[dt$recommended] == "A"))
+   expect_equal(sum(dt$default_change), 3L)
+   expect_true(all(dt$option[dt$default_change] == "C"))
+   expect_equal(sum(dt$requires_real_validation), 6L)
+   expect_true(all(dt$requires_real_validation == (dt$option != "A")))
+   expect_true(all(dt$status == "owner_decision_required"))
+   expect_true(all(dt$evidence_status == "illustrativ"))
+   expect_equal(dt$evidence_scenario[dt$topic == "annuity_tail"],
+                rep("annuity_none", 3L))
+
+   expect_error(sicr_tail_calibration_diagnostic(
+      base, scenarios = szenarien, n = 1L, valuation_year = 2020L
+   ), "data_origin")
+   expect_error(sicr_tail_calibration_diagnostic(
+      base, scenarios = szenarien, n = 1L, valuation_year = 2020L,
+      data_origin = "falsch"
+   ), "data_origin")
+   expect_error(sicr_tail_calibration_diagnostic(
+      base, scenarios = szenarien, n = 1L, valuation_year = 2020L,
+      data_origin = "example", portfolio_label = ""
+   ), "portfolio_label")
+   expect_error(sicr_tail_calibration_diagnostic(
+      base, scenarios = szenarien, n = 1L, valuation_year = 2020L,
+      data_origin = "example", horizons = 0L
+   ), "mindestens")
+   expect_error(sicr_tail_calibration_diagnostic(
+      base, scenarios = szenarien, n = 1L, valuation_year = 2020L,
+      data_origin = "example", horizons = 251L
+   ), "hoechstens 250")
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(), valuation_year = 2022L, horizons = 2L
+   ), "horizons")
+})
+
+test_that("M5: Kalibrierungsdiagnose kennzeichnet Realbestand und fehlende Themen", {
+   base <- baue_m5_base()
+   base$index_year <- 2020L
+   res <- sicr_tail_calibration_diagnostic(
+      base,
+      scenarios = list(tail_fast = list(tail_form = "power", tail_shape = 2)),
+      n = 1L,
+      seed = 7L,
+      valuation_year = 2020L,
+      horizons = 1L,
+      views = "claims",
+      include_baseline = FALSE,
+      data_origin = "real",
+      portfolio_label = "Testbestand"
+   )
+   expect_equal(res$metadata$data_origin, "real")
+   expect_equal(res$metadata$calibration_status, "diagnose_realbestand")
+   expect_false(res$metadata$default_changed)
+   expect_equal(res$metadata$n_scenarios, 1L)
+   expect_equal(res$backtest_years, 2021L)
+   expect_match(res$limitations[1L], "Realbestand")
+   expect_match(res$limitations[2L], "Ein-Jahres-Horizont")
+   expect_equal(res$ranking$scenario, "tail_fast")
+   expect_true(all(is.na(res$ranking$delta_score_vs_baseline)))
+   expect_true(all(is.na(res$ranking$improves_baseline)))
+   tev <- res$topic_evidence
+   expect_equal(tev$n_scenarios, c(1L, 0L, 0L))
+   expect_equal(tev$best_scenario[1L], "tail_fast")
+   expect_true(all(is.na(tev$best_scenario[2:3])))
+   expect_true(all(is.na(tev$delta_score)))
+   expect_equal(tev$evidence_status, rep("diagnose_realbestand", 3L))
+   expect_true(all(!res$recommendation$default_change))
+   expect_equal(res$recommendation$calibration_status,
+                rep("diagnose_realbestand", 3L))
+   expect_equal(res$decision_template$evidence_status,
+                rep("diagnose_realbestand", 9L))
+   expect_true(all(is.na(
+      res$decision_template$evidence_scenario[res$decision_template$topic !=
+                                                  "tail_m_t_form"]
+   )))
+   expect_equal(res$decision_template$evidence_scenario[
+      res$decision_template$topic == "tail_m_t_form"
+   ], rep("tail_fast", 3L))
+})

@@ -833,27 +833,38 @@ if (!exists("distribution_coverage", mode = "function")) {
 }
 
 .m5_vignette_actual <- function(full_base, vignette_base, case,
-                                backtest_year) {
+                                backtest_years) {
+   if (!is.numeric(backtest_years) || length(backtest_years) < 1L ||
+       anyNA(backtest_years) || any(backtest_years != floor(backtest_years))) {
+      stop("backtest_years muss ganze Kalenderjahre enthalten.", call. = FALSE)
+   }
+   backtest_years <- as.integer(backtest_years)
+   if (anyDuplicated(backtest_years) ||
+       any(diff(backtest_years) != 1L)) {
+      stop("backtest_years muss aufeinanderfolgende Kalenderjahre enthalten.",
+           call. = FALSE)
+   }
+   erste <- backtest_years[1L]
    ids <- as.character(case$large_claims_list$Claim_id)
    claims_data <- full_base$claims_data
    actual_claims <- actual_payments_matrix(
-      claims_data, ids, backtest_year, columns = "Cl_payment_cal"
+      claims_data, ids, backtest_years, columns = "Cl_payment_cal"
    )
    actual_annuities <- actual_payments_matrix(
-      claims_data, ids, backtest_year, columns = "An_payment_cal"
+      claims_data, ids, backtest_years, columns = "An_payment_cal"
    )
    actual_gross <- actual_claims + actual_annuities
    actual_rv <- matrix(
-      0, nrow = length(ids), ncol = 1L,
-      dimnames = list(ids, as.character(backtest_year))
+      0, nrow = length(ids), ncol = length(backtest_years),
+      dimnames = list(ids, as.character(backtest_years))
    )
    if (!is.null(full_base$reinsurance)) {
       future_actual <- matrix(
          0, nrow = length(ids), ncol = 250L,
-         dimnames = list(ids,
-                         as.character(backtest_year:(backtest_year + 249L)))
+         dimnames = list(ids, as.character(erste:(erste + 249L)))
       )
-      future_actual[, 1L] <- actual_gross[, 1L]
+      future_actual[, match(as.character(backtest_years),
+                            colnames(future_actual))] <- actual_gross
       xl_indices <- generate_xl_indices_per_claim(
          claims_list = case$large_claims_list,
          reinsurance = full_base$reinsurance,
@@ -870,9 +881,14 @@ if (!exists("distribution_coverage", mode = "function")) {
          xl_indices_per_claim = xl_indices,
          output = "future"
       )
-      actual_rv <- actual_rv_future[, 1L, drop = FALSE]
+      spalten <- match(as.character(backtest_years),
+                       colnames(actual_rv_future))
+      if (anyNA(spalten)) {
+         spalten <- seq_along(backtest_years)
+      }
+      actual_rv <- actual_rv_future[, spalten, drop = FALSE]
       rownames(actual_rv) <- ids
-      colnames(actual_rv) <- as.character(backtest_year)
+      colnames(actual_rv) <- as.character(backtest_years)
    }
    list(claims = actual_claims, annuities = actual_annuities,
         gross = actual_gross, rv = actual_rv)
@@ -893,7 +909,8 @@ sicr_tail_scenario_calibration <- function(base,
                                            reserved = NULL,
                                            benchmarks = NULL,
                                            include_baseline = TRUE,
-                                           progress = FALSE) {
+                                           progress = FALSE,
+                                           horizons = 1L) {
    if (!is.list(base)) stop("base muss eine benannte Liste sein.", call. = FALSE)
    n <- .m2_int_scalar(n, "n", min = 1L)
    if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
@@ -903,6 +920,11 @@ sicr_tail_scenario_calibration <- function(base,
    seed <- as.integer(seed)
    if (!is.logical(progress) || length(progress) != 1L || is.na(progress)) {
       stop("progress muss TRUE oder FALSE sein.", call. = FALSE)
+   }
+   horizons <- .m2_int_scalar(horizons, "horizons", min = 1L)
+   if (horizons > 250L) {
+      stop("horizons darf hoechstens 250 Kalenderjahre umfassen.",
+           call. = FALSE)
    }
    if (!is.logical(include_baseline) || length(include_baseline) != 1L) {
       stop("include_baseline muss TRUE oder FALSE sein.", call. = FALSE)
@@ -923,6 +945,18 @@ sicr_tail_scenario_calibration <- function(base,
            call. = FALSE)
    }
    vignette_base <- .m5_vignette_base(base, valuation_year)
+   backtest_years <- seq.int(backtest_year, by = 1L, length.out = horizons)
+   if (!is.data.frame(base$claims_data) ||
+       !("Calendar_year" %in% names(base$claims_data))) {
+      stop("base$claims_data braucht Calendar_year.", call. = FALSE)
+   }
+   max_actual <- max(as.integer(base$claims_data$Calendar_year), na.rm = TRUE)
+   if (!is.finite(max_actual) || backtest_year + horizons - 1L > max_actual) {
+      stop("horizons reicht ueber die vorhandenen Ist-Jahre in ",
+           "base$claims_data hinaus (hoechstens ",
+           max(0L, max_actual - backtest_year + 1L), " Jahre ab ",
+           backtest_year, ").", call. = FALSE)
+   }
    if (is.null(scenarios)) {
       scenarios <- sicr_tail_scenario_grid(base)
    }
@@ -984,7 +1018,7 @@ sicr_tail_scenario_calibration <- function(base,
 
    baseline_case <- .m5_build_case(vignette_base, "linear", 1, 1)
    actual <- .m5_vignette_actual(base, vignette_base, baseline_case,
-                                 backtest_year)
+                                 backtest_years)
 
    start_time <- Sys.time()
    zeilen <- list()
@@ -1053,10 +1087,12 @@ sicr_tail_scenario_calibration <- function(base,
    attr(coverage, "seed_range") <- c(seed, seed + n - 1L)
    attr(coverage, "valuation_year") <- as.integer(valuation_year)
    attr(coverage, "backtest_year") <- as.integer(backtest_year)
+   attr(coverage, "backtest_years") <- as.integer(backtest_years)
+   attr(coverage, "horizons") <- as.integer(horizons)
    attr(coverage, "levels") <- as.numeric(levels)
    attr(coverage, "views") <- views
    attr(coverage, "note") <- paste(
-      "M5-Szenarien im Vignettenbeispiel gegen Ist-Zahlungen des Folgejahres;",
+      "M5-Szenarien im Vignettenbeispiel gegen Ist-Zahlungen der Folgejahre;",
       "delta_* ist die Abweichung zur Baseline (paperkonform).",
       "Keine Default-Aenderung ohne Validierung auf Realbestaenden."
    )
@@ -1067,6 +1103,8 @@ sicr_tail_scenario_calibration <- function(base,
       ultimate_summary = if (!is.null(ultimate)) ultimate$summary else NULL,
       valuation_year = as.integer(valuation_year),
       backtest_year = as.integer(backtest_year),
+      backtest_years = as.integer(backtest_years),
+      horizons = as.integer(horizons),
       n = as.integer(n),
       seed = seed,
       seed_range = c(seed, seed + n - 1L),
@@ -1074,6 +1112,376 @@ sicr_tail_scenario_calibration <- function(base,
       views = views,
       groups = groups,
       overrides = scenarios,
+      elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
+                                             units = "secs"))
+   )
+}
+
+# --- Kalibrierungs-/Diagnosebericht mit Empfehlung und Entscheidungsvorlage ---
+# sicr_tail_calibration_diagnostic() legt auf sicr_tail_scenario_calibration()
+# auf und macht die Auswertung fuer einen explizit benannten Bestand
+# (Beispiel-, synthetische oder reale Daten) als Empfehlung und
+# Entscheidungsvorlage lesbar: Ranking der Szenarien, Themenbelege fuer
+# M/T/Tail-Form, Renten-Nachlauf und Sterblichkeit/Generationstafel,
+# Entscheidungsvorlage A/B/C und dokumentierte Grenzen. Es wird kein Default
+# geaendert; data_origin muss ausdruecklich angegeben werden.
+
+.m5_check_data_origin <- function(data_origin) {
+   if (is.null(data_origin) || !is.character(data_origin) ||
+       length(data_origin) != 1L || is.na(data_origin) ||
+       !(data_origin %in% c("synthetic", "example", "real"))) {
+      stop("data_origin muss ausdruecklich 'synthetic', 'example' oder 'real' sein.",
+           call. = FALSE)
+   }
+   data_origin
+}
+
+.m5_tail_topic_defs <- function() {
+   list(
+      tail_m_t_form = list(
+         keys = c("tail_form", "tail_shape", "tail_rate",
+                  "start_of_tail", "end_of_tail"),
+         current_default = paste(
+            "paperkonform linear (Paper 2.4.4), M/T aus base",
+            "(start_of_tail/end_of_tail)"
+         )
+      ),
+      annuity_tail = list(
+         keys = "annuity_tail",
+         current_default = paste(
+            "annuity_tail = 'shared' (gemeinsamer Schadentail-Faktor,",
+            "paperkonform)"
+         )
+      ),
+      mortality_generation = list(
+         keys = c("mortality", "age_shift"),
+         current_default = paste(
+            "feste Sterbetafel/Altersverschiebung aus base",
+            "(keine Generationstafel)"
+         )
+      )
+   )
+}
+
+.m5_tail_decision_template <- function(topic_evidence) {
+  vorlage <- list(
+      tail_m_t_form = list(
+         list("Paperkonforme Form (linear) und M/T der Basis beibehalten; M/T/Tail-Form je Bestand nur ueber diese Diagnose kalibrieren (keine globale Default-Aenderung).", TRUE, FALSE),
+         list("Nichtlineare Tail-Form (Power/Exponential) als optionale Variante je Bestand zulassen, Default linear; erst nach Realbestand-Validierung und Owner-Freigabe.", FALSE, FALSE),
+         list("Globale Defaults fuer M/T/Tail-Form aendern; erst nach Realbestand-Validierung mit mehreren Horizonten und Owner-Freigabe.", FALSE, TRUE)
+      ),
+      annuity_tail = list(
+         list("annuity_tail = 'shared' als Default beibehalten; 'none' bleibt optionale Sensitivitaet; Default-Entscheidung erst nach Realbestand-Validierung.", TRUE, FALSE),
+         list("annuity_tail = 'none' in Standard-/Diagnoseausgabe prominenter fuehren, Default shared bleibt.", FALSE, FALSE),
+         list("annuity_tail = 'none' als Default setzen; erst nach Realbestand-Validierung und Owner-Freigabe.", FALSE, TRUE)
+      ),
+      mortality_generation = list(
+         list("Feste Sterbetafel/Altersverschiebung als Default beibehalten; Generationstafel/Age-Shift/Mortalitaetsstress bleiben optionale Sensitivitaet.", TRUE, FALSE),
+         list("Generationstafel als zusaetzliche optionale Standard-Sensitivitaet im Diagnoselauf fuehren (Default unveraendert).", FALSE, FALSE),
+         list("Generationstafel/Generationssterblichkeit als Default setzen; erst nach Realbestand-Validierung und Owner-Freigabe.", FALSE, TRUE)
+      )
+   )
+   optionen <- c("A", "B", "C")
+   zeilen <- list()
+   for (topic in names(vorlage)) {
+      ev <- topic_evidence[topic_evidence$topic == topic, , drop = FALSE]
+      best <- if (nrow(ev) == 1L) ev$best_scenario[1L] else NA_character_
+      ev_status <- if (nrow(ev) == 1L) ev$evidence_status[1L] else NA_character_
+      for (j in seq_along(optionen)) {
+         eintrag <- vorlage[[topic]][[j]]
+         zeilen[[length(zeilen) + 1L]] <- data.frame(
+            topic = topic,
+            option = optionen[j],
+            recommendation = eintrag[[1L]],
+            recommended = isTRUE(eintrag[[2L]]),
+            default_change = isTRUE(eintrag[[3L]]),
+            requires_real_validation = optionen[j] != "A",
+            evidence_scenario = best,
+            evidence_status = ev_status,
+            status = "owner_decision_required",
+            stringsAsFactors = FALSE
+         )
+      }
+   }
+   out <- do.call(rbind, zeilen)
+   rownames(out) <- NULL
+   out
+}
+
+sicr_tail_calibration_diagnostic <- function(base,
+                                             scenarios = NULL,
+                                             n = 10L,
+                                             seed = 12345L,
+                                             valuation_year = NULL,
+                                             horizons = 1L,
+                                             levels = c(0.5, 0.9, 0.95),
+                                             views = c("claims", "annuities",
+                                                       "gross", "rv"),
+                                             groups = c("reserve_class",
+                                                        "origin_year",
+                                                        "dev_year"),
+                                             paid = NULL,
+                                             reserved = NULL,
+                                             benchmarks = NULL,
+                                             include_baseline = TRUE,
+                                             data_origin = NULL,
+                                             portfolio_label = NULL,
+                                             progress = FALSE) {
+   data_origin <- .m5_check_data_origin(data_origin)
+   if (is.null(portfolio_label)) {
+      portfolio_label <- switch(
+         data_origin,
+         example = "Beispielbestand (Repo-Vignette)",
+         synthetic = "Synthetischer Bestand",
+         real = "Realbestand"
+      )
+   }
+   if (!is.character(portfolio_label) || length(portfolio_label) != 1L ||
+       is.na(portfolio_label) || !nzchar(portfolio_label)) {
+      stop("portfolio_label muss eine nicht-leere Zeichenkette sein.",
+           call. = FALSE)
+   }
+   if (is.null(scenarios)) scenarios <- sicr_tail_scenario_grid(base)
+
+   start_time <- Sys.time()
+   cal <- sicr_tail_scenario_calibration(
+      base,
+      scenarios = scenarios,
+      n = n,
+      seed = seed,
+      valuation_year = valuation_year,
+      levels = levels,
+      views = views,
+      groups = groups,
+      paid = paid,
+      reserved = reserved,
+      benchmarks = benchmarks,
+      include_baseline = include_baseline,
+      progress = progress,
+      horizons = horizons
+   )
+   cov <- cal$coverage
+   coverage_cols <- grep("^coverage_", names(cov), value = TRUE)
+   erwartet <- as.numeric(gsub("_", ".",
+                               sub("^coverage_", "", coverage_cols))) / 100
+   score_rows <- function(z) {
+      cov_err <- if (length(coverage_cols)) {
+         mean(vapply(seq_along(coverage_cols), function(j) {
+            mean(abs(z[[coverage_cols[j]]] - erwartet[j]))
+         }, numeric(1L)))
+      } else {
+         NA_real_
+      }
+      pit_err <- mean(abs(z$pit_mean - 0.5))
+      delta_crps <- if ("delta_crps_mean" %in% names(z)) {
+         werte <- z$delta_crps_mean[is.finite(z$delta_crps_mean)]
+         if (length(werte)) mean(werte) else NA_real_
+      } else {
+         NA_real_
+      }
+      data.frame(
+         n_rows = nrow(z),
+         coverage_error = cov_err,
+         pit_error = pit_err,
+         score = cov_err + pit_err,
+         mean_crps = mean(z$crps_mean),
+         mean_delta_crps = delta_crps,
+         stringsAsFactors = FALSE
+      )
+   }
+
+   szenarien <- unique(cov$scenario)
+   ranking_list <- lapply(szenarien, function(nm) {
+      z <- cov[cov$scenario == nm, , drop = FALSE]
+      cbind(data.frame(scenario = nm, stringsAsFactors = FALSE),
+            score_rows(z))
+   })
+   ranking <- do.call(rbind, ranking_list)
+   basis_score <- if ("baseline" %in% ranking$scenario) {
+      ranking$score[ranking$scenario == "baseline"][1L]
+   } else {
+      NA_real_
+   }
+   ranking$delta_score_vs_baseline <- ranking$score - basis_score
+   ranking$improves_baseline <- ifelse(
+      is.finite(ranking$delta_score_vs_baseline),
+      ranking$delta_score_vs_baseline < 0,
+      NA
+   )
+   ranking$rank <- rank(ranking$score, ties.method = "first")
+   ranking <- ranking[order(ranking$rank), , drop = FALSE]
+   rownames(ranking) <- NULL
+
+   by_view_list <- list()
+   for (nm in szenarien) {
+      for (v in views) {
+         z <- cov[cov$scenario == nm & cov$view == v, , drop = FALSE]
+         if (!nrow(z)) next
+         by_view_list[[length(by_view_list) + 1L]] <- cbind(
+            data.frame(scenario = nm, view = v, stringsAsFactors = FALSE),
+            score_rows(z)
+         )
+      }
+   }
+   ranking_by_view <- do.call(rbind, by_view_list)
+   ranking_by_view$rank_in_view <- ave(
+      ranking_by_view$score,
+      ranking_by_view$view,
+      FUN = function(x) rank(x, ties.method = "first")
+   )
+   rownames(ranking_by_view) <- NULL
+
+   calibration_status <- if (data_origin == "real") {
+      "diagnose_realbestand"
+   } else {
+      "illustrativ"
+   }
+   topic_defs <- .m5_tail_topic_defs()
+   topic_rows <- lapply(names(topic_defs), function(topic) {
+      def <- topic_defs[[topic]]
+      szen <- szenarien[vapply(szenarien, function(nm) {
+         ov <- cal$overrides[[nm]]
+         if (nm == "baseline" || is.null(ov)) return(FALSE)
+         any(names(ov) %in% def$keys)
+      }, logical(1L))]
+      if (!length(szen)) {
+         return(data.frame(
+            topic = topic,
+            n_scenarios = 0L,
+            best_scenario = NA_character_,
+            best_score = NA_real_,
+            baseline_score = basis_score,
+            delta_score = NA_real_,
+            improves_baseline = NA,
+            best_mean_delta_crps = NA_real_,
+            current_default = def$current_default,
+            evidence_status = calibration_status,
+            stringsAsFactors = FALSE
+         ))
+      }
+      sub <- ranking[ranking$scenario %in% szen, , drop = FALSE]
+      best <- sub[which.min(sub$score), , drop = FALSE]
+      delta <- best$score[1L] - basis_score
+      data.frame(
+         topic = topic,
+         n_scenarios = length(szen),
+         best_scenario = best$scenario[1L],
+         best_score = best$score[1L],
+         baseline_score = basis_score,
+         delta_score = delta,
+         improves_baseline = if (is.finite(delta)) delta < 0 else NA,
+         best_mean_delta_crps = best$mean_delta_crps[1L],
+         current_default = def$current_default,
+         evidence_status = calibration_status,
+         stringsAsFactors = FALSE
+      )
+   })
+   topic_evidence <- do.call(rbind, topic_rows)
+   rownames(topic_evidence) <- NULL
+
+   recommendation <- lapply(names(topic_defs), function(topic) {
+      def <- topic_defs[[topic]]
+      ev <- topic_evidence[topic_evidence$topic == topic, , drop = FALSE]
+      empfehlung <- if (data_origin == "real") {
+         "Paperkonforme Baseline als Default beibehalten; bestes Szenario als Kandidat fuer die Owner-Entscheidung pruefen, keine automatische Uebernahme."
+      } else {
+         "Paperkonforme Baseline als Default beibehalten; Diagnose auf Beispiel-/synthetischen Daten ist nur illustrativ, keine Default-Aenderung."
+      }
+      data.frame(
+         topic = topic,
+         current_default = def$current_default,
+         best_scenario = ev$best_scenario[1L],
+         delta_score_vs_baseline = ev$delta_score[1L],
+         recommendation = empfehlung,
+         default_change = FALSE,
+         decision_status = "owner_decision_required",
+         calibration_status = calibration_status,
+         data_origin = data_origin,
+         portfolio_label = portfolio_label,
+         stringsAsFactors = FALSE
+      )
+   })
+   recommendation <- do.call(rbind, recommendation)
+   rownames(recommendation) <- NULL
+   decision_template <- .m5_tail_decision_template(topic_evidence)
+
+   limitation <- if (data_origin == "real") {
+      paste(
+         "Diagnose auf dem uebergebenen Realbestand; Gueltigkeit haengt von",
+         "Datenumfang, beobachteten Horizonten, Preisbasis und Modellannahmen ab.",
+         "Die Empfehlung ist eine Entscheidungsvorlage an den Owner und aendert",
+         "keinen Default."
+      )
+   } else {
+      paste(
+         "Beispiel-/synthetische Daten aus dem Repository, keine Kalibrierung",
+         "auf Realbestaenden; Ranking, Themenbelege und Empfehlung sind nur",
+         "illustrativ und aendern keinen Default."
+      )
+   }
+   horizon_note <- if (cal$horizons < 2L) {
+      paste0(
+         "Ein-Jahres-Horizont; Sterblichkeits-, Generationstafel- und ",
+         "Renten-Nachlauf-Wirkungen sind langfristig und mit einem kurzen ",
+         "Horizont nur eingeschraenkt diagnostizierbar."
+      )
+   } else {
+      paste0(
+         "Mehrjahres-Horizont ", cal$horizons, " Jahre ab ",
+         cal$backtest_year, "; laengere Nachlauf- und Rentenhorizonte ",
+         "brauchen entsprechende Ist-Daten des Realbestands."
+      )
+   }
+   limitations <- c(limitation, horizon_note)
+
+   metadata <- list(
+      data_origin = data_origin,
+      portfolio_label = portfolio_label,
+      valuation_year = cal$valuation_year,
+      backtest_year = cal$backtest_year,
+      backtest_years = cal$backtest_years,
+      horizons = cal$horizons,
+      n = cal$n,
+      seed = cal$seed,
+      seed_range = cal$seed_range,
+      levels = cal$levels,
+      views = cal$views,
+      groups = cal$groups,
+      include_baseline = include_baseline,
+      n_scenarios = length(cal$overrides),
+      calibration_status = calibration_status,
+      default_changed = FALSE,
+      note = paste(
+         "M5-Kalibrierungs-/Diagnosebericht; Empfehlung ist eine",
+         "Entscheidungsvorlage an den Owner, keine Default-Aenderung.",
+         "Ranking-Score = coverage_error + pit_error (illustrativ)."
+      )
+   )
+
+   list(
+      coverage = cov,
+      coverage_detail = cal$coverage_detail,
+      ultimate = cal$ultimate,
+      ultimate_summary = cal$ultimate_summary,
+      ranking = ranking,
+      ranking_by_view = ranking_by_view,
+      recommended_scenario = ranking$scenario[1L],
+      topic_evidence = topic_evidence,
+      recommendation = recommendation,
+      decision_template = decision_template,
+      limitations = limitations,
+      metadata = metadata,
+      calibration = cal,
+      data_origin = data_origin,
+      portfolio_label = portfolio_label,
+      valuation_year = cal$valuation_year,
+      backtest_year = cal$backtest_year,
+      backtest_years = cal$backtest_years,
+      horizons = cal$horizons,
+      n = cal$n,
+      seed = cal$seed,
+      seed_range = cal$seed_range,
+      overrides = cal$overrides,
       elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
                                              units = "secs"))
    )

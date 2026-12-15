@@ -1,0 +1,4 @@
+"datensatz","data_origin","topic","n_scenarios","best_scenario","best_score","baseline_score","delta_score","improves_baseline","best_mean_delta_crps","current_default","evidence_status"
+"minimal","example","tail_m_t_form",7,"M_high",0.241239316239316,0.247222222222222,-0.00598290598290599,TRUE,14.1925593592536,"paperkonform linear (Paper 2.4.4), M/T aus base (start_of_tail/end_of_tail)","illustrativ"
+"minimal","example","annuity_tail",1,"annuity_tail_separate",0.247222222222222,0.247222222222222,0,FALSE,0,"annuity_tail = 'shared' (gemeinsamer Schadentail-Faktor, paperkonform)","illustrativ"
+"minimal","example","mortality_generation",6,"age_shift_adverse",0.246367521367521,0.247222222222222,-0.000854700854700852,TRUE,6.57469475450762,"feste Sterbetafel/Altersverschiebung aus base (keine Generationstafel)","illustrativ"

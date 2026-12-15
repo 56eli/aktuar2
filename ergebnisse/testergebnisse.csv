@@ -121,6 +121,8 @@
 "tests/methode/test-M5.R","M5: Kalibrierungsauswertung vergleicht Szenarien mit M3-Diagnosen",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M5.R","M5: Zeitreihe ueber Bewertungsstichtage und Versionssaetze",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M5.R","M5: Zeitreihe validiert specs und Eingaben",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M5.R","M5: Kalibrierungsdiagnose liefert Ranking, Themenbelege und Entscheidungsvorlage",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M5.R","M5: Kalibrierungsdiagnose kennzeichnet Realbestand und fehlende Themen",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M6.R","M6: ibnr_count_model() baut Zaehlmodell und prueft Ueberdispersion",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M6.R","M6: draw_ibnr_counts() zieht reproduzierbar und mittelwertstabil",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M6.R","M6: alpha-MLE und Zellbuendelung sind optionale Varianten",TRUE,FALSE,FALSE,FALSE
