@@ -376,7 +376,7 @@ sicr_tail_scenario_run <- function(base,
        !is.finite(level) || level <= 0 || level >= 1) {
       stop("level muss im Bereich (0, 1) liegen.", call. = FALSE)
    }
-   if (!is.logical(progress) || length(progress) != 1L) {
+   if (!is.logical(progress) || length(progress) != 1L || is.na(progress)) {
       stop("progress muss TRUE oder FALSE sein.", call. = FALSE)
    }
    if (!is.list(overrides)) {
@@ -901,7 +901,7 @@ sicr_tail_scenario_calibration <- function(base,
       stop("seed muss eine endliche Zahl sein.", call. = FALSE)
    }
    seed <- as.integer(seed)
-   if (!is.logical(progress) || length(progress) != 1L) {
+   if (!is.logical(progress) || length(progress) != 1L || is.na(progress)) {
       stop("progress muss TRUE oder FALSE sein.", call. = FALSE)
    }
    if (!is.logical(include_baseline) || length(include_baseline) != 1L) {
@@ -1074,6 +1074,338 @@ sicr_tail_scenario_calibration <- function(base,
       views = views,
       groups = groups,
       overrides = scenarios,
+      elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
+                                             units = "secs"))
+   )
+}
+
+# --- Zeitreihe ueber Bewertungsstichtage und Versionssaetze -------------------
+# sicr_tail_scenario_timeseries() fuehrt eine benannte Liste von Versionssaetzen
+# (je Eintrag Bewertungsjahr, optionale Basis-/Konfigurationsueberschreibungen,
+# Paketversions-Label und optional eigene Szenarien) durch
+# sicr_tail_scenario_calibration() und tabelliert die Ergebnisse samt
+# Abweichungen und Drift-Hinweis gegenueber dem vorherigen Eintrag der Liste.
+# Die Reihenfolge der specs bestimmt die Driftrichtung; derselbe Seed koppelt
+# die Realisationen ueber die Stichtage. Defaults und Baseline bleiben
+# paperkonform; der Drift-Hinweis ist eine Schwellenmarkierung, keine
+# Signifikanzaussage.
+
+.m5_timeseries_specs <- function(specs, base) {
+   if (!is.list(specs) || length(specs) < 1L) {
+      stop("specs muss eine nicht-leere Liste von Versionssaetzen sein.",
+           call. = FALSE)
+   }
+   nm <- names(specs)
+   if (is.null(nm)) nm <- rep("", length(specs))
+   for (i in seq_along(specs)) {
+      s <- specs[[i]]
+      if (!is.list(s)) {
+         stop("Eintrag ", i, " in specs muss eine Liste sein.", call. = FALSE)
+      }
+      if (!nzchar(nm[i])) {
+         if (!is.null(s$label)) {
+            if (!is.character(s$label) || length(s$label) != 1L ||
+                !nzchar(s$label)) {
+               stop("label in specs muss eine nicht-leere Zeichenkette sein.",
+                    call. = FALSE)
+            }
+            nm[i] <- s$label
+         } else {
+            stop("specs muss benannt sein oder je Eintrag label enthalten.",
+                 call. = FALSE)
+         }
+      }
+   }
+   if (anyDuplicated(nm)) {
+      stop("Namen der Versionssaetze in specs muessen eindeutig sein.",
+           call. = FALSE)
+   }
+   installiert <- as.character(utils::packageVersion("sicr"))
+   erlaubt <- c("valuation_year", "base", "base_overrides",
+                "package_version", "scenarios", "label")
+   out <- vector("list", length(specs))
+   for (i in seq_along(specs)) {
+      s <- specs[[i]]
+      unbekannt <- setdiff(names(s), erlaubt)
+      if (length(unbekannt)) {
+         stop("Unbekannte Angabe in specs['", nm[i], "']: ",
+              paste(unbekannt, collapse = ", "), call. = FALSE)
+      }
+      if (is.null(s$valuation_year)) {
+         stop("valuation_year fehlt in specs['", nm[i], "'].", call. = FALSE)
+      }
+      vy <- .m2_int_scalar(s$valuation_year,
+                           paste0("valuation_year in specs['", nm[i], "']"))
+      b <- base
+      if ("base" %in% names(s)) {
+         if (!is.list(s[["base"]])) {
+            stop("base in specs['", nm[i], "'] muss eine Liste sein.",
+                 call. = FALSE)
+         }
+         b <- s[["base"]]
+      }
+      if (!is.null(s[["base_overrides"]])) {
+         b <- .m2_merge_config(b, s[["base_overrides"]])
+      }
+      pv <- s$package_version
+      if (is.null(pv)) pv <- installiert
+      if (!is.character(pv) || length(pv) != 1L || !nzchar(pv)) {
+         stop("package_version in specs['", nm[i],
+              "'] muss eine nicht-leere Zeichenkette sein.", call. = FALSE)
+      }
+      sc <- if ("scenarios" %in% names(s)) s$scenarios else NULL
+      out[[i]] <- list(label = nm[i], valuation_year = vy, base = b,
+                       package_version = pv, scenarios = sc)
+   }
+   list(specs = out, installed = installiert)
+}
+
+.m5_drift_coverage <- function(cov, specs, tolerance) {
+   cov_cols <- grep("^coverage_", names(cov), value = TRUE)
+   metric_cols <- c(cov_cols, "pit_mean", "crps_mean")
+   for (m in metric_cols) cov[[paste0("drift_", m)]] <- NA_real_
+   cov$drift_crps_rel <- NA_real_
+   cov$prev_version_set <- NA_character_
+   cov$drift_hint <- NA
+   cov$drift_detail <- NA_character_
+   if (length(specs) < 2L) return(cov)
+   for (i in 2:length(specs)) {
+      vor <- specs[[i - 1L]]$label
+      jetzt <- specs[[i]]$label
+      idx_cur <- which(cov$version_set == jetzt)
+      idx_prev <- which(cov$version_set == vor)
+      for (k in idx_cur) {
+         p <- idx_prev[cov$scenario[idx_prev] == cov$scenario[k] &
+                          cov$view[idx_prev] == cov$view[k]]
+         if (length(p) != 1L) next
+         p <- p[1L]
+         cov$prev_version_set[k] <- vor
+         details <- character(0)
+         for (m in metric_cols) {
+            a <- cov[[m]][k]
+            b <- cov[[m]][p]
+            d <- if (is.finite(a) && is.finite(b)) a - b else NA_real_
+            cov[[paste0("drift_", m)]][k] <- d
+            if (!is.finite(d)) next
+            if (m == "crps_mean") {
+               rel <- if (abs(b) > .Machine$double.eps) {
+                  d / abs(b)
+               } else {
+                  NA_real_
+               }
+               cov$drift_crps_rel[k] <- rel
+               flag <- if (is.finite(rel)) {
+                  abs(rel) > tolerance
+               } else {
+                  abs(d) > tolerance
+               }
+               if (flag) {
+                  details <- c(
+                     details,
+                     if (is.finite(rel)) {
+                        sprintf("crps_mean %+.1f%%", 100 * rel)
+                     } else {
+                        sprintf("crps_mean %+.1f", d)
+                     }
+                  )
+               }
+            } else if (abs(d) > tolerance) {
+               details <- c(details, sprintf("%s %+.3f", m, d))
+            }
+         }
+         cov$drift_hint[k] <- length(details) > 0L
+         cov$drift_detail[k] <- paste(details, collapse = "; ")
+      }
+   }
+   cov
+}
+
+.m5_drift_ultimate <- function(ult, specs, tolerance) {
+   if (is.null(ult) || !nrow(ult)) return(ult)
+   for (m in c("metric", "benchmark_diff", "own_history_diff")) {
+      ult[[paste0("drift_", m)]] <- NA_real_
+   }
+   ult$prev_version_set <- NA_character_
+   ult$drift_hint <- NA
+   ult$drift_detail <- NA_character_
+   if (length(specs) < 2L) return(ult)
+   for (i in 2:length(specs)) {
+      vor <- specs[[i - 1L]]$label
+      jetzt <- specs[[i]]$label
+      idx_cur <- which(ult$version_set == jetzt)
+      idx_prev <- which(ult$version_set == vor)
+      for (k in idx_cur) {
+         p <- idx_prev[ult$portfolio[idx_prev] == ult$portfolio[k]]
+         if (length(p) != 1L) next
+         p <- p[1L]
+         ult$prev_version_set[k] <- vor
+         for (m in c("metric", "benchmark_diff", "own_history_diff")) {
+            a <- ult[[m]][k]
+            b <- ult[[m]][p]
+            ult[[paste0("drift_", m)]][k] <-
+               if (is.finite(a) && is.finite(b)) a - b else NA_real_
+         }
+         d <- ult$drift_metric[k]
+         if (is.finite(d)) {
+            details <- if (abs(d) > tolerance) {
+               sprintf("metric %+.3f", d)
+            } else {
+               character(0)
+            }
+            ult$drift_hint[k] <- length(details) > 0L
+            ult$drift_detail[k] <- paste(details, collapse = "; ")
+         }
+      }
+   }
+   ult
+}
+
+sicr_tail_scenario_timeseries <- function(base,
+                                          specs,
+                                          scenarios = NULL,
+                                          n = 10L,
+                                          seed = 12345L,
+                                          levels = c(0.5, 0.9, 0.95),
+                                          views = c("claims", "annuities",
+                                                    "gross", "rv"),
+                                          groups = c("reserve_class",
+                                                     "origin_year",
+                                                     "dev_year"),
+                                          paid = NULL,
+                                          reserved = NULL,
+                                          benchmarks = NULL,
+                                          include_baseline = TRUE,
+                                          drift_tolerance = 0.05,
+                                          progress = FALSE) {
+   if (!is.list(base)) stop("base muss eine benannte Liste sein.",
+                            call. = FALSE)
+   n <- .m2_int_scalar(n, "n", min = 1L)
+   if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
+       !is.finite(seed)) {
+      stop("seed muss eine endliche Zahl sein.", call. = FALSE)
+   }
+   seed <- as.integer(seed)
+   drift_tolerance <- .m2_num_scalar(drift_tolerance, "drift_tolerance")
+   if (drift_tolerance <= 0) {
+      stop("drift_tolerance muss positiv sein.", call. = FALSE)
+   }
+   if (!is.logical(progress) || length(progress) != 1L || is.na(progress)) {
+      stop("progress muss TRUE oder FALSE sein.", call. = FALSE)
+   }
+   parsed <- .m5_timeseries_specs(specs, base)
+   specs_i <- parsed$specs
+   had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+   old_seed <- if (had_seed) {
+      get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+   } else {
+      NULL
+   }
+   on.exit({
+      if (had_seed) {
+         assign(".Random.seed", old_seed, envir = .GlobalEnv)
+      } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+         rm(".Random.seed", envir = .GlobalEnv)
+      }
+   }, add = TRUE)
+
+   start_time <- Sys.time()
+   cov_list <- list()
+   ult_list <- list()
+   detail <- list()
+   runs <- vector("list", length(specs_i))
+   meta <- c("version_set", "package_version", "valuation_year",
+             "backtest_year")
+   for (i in seq_along(specs_i)) {
+      sp <- specs_i[[i]]
+      sc <- if (!is.null(sp$scenarios)) sp$scenarios else scenarios
+      cal <- sicr_tail_scenario_calibration(
+         sp[["base"]], scenarios = sc, n = n, seed = seed,
+         valuation_year = sp$valuation_year, levels = levels,
+         views = views, groups = groups, paid = paid, reserved = reserved,
+         benchmarks = benchmarks, include_baseline = include_baseline,
+         progress = progress
+      )
+      cov <- cal$coverage
+      cov$version_set <- rep(sp$label, nrow(cov))
+      cov$package_version <- rep(sp$package_version, nrow(cov))
+      cov$valuation_year <- rep(cal$valuation_year, nrow(cov))
+      cov$backtest_year <- rep(cal$backtest_year, nrow(cov))
+      cov <- cov[, c(meta, setdiff(names(cov), meta)), drop = FALSE]
+      cov_list[[i]] <- cov
+      detail[[sp$label]] <- cal$coverage_detail
+      if (!is.null(cal$ultimate)) {
+         ser <- cal$ultimate$series
+         treffer <- ser[ser$valuation_year == sp$valuation_year, ,
+                        drop = FALSE]
+         if (!nrow(treffer)) {
+            for (pf in unique(ser$portfolio)) {
+               neu <- ser[1L, , drop = FALSE]
+               neu[1L, ] <- NA
+               neu$portfolio <- pf
+               treffer <- rbind(treffer, neu)
+            }
+         }
+         treffer$version_set <- rep(sp$label, nrow(treffer))
+         treffer$package_version <- rep(sp$package_version, nrow(treffer))
+         treffer$valuation_year <- rep(sp$valuation_year, nrow(treffer))
+         treffer$backtest_year <- rep(sp$valuation_year + 1L, nrow(treffer))
+         treffer <- treffer[, c(meta, setdiff(names(treffer), meta)),
+                            drop = FALSE]
+         ult_list[[i]] <- treffer
+      }
+      runs[[i]] <- data.frame(
+         version_set = sp$label,
+         package_version = sp$package_version,
+         valuation_year = cal$valuation_year,
+         backtest_year = cal$backtest_year,
+         n = cal$n,
+         seed_start = cal$seed_range[1L],
+         seed_end = cal$seed_range[2L],
+         n_scenarios = length(cal$overrides),
+         elapsed_seconds = cal$elapsed_seconds,
+         stringsAsFactors = FALSE
+      )
+   }
+   coverage <- do.call(rbind, cov_list)
+   rownames(coverage) <- NULL
+   coverage <- .m5_drift_coverage(coverage, specs_i, drift_tolerance)
+   ultimate <- if (length(ult_list)) do.call(rbind, ult_list) else NULL
+   if (!is.null(ultimate)) {
+      rownames(ultimate) <- NULL
+      ultimate <- .m5_drift_ultimate(ultimate, specs_i, drift_tolerance)
+   }
+   run_df <- do.call(rbind, runs)
+   rownames(run_df) <- NULL
+
+   attr(coverage, "drift_tolerance") <- drift_tolerance
+   attr(coverage, "n") <- as.integer(n)
+   attr(coverage, "seed_range") <- c(seed, seed + n - 1L)
+   attr(coverage, "levels") <- as.numeric(levels)
+   attr(coverage, "views") <- views
+   attr(coverage, "package_version") <- parsed$installed
+   attr(coverage, "note") <- paste(
+      "Zeitreihe ueber Bewertungsstichtage und Versionssaetze; Drift jeweils",
+      "gegen den vorherigen specs-Eintrag (Abdeckung/PIT absolut, CRPS relativ",
+      "oberhalb von drift_tolerance; Ultimate-Kennzahl absolut).",
+      "Keine Signifikanzaussage und keine Default-Aenderung."
+   )
+   list(
+      coverage = coverage,
+      coverage_detail = detail,
+      ultimate = ultimate,
+      runs = run_df,
+      specs = lapply(specs_i, function(x) {
+         list(label = x$label, valuation_year = x$valuation_year,
+              package_version = x$package_version,
+              has_scenarios = !is.null(x$scenarios))
+      }),
+      n = as.integer(n),
+      seed = seed,
+      seed_range = c(seed, seed + n - 1L),
+      levels = as.numeric(levels),
+      views = views,
+      groups = groups,
+      drift_tolerance = drift_tolerance,
       elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
                                              units = "secs"))
    )

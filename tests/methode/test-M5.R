@@ -680,3 +680,221 @@ test_that("M5: Kalibrierungsauswertung vergleicht Szenarien mit M3-Diagnosen", {
       base, scenarios = list(x = list()), paid = paid
    ), "gemeinsam")
 })
+
+test_that("M5: Zeitreihe ueber Bewertungsstichtage und Versionssaetze", {
+   base <- baue_m5_base()
+   jahre <- 2020:2022
+   paid <- matrix(0, 3, 3, dimnames = list(as.character(jahre),
+                                           as.character(jahre)))
+   reserved <- paid
+   paid["2020", ] <- c(100, 50, 25)
+   reserved["2020", ] <- c(300, 200, 100)
+   paid["2021", ] <- c(0, 80, 40)
+   reserved["2021", ] <- c(0, 240, 120)
+   paid["2022", ] <- c(0, 0, 60)
+   reserved["2022", ] <- c(0, 0, 180)
+   specs <- list(
+      s1 = list(valuation_year = 2021L,
+                base_overrides = list(index_year = 2021L),
+                package_version = "1.1.1"),
+      s2 = list(valuation_year = 2022L,
+                base_overrides = list(index_year = 2022L),
+                package_version = "1.1.1"),
+      s3 = list(valuation_year = 2022L,
+                base_overrides = list(index_year = 2022L),
+                package_version = "1.1.1-alt"),
+      s4 = list(valuation_year = 2022L,
+                base_overrides = list(index_year = 2022L),
+                package_version = "1.1.1-alt", scenarios = list())
+   )
+
+   set.seed(999)
+   vorher <- .Random.seed
+   res <- sicr_tail_scenario_timeseries(
+      base, specs,
+      scenarios = list(tail_fast = list(tail_form = "power", tail_shape = 2)),
+      n = 1L, seed = 12345L, views = "claims",
+      paid = paid, reserved = reserved, benchmarks = 0.10
+   )
+   expect_equal(.Random.seed, vorher)
+   expect_true(is.list(res))
+   expect_equal(res$n, 1L)
+   expect_equal(res$seed, 12345L)
+   expect_equal(res$seed_range, c(12345L, 12345L))
+   expect_equal(res$drift_tolerance, 0.05)
+   expect_equal(res$views, "claims")
+   expect_true(res$elapsed_seconds >= 0)
+   expect_equal(names(res$coverage_detail), c("s1", "s2", "s3", "s4"))
+   expect_equal(vapply(res$specs, `[[`, character(1), "label"),
+                c("s1", "s2", "s3", "s4"))
+   expect_equal(vapply(res$specs, `[[`, logical(1), "has_scenarios"),
+                c(FALSE, FALSE, FALSE, TRUE))
+
+   cov <- res$coverage
+   expect_equal(nrow(cov), 7L)
+   expect_equal(unique(cov$version_set), c("s1", "s2", "s3", "s4"))
+   expect_equal(unique(cov$scenario[cov$version_set == "s4"]), "baseline")
+   expect_equal(unique(cov$package_version),
+                c("1.1.1", "1.1.1-alt"))
+   expect_equal(unique(cov$valuation_year), c(2021L, 2022L))
+   expect_equal(unique(cov$backtest_year), c(2022L, 2023L))
+   expect_true(all(c("version_set", "package_version", "valuation_year",
+                     "backtest_year", "scenario", "view",
+                     "prev_version_set", "drift_coverage_50",
+                     "drift_pit_mean", "drift_crps_mean", "drift_crps_rel",
+                     "drift_hint", "drift_detail") %in% names(cov)))
+   expect_true(all(is.na(cov$prev_version_set[cov$version_set == "s1"])))
+   expect_true(all(is.na(cov$drift_hint[cov$version_set == "s1"])))
+   expect_true(all(is.na(cov$drift_detail[cov$version_set == "s1"])))
+
+   for (sc in c("baseline", "tail_fast")) {
+      jetzt <- cov[cov$version_set == "s2" & cov$scenario == sc, ,
+                   drop = FALSE]
+      vor <- cov[cov$version_set == "s1" & cov$scenario == sc, ,
+                 drop = FALSE]
+      expect_equal(jetzt$prev_version_set, "s1")
+      expect_equal(jetzt$drift_coverage_50,
+                   jetzt$coverage_50 - vor$coverage_50)
+      expect_equal(jetzt$drift_coverage_90,
+                   jetzt$coverage_90 - vor$coverage_90)
+      expect_equal(jetzt$drift_coverage_95,
+                   jetzt$coverage_95 - vor$coverage_95)
+      expect_equal(jetzt$drift_pit_mean, jetzt$pit_mean - vor$pit_mean)
+      expect_equal(jetzt$drift_crps_mean,
+                   jetzt$crps_mean - vor$crps_mean)
+      expect_equal(jetzt$drift_crps_rel,
+                   (jetzt$crps_mean - vor$crps_mean) / abs(vor$crps_mean))
+      erwartet <- abs(jetzt$drift_coverage_50) > 0.05 ||
+         abs(jetzt$drift_coverage_90) > 0.05 ||
+         abs(jetzt$drift_coverage_95) > 0.05 ||
+         abs(jetzt$drift_pit_mean) > 0.05 ||
+         abs(jetzt$drift_crps_rel) > 0.05
+      expect_equal(jetzt$drift_hint, erwartet)
+      if (erwartet) {
+         expect_true(nzchar(jetzt$drift_detail))
+      } else {
+         expect_equal(jetzt$drift_detail, "")
+      }
+   }
+
+   s3 <- cov[cov$version_set == "s3", , drop = FALSE]
+   expect_true(all(s3$prev_version_set == "s2"))
+   expect_true(all(s3$drift_coverage_50 == 0))
+   expect_true(all(s3$drift_pit_mean == 0))
+   expect_true(all(s3$drift_crps_mean == 0))
+   expect_true(all(s3$drift_crps_rel == 0))
+   expect_true(all(!s3$drift_hint))
+   expect_true(all(s3$drift_detail == ""))
+
+   s4 <- cov[cov$version_set == "s4", , drop = FALSE]
+   expect_equal(nrow(s4), 1L)
+   expect_equal(s4$prev_version_set, "s3")
+   expect_equal(s4$drift_crps_mean, 0)
+   expect_false(s4$drift_hint)
+   expect_equal(s4$drift_detail, "")
+
+   expect_true(all(c("drift_tolerance", "n", "seed_range", "note") %in%
+                      names(attributes(cov))))
+   expect_equal(attr(cov, "drift_tolerance"), 0.05)
+   expect_equal(attr(cov, "n"), 1L)
+   expect_equal(attr(cov, "seed_range"), c(12345L, 12345L))
+   expect_match(attr(cov, "note"), "Drift")
+   expect_match(attr(cov, "note"), "Signifikanzaussage")
+
+   runs <- res$runs
+   expect_equal(nrow(runs), 4L)
+   expect_equal(runs$version_set, c("s1", "s2", "s3", "s4"))
+   expect_equal(runs$package_version,
+                c("1.1.1", "1.1.1", "1.1.1-alt", "1.1.1-alt"))
+   expect_equal(runs$valuation_year, c(2021L, 2022L, 2022L, 2022L))
+   expect_equal(runs$backtest_year, c(2022L, 2023L, 2023L, 2023L))
+   expect_equal(runs$n_scenarios, c(2L, 2L, 2L, 1L))
+   expect_true(all(runs$n == 1L))
+   expect_true(all(runs$seed_start == 12345L))
+   expect_true(all(runs$seed_end == 12345L))
+
+   ult <- res$ultimate
+   df_ult <- ultimate_backtest(paid, reserved, benchmarks = 0.10)$series
+   expect_equal(nrow(ult), 4L)
+   expect_equal(ult$version_set, c("s1", "s2", "s3", "s4"))
+   expect_equal(ult$portfolio, rep("portfolio", 4L))
+   expect_equal(ult$valuation_year, c(2021L, 2022L, 2022L, 2022L))
+   expect_equal(ult$backtest_year, c(2022L, 2023L, 2023L, 2023L))
+   expect_equal(ult$metric[1],
+                df_ult$metric[df_ult$valuation_year == 2021L])
+   expect_equal(ult$metric[2],
+                df_ult$metric[df_ult$valuation_year == 2022L])
+   expect_true(is.na(ult$prev_version_set[1]))
+   expect_true(is.na(ult$drift_hint[1]))
+   expect_equal(ult$prev_version_set[2:4], c("s1", "s2", "s3"))
+   expect_equal(ult$drift_metric[2], ult$metric[2] - ult$metric[1])
+   expect_equal(ult$drift_hint[2], abs(ult$drift_metric[2]) > 0.05)
+   expect_true(all(ult$drift_metric[3:4] == 0))
+   expect_true(all(!ult$drift_hint[3:4]))
+   expect_true(all(ult$drift_detail[3:4] == ""))
+})
+
+test_that("M5: Zeitreihe validiert specs und Eingaben", {
+   base <- baue_m5_base()
+   specs_ok <- list(a = list(valuation_year = 2022L,
+                             base_overrides = list(index_year = 2022L)))
+   expect_error(sicr_tail_scenario_timeseries(base, list()),
+                "nicht-leer")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, list(list(valuation_year = 2022L))
+   ), "benannt")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, list(a = list(valuation_year = 2022L),
+                 a = list(valuation_year = 2022L))
+   ), "eindeutig")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, list(list(label = "", valuation_year = 2022L))
+   ), "label")
+   expect_error(sicr_tail_scenario_timeseries(base, list(a = list())),
+                "valuation_year")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, list(a = list(valuation_year = 2022.5))
+   ), "ganze Zahl")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, list(a = list(valuation_year = 2022L, foo = 1))
+   ), "Unbekannte Angabe")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, list(a = list(valuation_year = 2022L,
+                          base_overrides = list(foo = 1)))
+   ), "Unbekannte Parameter")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, list(a = list(valuation_year = 2022L,
+                          base_overrides = list(index_year = 2022L),
+                          package_version = ""))
+   ), "package_version")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, specs_ok, n = 0L
+   ), "mindestens")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, specs_ok, drift_tolerance = 0
+   ), "positiv")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, specs_ok, drift_tolerance = NA_real_
+   ), "endliche Zahl")
+   expect_error(sicr_tail_scenario_timeseries(
+      base, specs_ok, progress = NA
+   ), "TRUE oder FALSE")
+
+   res <- sicr_tail_scenario_timeseries(
+      base,
+      list(list(label = "nur_label", valuation_year = 2022L,
+                base_overrides = list(index_year = 2022L))),
+      scenarios = list(), n = 1L, seed = 7L, views = "claims"
+   )
+   expect_equal(unique(res$coverage$version_set), "nur_label")
+   expect_equal(unique(res$coverage$package_version),
+                as.character(utils::packageVersion("sicr")))
+   expect_null(res$ultimate)
+   expect_true(all(is.na(res$coverage$prev_version_set)))
+   expect_true(all(is.na(res$coverage$drift_hint)))
+   eq <- res$specs[[1L]]
+   expect_equal(eq$label, "nur_label")
+   expect_equal(eq$valuation_year, 2022L)
+   expect_false(eq$has_scenarios)
+   expect_equal(res$seed_range, c(7L, 7L))
+})

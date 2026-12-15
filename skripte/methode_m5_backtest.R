@@ -7,8 +7,10 @@
 # (Reservierung 2022, Ist 2023) mit
 # der Verteilungsabdeckung aus M3 (distribution_coverage()) und fuehrt das
 # historische Ultimate-Backtesting (ultimate_backtest()) auf den vorhandenen
-# Dreiecken mit. Schreibt die Tabellen nach ergebnisse/; Defaults bleiben
-# unveraendert paperkonform.
+# Dreiecken mit. Zusaetzlich fuehrt sicr_tail_scenario_timeseries() dieselbe
+# Auswertung ueber drei Bewertungsstichtage/Versionssaetze mit Drift-Hinweis
+# aus. Schreibt die Tabellen nach ergebnisse/; Defaults bleiben unveraendert
+# paperkonform.
 suppressPackageStartupMessages(library(sicr))
 args <- commandArgs(trailingOnly = TRUE)
 datensatz <- if (length(args) >= 1L) args[[1L]] else "minimal"
@@ -114,6 +116,78 @@ for (v in res$views) {
 cat(sprintf("Ultimate-Backtesting (Benchmark illustrativ %g %%, historische Dreiecke, unveraenderlich je Szenario):\n",
             benchmark_demo * 100))
 print(res$ultimate_summary, row.names = FALSE)
+
+# --- Zeitreihe ueber Bewertungsstichtage und Versionssaetze -------------------
+# Drei Bewertungsstichtage mit derselben Basis und demselben Seed; die
+# Indexjahresgrenze wird je Stichtag auf das Bewertungsjahr gesetzt, damit die
+# Historie bis zum Stichtag reicht (Versionssatz je Stichtag). Die
+# Szenario-Auswahl ist gegenueber der Einzelstichtagstabelle verkuerzt.
+stichtage <- c(2020L, 2021L, 2022L)
+specs_zeitreihe <- stats::setNames(lapply(stichtage, function(vy) {
+   list(valuation_year = vy,
+        base_overrides = list(index_year = vy))
+}), paste0("vy", stichtage))
+szenarien_zeitreihe <- szenarien[c("tail_fast", "M_high",
+                                   "annuity_tail_separate",
+                                   "generation_longevity")]
+zeit_ts <- system.time({
+   res_ts <- sicr_tail_scenario_timeseries(
+      base,
+      specs = specs_zeitreihe,
+      scenarios = szenarien_zeitreihe,
+      n = n,
+      seed = 12345L,
+      paid = list(claims = all_claims_paid_xmpl,
+                  annuities = all_annuities_paid_xmpl),
+      reserved = list(claims = all_claims_reserved_xmpl,
+                      annuities = all_annuities_reserved_xmpl),
+      benchmarks = c(claims = benchmark_demo, annuities = benchmark_demo)
+   )
+})
+write.csv(
+   res_ts$coverage,
+   file.path("ergebnisse",
+             paste0("methode_m5_timeseries_coverage_", datensatz, ".csv")),
+   row.names = FALSE
+)
+write.csv(
+   res_ts$ultimate,
+   file.path("ergebnisse",
+             paste0("methode_m5_timeseries_ultimate_", datensatz, ".csv")),
+   row.names = FALSE
+)
+laeufe <- res_ts$runs[, setdiff(names(res_ts$runs), "elapsed_seconds"),
+                       drop = FALSE]
+write.csv(
+   laeufe,
+   file.path("ergebnisse",
+             paste0("methode_m5_timeseries_runs_", datensatz, ".csv")),
+   row.names = FALSE
+)
+cat(sprintf("Zeitreihe: %d Stichtage/Versionssaetze, Szenarien inkl. Baseline je Lauf: %d, n = %d, Seed %d..%d, Laufzeit %.2f s\n",
+            length(specs_zeitreihe), length(szenarien_zeitreihe) + 1L,
+            res_ts$n, res_ts$seed_range[1L], res_ts$seed_range[2L],
+            zeit_ts[["elapsed"]]))
+print(res_ts$runs[, c("version_set", "package_version", "valuation_year",
+                      "backtest_year", "n_scenarios")], row.names = FALSE)
+cat("Coverage-Baseline und Drift gegen den vorherigen Eintrag:\n")
+basis_ts <- res_ts$coverage[res_ts$coverage$scenario == "baseline",
+                            c("version_set", "valuation_year", "view",
+                              "coverage_50", "coverage_90", "coverage_95",
+                              "pit_mean", "crps_mean", "prev_version_set",
+                              "drift_crps_rel", "drift_hint", "drift_detail"),
+                            drop = FALSE]
+print(basis_ts, row.names = FALSE)
+cat(sprintf("Drift-Hinweise gesamt: %d von %d vergleichbaren Zeilen (Toleranz %.2f; Abdeckung/PIT absolut, CRPS relativ, Ultimate-Kennzahl absolut).\n",
+            sum(res_ts$coverage$drift_hint %in% TRUE),
+            sum(!is.na(res_ts$coverage$drift_hint)),
+            res_ts$drift_tolerance))
+cat("Ultimate-Backtesting je Stichtag:\n")
+print(res_ts$ultimate[, c("version_set", "package_version", "valuation_year",
+                          "portfolio", "metric", "drift_metric",
+                          "prev_version_set", "drift_hint")],
+      row.names = FALSE)
 cat("Hinweis: Defaults bleiben paperkonform; keine Default-Aenderung ohne Validierung auf Realbestaenden.\n")
 cat("Vollstaendige Tabellen unter ergebnisse/methode_m5_backtest_*_", datensatz,
-    ".csv\n", sep = "")
+    ".csv und ergebnisse/methode_m5_timeseries_*_", datensatz, ".csv\n",
+    sep = "")
