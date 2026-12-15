@@ -1,0 +1,377 @@
+library(testthat)
+library(sicr)
+
+source(file.path(Sys.getenv("AKTUAR_ROOT", "../.."), "methode", "M5.R"))
+
+baue_m5_base <- function() {
+   first_orig_year <- 1989L
+   last_orig_year <- 2023L
+   reserve_classes <- c(1, 200001, 400001, 700001, 1400001)
+   list(
+      claims_data = minimal_claims_data_xmpl,
+      historic_indices = historic_indices_xmpl,
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      threshold = 400000,
+      expected_year_of_growing_large = 3,
+      reserve_classes = reserve_classes,
+      pool_of_annuities = minimal_pool_of_annuities_xmpl,
+      index_year = 2022L,
+      index_gross_future = 0.03,
+      index_re_future = 0.02,
+      years_for_pools = 2014:2023,
+      years_for_ibnr_pools = 2014:2023,
+      start_of_tail = 17,
+      end_of_tail = 50,
+      lower_outlier_limit = -Inf,
+      upper_outlier_limit = Inf,
+      exposure = exposure_xmpl,
+      active_annuities = minimal_active_annuities_xmpl,
+      age_shift = age_shift_xmpl,
+      mortality = mortality_xmpl,
+      reinsurance = reinsurance_xmpl
+   )
+}
+
+test_that("M5: tail_factor_form() ist paperkonform und nichtlinear optional", {
+   dev <- 1:60
+   start <- 17L
+   end <- 50L
+   expect_equal(tail_factor_form(dev, start, end),
+                sicr::tail_factor(dev, start, end))
+   expect_equal(tail_factor_form(dev, start, end, form = "linear"),
+                sicr::tail_factor(dev, start, end))
+   expect_equal(tail_factor_form(dev, start, end, form = "power", shape = 1),
+                sicr::tail_factor(dev, start, end))
+   expect_equal(
+      tail_factor_form(dev, start, end, form = "exponential", rate = 0),
+      sicr::tail_factor(dev, start, end)
+   )
+   expect_equal(tail_factor_form(c(1, start - 1), start, end),
+                c(1, 1))
+   expect_equal(tail_factor_form(c(end + 1, end + 20), start, end),
+                c(0, 0))
+   expect_true(all(diff(tail_factor_form(dev, start, end,
+                                         form = "power", shape = 2)) <= 0))
+   expect_true(all(diff(tail_factor_form(dev, start, end,
+                                         form = "exponential", rate = 1)) <= 0))
+   mitte <- 25L
+   lin <- tail_factor_form(mitte, start, end, form = "linear")
+   expect_lt(tail_factor_form(mitte, start, end, form = "power", shape = 2),
+             lin)
+   expect_gt(tail_factor_form(mitte, start, end, form = "power", shape = 0.5),
+             lin)
+   expect_lt(tail_factor_form(mitte, start, end,
+                              form = "exponential", rate = 1), lin)
+   expect_gt(tail_factor_form(mitte, start, end,
+                              form = "exponential", rate = -1), lin)
+
+   expect_error(tail_factor_form("17", start, end), "numerisch")
+   expect_error(tail_factor_form(dev, start, end, form = "foo"), "one of")
+   expect_error(tail_factor_form(dev, start, end, form = "power",
+                                 shape = 0), "shape")
+   expect_error(tail_factor_form(dev, start, end, form = "exponential",
+                                 rate = NA_real_), "rate")
+   expect_error(tail_factor_form(dev, 2, 1), "end_of_tail")
+})
+
+test_that("M5: stress_mortality() skaliert Sterblichkeit und Altersverschiebung", {
+   m <- data.frame(
+      Gender = rep(c("m", "f"), each = 4),
+      Age = rep(0:3, 2),
+      Probability = rep(c(0.1, 0.2, 0.3, 1), 2),
+      stringsAsFactors = FALSE
+   )
+   a <- data.frame(
+      Gender = rep(c("m", "f"), each = 2),
+      Birth_year = rep(c(1950L, 1960L), 2),
+      Age_shift = rep(c(1L, 2L), 2),
+      stringsAsFactors = FALSE
+   )
+
+   s0 <- stress_mortality(m, a)
+   expect_equal(s0$mortality, m)
+   expect_equal(s0$age_shift, a)
+
+   s <- stress_mortality(m, a, age_shift_delta = -2L,
+                         mortality_factor = 0.5)
+   expect_equal(s$mortality$Probability, rep(c(0.05, 0.1, 0.15, 1), 2))
+   expect_equal(s$age_shift$Age_shift, c(-1L, 0L, -1L, 0L))
+   expect_true(all(tapply(s$mortality$Probability, s$mortality$Gender,
+                          max) == 1))
+
+   s2 <- stress_mortality(m, mortality_factor = 3)
+   expect_equal(s2$mortality$Probability, rep(c(0.3, 0.6, 0.9, 1), 2))
+   expect_null(s2$age_shift)
+
+   nur_a <- stress_mortality(age_shift = a, age_shift_delta = 2L)
+   expect_null(nur_a$mortality)
+   expect_equal(nur_a$age_shift$Age_shift, c(3L, 4L, 3L, 4L))
+
+   expect_error(stress_mortality(), "beide NULL")
+   expect_error(stress_mortality(m, mortality_factor = 0), "positiv")
+   expect_error(stress_mortality(m, age_shift_delta = 1.5), "ganze Zahl")
+   expect_error(stress_mortality(m[, c("Gender", "Age")]), "fehlt")
+   expect_error(stress_mortality(a[, c("Gender", "Birth_year")]), "fehlt")
+   falsch <- m
+   falsch$Probability[1] <- 1.5
+   expect_error(stress_mortality(falsch), "\\[0, 1\\]")
+})
+
+test_that("M5: vollstaendiges Rentenbeispiel belegt den Renten-Nachlauf", {
+   # Vollständiger Rentenaufbau (Schaden, Pool, Mortalität, Age-Shift):
+   # Schaden A tritt bei last_orig_year = 2010 in den Nachlauf (start_of_tail = 5,
+   # end_of_tail = 10). Aus dem Nachlaufpool der Klasse 2 wird 2011 eine neue
+   # Rente mit 1000 p.a., Eintritt 2009, Aktivierung im Nachlaufjahr Dev 6
+   # gezogen. Mortalität q(85) = 1 laesst den vereinbarten Strom ueber das
+   # Nachlaufende T = 10 hinaus laufen. sicr 1.1.1 multipliziert den gesamten
+   # Strom mit tail_factor(6, 5, 10) = 5/6.
+   first_orig_year <- 2006L
+   last_orig_year <- 2010L
+   threshold <- 1000
+   reserve_classes <- c(1, 10000)
+   claims_data <- data.frame(
+      Claim_id = c(rep("A", 5), rep("B", 6)),
+      Origin_year = c(rep(2006L, 5), rep(2005L, 6)),
+      Calendar_year = c(2006:2010, 2005:2010),
+      Cl_payment_cal = c(0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0),
+      Cl_reserve = c(50000, 50000, 50000, 50000, 40000,
+                     50000, 40000, 40000, 40000, 0, 0),
+      An_payment_cal = 0,
+      An_reserve = 0,
+      stringsAsFactors = FALSE
+   )
+   pool_of_annuities <- data.frame(
+      Claim_id = "B", Annuity_id = "1", Origin_year = 2005L,
+      Calendar_year = 2009L, Entering_year = 2009L,
+      Annuity_start = 2009L, Annuity_end = 0L,
+      Birth_year = 1940L, Gender = "m", Annual_payment = 1000,
+      Dynamic = 0, stringsAsFactors = FALSE
+   )
+   mortality <- data.frame(
+      Gender = rep(c("m", "f"), each = 122),
+      Age = rep(0:121, 2),
+      Probability = rep(ifelse(0:121 == 85, 1, 0), 2)
+   )
+   age_shift <- do.call(rbind, lapply(c("m", "f"), function(g) {
+      data.frame(Gender = g, Birth_year = 1900:2010, Age_shift = 0L)
+   }))
+   historic_indices <- data.frame(Calendar_year = 2000:2010,
+                                  Index_gross = 0, Index_re = 0)
+   indices <- add_transition_factor(
+      expand_historic_indices(historic_indices, first_orig_year,
+                              last_orig_year, 0, 0),
+      index_year = 2010L
+   )
+   extended <- prepare_data(
+      claims_data = claims_data, indices = indices, threshold = threshold,
+      first_orig_year = first_orig_year, last_orig_year = last_orig_year,
+      expected_year_of_growing_large = 1, reserve_classes = reserve_classes,
+      pool_of_annuities = pool_of_annuities
+   )
+   pools <- generate_pools(
+      extended_claims_data = extended, reserve_classes = reserve_classes,
+      years_for_pools = 2005:2009, start_of_tail = 5, end_of_tail = 10,
+      lower_outlier_limit = -Inf, upper_outlier_limit = Inf,
+      pool_of_annuities = pool_of_annuities
+   )
+   tail_class2 <- pools[[2]][[3]]
+   expect_equal(nrow(tail_class2), 1L)
+   expect_equal(tail_class2$New_annuity_1, 1)
+   expect_equal(tail_class2$Ind_cl_payment_cal, 100)
+   expect_equal(tail_class2$Exit_reserve_class, 0)
+
+   lcl <- generate_claims_list(extended, first_orig_year, last_orig_year)
+   expect_equal(lcl$Claim_id, "A")
+   expect_equal(lcl$Dev_year_since_large, 5L)
+   history <- generate_history_per_claim(extended, "Cl_payment_cal",
+                                         first_orig_year, last_orig_year)
+   set.seed(1)
+   sim <- sicr(
+      n = 1L, large_claims_list = lcl, first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year, pools = pools, indices = indices,
+      history = history, exposure = NULL,
+      years_for_ibnr_pools = 2005:2009, active_annuities = NULL,
+      age_shift = age_shift, mortality = mortality, reinsurance = NULL,
+      seed = 1L, progress = FALSE, summary = FALSE, detailed_export = TRUE
+   )
+
+   tf <- tail_factor(6, 5, 10)
+   expect_equal(tf, 5 / 6)
+   payments <- generate_annuity_payments(
+      annuities = pool_of_annuities, last_orig_year = last_orig_year,
+      indices = indices, future_annuities = TRUE
+   )
+   probs <- generate_annuity_probabilities(
+      annuities = pool_of_annuities, age_shift = age_shift,
+      mortality = mortality
+   )
+   set.seed(1)
+   rolled <- roll_out_annuity(payments[1, ], probs[1, ])
+   strom <- sim["A", 1:130, "Future_annuities_payments"]
+   expect_gt(max(which(rolled != 0)), 5L)
+   expect_gt(max(which(strom != 0)), 5L)
+   expect_equal(unname(strom), unname(rolled * tf), tolerance = 1e-8)
+   expect_equal(sum(strom), sum(rolled) * tf, tolerance = 1e-8)
+   expect_equal(sum(strom) / sum(rolled), 5 / 6, tolerance = 1e-12)
+   # Auch die Schadenzahlung im Nachlauf wird mit dem Faktor des Ziehjahres
+   # skaliert; die Rente traegt denselben einen Faktor fuer alle Jahre.
+   expect_equal(sim["A", 1L, "Claim_payments"], 100 * tf, tolerance = 1e-8)
+   expect_true(all(strom[6:130][rolled[6:130] > 0] > 0))
+})
+
+test_that("M5: sicr_tail_scenario_run() koppelt Seeds und Defaults bleiben linear", {
+   base <- baue_m5_base()
+   set.seed(999)
+   vorher <- .Random.seed
+   run <- sicr_tail_scenario_run(base, list(), n = 2L, seed = 77L)
+   expect_equal(.Random.seed, vorher)
+   expect_equal(run$tail_form, "linear")
+   expect_equal(run$tail_shape, 1)
+   expect_equal(run$tail_rate, 1)
+   expect_equal(run$n, 2L)
+   expect_equal(run$seed_range, c(77L, 78L))
+   expect_equal(run$realisations$seed, c(77L, 78L))
+   expect_equal(run$realisations$net,
+                run$realisations$gross - run$realisations$ceded)
+   expect_equal(run$realisations$rv_share,
+                run$realisations$ceded / run$realisations$gross)
+   expect_equal(run$realisations$claim_payments +
+                   run$realisations$active_annuities +
+                   run$realisations$future_annuities +
+                   run$realisations$ibnr,
+                run$realisations$gross, tolerance = 1e-6)
+   expect_equal(run$realisations$claim_payments +
+                   run$realisations$active_annuities +
+                   run$realisations$future_annuities,
+                run$realisations$gross - run$realisations$ibnr,
+                tolerance = 1e-6)
+   expect_equal(run$metrics$gross_mean, mean(run$realisations$gross))
+   expect_equal(run$metrics$gross_sd, sd(run$realisations$gross))
+   expect_equal(run$metrics$gross_var,
+                unname(quantile(run$realisations$gross, 0.95, type = 7)))
+   expect_equal(run$metrics$rv_share_mean,
+                mean(run$realisations$rv_share))
+   expect_equal(run$metrics$ibnr_mean, mean(run$realisations$ibnr))
+
+   m2 <- sicr_scenario_run(base, list(), n = 2L, seed = 77L)
+   expect_equal(run$realisations[, c("realisation", "seed", "gross",
+                                     "ceded", "net")],
+                m2$realisations)
+   expect_equal(run$metrics$gross_mean, m2$metrics$gross_mean)
+   expect_equal(run$metrics$net_tvar, m2$metrics$net_tvar)
+
+   base1 <- sicr_tail_scenario_run(base, list(), n = 1L, seed = 77L)
+   linear <- sicr_tail_scenario_run(
+      base, list(tail_form = "power", tail_shape = 1), n = 1L, seed = 77L
+   )
+   exp0 <- sicr_tail_scenario_run(
+      base, list(tail_form = "exponential", tail_rate = 0), n = 1L, seed = 77L
+   )
+   expect_equal(linear$realisations$gross, base1$realisations$gross)
+   expect_equal(exp0$realisations$gross, base1$realisations$gross)
+
+   fast <- sicr_tail_scenario_run(
+      base, list(tail_form = "power", tail_shape = 2), n = 1L, seed = 77L
+   )
+   expect_equal(fast$tail_form, "power")
+   expect_equal(fast$tail_shape, 2)
+   expect_false(isTRUE(all.equal(fast$realisations$gross,
+                                 base1$realisations$gross)))
+
+   long <- stress_mortality(base$mortality, base$age_shift,
+                            mortality_factor = 0.8)
+   run_long <- sicr_tail_scenario_run(
+      base, list(mortality = long$mortality, age_shift = long$age_shift),
+      n = 1L, seed = 77L
+   )
+   expect_equal(run_long$config$mortality, long$mortality)
+   expect_false(isTRUE(all.equal(run_long$realisations$gross,
+                                 base1$realisations$gross)))
+
+   expect_error(sicr_tail_scenario_run(base, n = 0L), "mindestens")
+   expect_error(sicr_tail_scenario_run(base, seed = NA_real_), "seed")
+   expect_error(sicr_tail_scenario_run(base, list(unbekannt = 1)),
+                "Unbekannte")
+   expect_error(sicr_tail_scenario_run(base, list(tail_form = "foo")),
+                "tail_form")
+   expect_error(sicr_tail_scenario_run(base, list(tail_shape = 0)),
+                "tail_shape")
+   expect_error(sicr_tail_scenario_run(list(), list()), "config fehlt")
+})
+
+test_that("M5: sicr_tail_scenarios() und Szenario-Raster M/T/Tail/Sterblichkeit", {
+   base <- baue_m5_base()
+   grid <- sicr_tail_scenario_grid(base)
+   expect_equal(names(grid),
+                c("M_low", "M_high", "T_low", "T_high", "tail_fast",
+                  "tail_slow", "tail_exponential", "age_shift_longevity",
+                  "age_shift_adverse", "mortality_longevity",
+                  "mortality_adverse"))
+   expect_equal(grid$M_low$start_of_tail, 15L)
+   expect_equal(grid$M_high$start_of_tail, 19L)
+   expect_equal(grid$T_low$end_of_tail, 40L)
+   expect_equal(grid$T_high$end_of_tail, 60L)
+   expect_equal(grid$tail_fast$tail_form, "power")
+   expect_equal(grid$tail_fast$tail_shape, 2)
+   expect_equal(grid$tail_slow$tail_shape, 0.5)
+   expect_equal(grid$tail_exponential$tail_form, "exponential")
+   expect_equal(grid$tail_exponential$tail_rate, 1)
+   expect_equal(grid$age_shift_longevity$age_shift$Age_shift,
+                base$age_shift$Age_shift - 2L)
+   expect_equal(grid$age_shift_adverse$age_shift$Age_shift,
+                base$age_shift$Age_shift + 2L)
+   expect_true(all(tapply(grid$mortality_longevity$mortality$Probability,
+                          grid$mortality_longevity$mortality$Gender,
+                          max) == 1))
+   expect_true(all(grid$mortality_longevity$mortality$Probability <=
+                      base$mortality$Probability |
+                      grid$mortality_longevity$mortality$Age == 121L))
+   expect_true(any(grid$mortality_adverse$mortality$Probability !=
+                      base$mortality$Probability))
+
+   set.seed(999)
+   vorher <- .Random.seed
+   res <- sicr_tail_scenarios(
+      base,
+      list(tail_fast = grid$tail_fast,
+           mortality_longevity = grid$mortality_longevity),
+      n = 1L, seed = 11L
+   )
+   expect_equal(.Random.seed, vorher)
+   expect_equal(res$scenario,
+                c("baseline", "tail_fast", "mortality_longevity"))
+   expect_equal(attr(res, "seed_range"), c(11L, 11L))
+   expect_equal(attr(res, "n"), 1L)
+   expect_true(all(c("gross_mean", "rv_share_mean", "ceded_mean",
+                     "net_mean", "ibnr_mean", "claim_mean",
+                     "active_annuities_mean", "future_annuities_mean") %in%
+                      names(res)))
+   endlich <- setdiff(names(res), c("scenario", "gross_sd", "ceded_sd",
+                                   "rv_share_sd", "net_sd"))
+   expect_true(all(is.finite(as.matrix(res[, endlich]))))
+   expect_equal(attr(res, "overrides")$tail_fast$tail_form, "power")
+   real <- attr(res, "realisations")
+   expect_equal(names(real), c("baseline", "tail_fast",
+                               "mortality_longevity"))
+   expect_false(isTRUE(all.equal(real$tail_fast$gross,
+                                 real$baseline$gross)))
+
+   tor <- sicr_tornado(res, metric = "gross_mean")
+   expect_equal(nrow(tor), 2L)
+   expect_false("baseline" %in% tor$scenario)
+   expect_equal(attr(tor, "baseline_value"),
+                res$gross_mean[res$scenario == "baseline"])
+   tor_rv <- sicr_tornado(res, metric = "rv_share_mean")
+   expect_equal(nrow(tor_rv), 2L)
+
+   expect_error(sicr_tail_scenarios(base, list(baseline = list())),
+                "reserviert")
+   expect_error(sicr_tail_scenarios(base, list(), include_baseline = FALSE),
+                "leer")
+   expect_error(sicr_tail_scenario_grid(list()), "fehlt")
+   ohne <- base
+   ohne$mortality <- NULL
+   ohne$age_shift <- NULL
+   expect_error(sicr_tail_scenario_grid(ohne), "Sterblichkeit")
+})

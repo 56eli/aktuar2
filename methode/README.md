@@ -14,7 +14,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **erster Schritt umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Paketversionen/Drift-Hinweis offen | `M3.R` |
 | M4 Poolstabilität | **erster Schritt umgesetzt:** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln, Wirkung auf Poolgrößen, Best Estimate und Verteilung; gekürzte Historien nach 3.2.7 geprüft; offen: Pretail-/Nachlaufklassen bündeln und Schwellen kalibrieren | `M4.R` |
-| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | Vorschlag, offen | – |
+| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt; offen: Kalibrierung von M/T/Tail-Form und getrennte Renten-Nachlauf-Behandlung | `M5.R` |
 | M6 Spätgroßschadenzahlen stochastisch | Vorschlag, offen | – |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
@@ -421,6 +421,145 @@ soll und ob der Ausschluss aus bekannten Schäden/IBNR-Pools gewollt ist.
 Offen aus M4 sind außerdem die Bündelung dünner Pretail-/Nachlaufklassen sowie die Kalibrierung
 der Schwellen und die Validierung mit M3.
 
+## M5 — Nachlauf, Renten-Nachlauf und Langlebigkeit
+
+`source("methode/M5.R")` lädt die Tail-Faktor- und Szenariofunktionen aufbauend auf
+`M2.R`:
+
+- **`tail_factor_form(dev_year, start_of_tail, end_of_tail, form = c("linear", "power",
+  "exponential"), shape = 1, rate = 1)`** verallgemeinert den linearen Tail-Faktor aus `sicr`
+  1.1.1 mit `u = (dev_year - start_of_tail) / (end_of_tail - start_of_tail + 1)`: linear
+  `1 - u` (Default, identisch zu `sicr::tail_factor()`), Power `(1 - u)^shape` und Exponential
+  `(exp(-rate * u) - exp(-rate)) / (1 - exp(-rate))` (Grenzfall `rate = 0` linear). Für
+  `dev_year <= start_of_tail` gilt 1, oberhalb von `end_of_tail` 0. `shape > 1` bzw.
+  `rate > 0` fällt früher ab (kleinere Faktoren im Inneren), `shape < 1` bzw. `rate < 0`
+  später; der Default bleibt paperkonform linear.
+- **`stress_mortality(mortality = NULL, age_shift = NULL, age_shift_delta = 0,
+  mortality_factor = 1)`** erzeugt Sterblichkeits- und Altersverschiebungsszenarien über die
+  vorhandenen `mortality`-/`age_shift`-Strukturen. Sterbewahrscheinlichkeiten werden mit
+  `mortality_factor` skaliert und auf [0, 1] gekappt; das Terminalalter je Geschlecht bleibt
+  bei 1, damit die Eingaben für `sicr()` gültig bleiben. `age_shift_delta` verschiebt alle
+  `Age_shift`-Werte ganzzahlig (negativ bedeutet jüngeres Alter, also längere Rentenlaufzeit).
+  Zurückgegeben werden die geänderten Dataframes `mortality` und `age_shift`.
+- **`sicr_tail_scenario_run(base, overrides = list(), n = 1, seed = 12345, level = 0.95,
+  progress = FALSE)`** ist die Szenario-Hülle um `sicr()` für alle M2-Konfigurationsfelder
+  plus `tail_form`, `tail_shape`, `tail_rate`; `age_shift`/`mortality` werden als normale
+  Overrides übergeben. Die lineare Form ruft `sicr()` und `generate_pools()` unverändert auf;
+  nichtlineare Formen setzen `tail_factor` nur in einer lokalen Kind-Umgebung für Poolbau und
+  Simulation (kein Eingriff in den Paket-Namespace). Realisationen laufen mit denselben
+  gekoppelten Seeds `seed .. seed + n - 1`, der Sitzungs-Zufallsseed wird wiederhergestellt.
+  Zurückgegeben werden je Realisation `gross`, `ceded`, `net`, `claim_payments`,
+  `active_annuities`, `future_annuities`, `ibnr`, `rv_share = ceded / gross` sowie Kennzahlen
+  (Mittel, SD, Median, VaR, TVaR; `rv_share_mean` ist der Mittelwert des Anteils je
+  Realisation, nicht der Quotient der Mittel).
+- **`sicr_tail_scenarios(base, scenarios, n, seed, include_baseline = TRUE, level, progress)`**
+  wertet eine benannte Liste von Overrides mit gekoppelten Seeds aus und liefert die
+  Szenariotabelle mit Attributen (`seed_range`, `overrides`, `realisations`); `sicr_tornado()`
+  aus `M2.R` sortiert sie für `gross_mean`, `rv_share_mean`, `net_mean` usw.
+- **`sicr_tail_scenario_grid(base, age_shift_step = 2, mortality_factors = c(0.8, 1.2))`**
+  erzeugt die Standardvarianten `M_low`/`M_high` (`start_of_tail` ±2), `T_low`/`T_high`
+  (`end_of_tail` ∓10/±10), `tail_fast`/`tail_slow` (Power `shape = 2`/`0.5`),
+  `tail_exponential` (`rate = 1`), `age_shift_longevity`/`age_shift_adverse`
+  (`age_shift_delta = -/+2`) sowie `mortality_longevity`/`mortality_adverse`
+  (`mortality_factor = 0.8`/`1.2`). Die Szenarien sind optionale Sensitivitäten; ohne Overrides
+  bleibt alles wie in `sicr` 1.1.1.
+
+Beispiel aus der Repo-Wurzel:
+
+```r
+source("methode/M5.R")
+base <- list(claims_data = minimal_claims_data_xmpl, historic_indices = historic_indices_xmpl,
+             first_orig_year = 1989L, last_orig_year = 2023L, threshold = 400000,
+             reserve_classes = c(1, 200001, 400001, 700001, 1400001),
+             pool_of_annuities = minimal_pool_of_annuities_xmpl, index_year = 2022L,
+             index_gross_future = 0.03, index_re_future = 0.02,
+             years_for_pools = 2014:2023, years_for_ibnr_pools = 2014:2023,
+             start_of_tail = 17, end_of_tail = 50,
+             lower_outlier_limit = -Inf, upper_outlier_limit = Inf,
+             exposure = exposure_xmpl, active_annuities = minimal_active_annuities_xmpl,
+             age_shift = age_shift_xmpl, mortality = mortality_xmpl,
+             reinsurance = reinsurance_xmpl)
+grid <- sicr_tail_scenario_grid(base)
+res <- sicr_tail_scenarios(base, grid, n = 10, seed = 12345L)
+sicr_tornado(res, metric = "gross_mean")
+sicr_tornado(res, metric = "rv_share_mean")
+```
+
+### Renten-Nachlauf: belegter Verdacht
+
+`tests/methode/test-M5.R` prüft den bisher unbelegten Verdacht aus
+[`analyse/A_kernsimulation.md`](../analyse/A_kernsimulation.md) mit einem vollständigen
+Rentenbeispiel (Schadendaten, Pool, `pool_of_annuities`, `mortality`, `age_shift`).
+Schaden A tritt 2010 in den Nachlauf (`start_of_tail = 5`, `end_of_tail = 10`); 2011 wird aus
+dem Nachlaufpool der Klasse 2 eine neue Rente über 1.000 p.a. (Eintritt 2009, Aktivierung im
+Nachlaufjahr `Dev = 6`) gezogen. Mit `q(85) = 1` und Geburtsjahr 1940 läuft der vereinbarte
+Strom 17 Jahre (Spalten 1–17), also auch nach dem Nachlaufende (`Dev = 10` entspricht
+Spalte 5). `sicr` 1.1.1 multipliziert den gesamten 130-Jahres-Cashflow mit dem einen
+`tail_factor(6, 5, 10) = 5/6`: die Summe sinkt von 17.000 auf 14.166,67, und jede Spalte -
+auch die Spalten 6–17 nach `T` - ist exakt `5/6` des unskalierten Pfads; die Schadenzahlung
+im Ziehjahr ist ebenfalls `5/6` (83,33 statt 100). Das belegt die zu starke Kürzung
+länger laufender vereinbarter Renten. Eine getrennte Renten-Nachlauf-Behandlung oder eine
+Default-Änderung ist bewusst nicht eingebaut (Defaults paperkonform); sie bleibt als
+nächster M5-Schritt offen.
+
+### Messung auf den Beispieldaten
+
+Aufruf aus der Repo-Wurzel (Seed 12345, gekoppelte Realisationsseeds `seed .. seed + n - 1`,
+R 4.3.3, sicr 1.1.1, 2026-12-15 UTC; Laufzeit inklusive Neuaufbau je Szenario):
+
+```sh
+Rscript skripte/methode_m5.R minimal 5
+Rscript skripte/methode_m5.R full 2
+```
+
+Baseline (`linear`, unveränderte Sterbetafel/Altersverschiebung):
+
+| Datensatz | n | Brutto-Mittel | IBNR-Mittel | Schadenzahlungen | aktive Renten | künftige Renten | RV-Mittel | RV-Anteil | Netto-Mittel | Laufzeit |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `minimal` | 5 | 3.255.043 | 1.318.945 | 1.830.530 | 105.567 | 0 | 911.516 | 0,2815 | 2.343.527 | 39,39 s |
+| `full` | 2 | 123.934.642 | 18.827.782 | 90.865.194 | 9.932.776 | 4.308.891 | 47.794.663 | 0,3857 | 76.139.979 | 82,63 s |
+
+Wirkung der Szenarien auf Best Estimate (brutto), RV-Anteil und Netto (Werte gerundet;
+Δ gegen Baseline; RV-Anteil = Mittel des Anteils zediert/brutto je Realisation):
+
+| Datensatz | Szenario | Brutto-Mittel | Δ Brutto | RV-Anteil | Δ RV-Anteil | Netto-Mittel |
+|---|---|---:|---:|---:|---:|---:|
+| `minimal` | `M_high` | 2.398.447 | −26,32 % | 0,2679 | −4,82 % | 1.754.523 |
+| `minimal` | `T_low` | 2.604.500 | −19,99 % | 0,2687 | −4,52 % | 1.905.224 |
+| `minimal` | `M_low` | 2.717.182 | −16,52 % | 0,2808 | −0,24 % | 1.950.990 |
+| `minimal` | `T_high` | 3.525.197 | +8,30 % | 0,2902 | +3,09 % | 2.509.667 |
+| `minimal` | `tail_slow` | 3.494.608 | +7,36 % | 0,2881 | +2,37 % | 2.494.719 |
+| `minimal` | `tail_fast` | 3.095.598 | −4,90 % | 0,2752 | −2,22 % | 2.247.031 |
+| `minimal` | `tail_exponential` | 3.166.428 | −2,72 % | 0,2787 | −0,98 % | 2.287.912 |
+| `minimal` | `mortality_longevity` | 3.294.128 | +1,20 % | 0,2828 | +0,47 % | 2.367.108 |
+| `minimal` | `mortality_adverse` | 3.233.211 | −0,67 % | 0,2806 | −0,30 % | 2.330.606 |
+| `minimal` | `age_shift_longevity` | 3.257.621 | +0,08 % | 0,2814 | −0,00 % | 2.345.332 |
+| `minimal` | `age_shift_adverse` | 3.255.043 | +0,00 % | 0,2815 | +0,00 % | 2.343.527 |
+| `full` | `tail_fast` | 165.559.989 | +33,59 % | 0,4146 | +7,50 % | 96.872.000 |
+| `full` | `T_low` | 139.161.130 | +12,29 % | 0,4256 | +10,36 % | 79.614.544 |
+| `full` | `tail_slow` | 128.456.635 | +3,65 % | 0,3900 | +1,13 % | 78.364.341 |
+| `full` | `M_low` | 128.223.949 | +3,46 % | 0,3891 | +0,90 % | 78.327.556 |
+| `full` | `M_high` | 127.861.140 | +3,17 % | 0,3752 | −2,72 % | 79.881.904 |
+| `full` | `mortality_longevity` | 126.929.628 | +2,42 % | 0,3914 | +1,49 % | 77.252.036 |
+| `full` | `T_high` | 126.319.000 | +1,92 % | 0,3829 | −0,73 % | 77.983.069 |
+| `full` | `mortality_adverse` | 121.769.116 | −1,75 % | 0,3817 | −1,03 % | 75.292.078 |
+| `full` | `age_shift_adverse` | 123.315.357 | −0,50 % | 0,3848 | −0,23 % | 75.869.045 |
+| `full` | `age_shift_longevity` | 124.477.418 | +0,44 % | 0,3868 | +0,30 % | 76.329.470 |
+| `full` | `tail_exponential` | 124.137.580 | +0,16 % | 0,3837 | −0,50 % | 76.491.341 |
+
+Die vollständigen Szenariotabellen und Tornados stehen unter
+`ergebnisse/methode_m5_scenarios_<datensatz>.csv` und
+`ergebnisse/methode_m5_tornado_{gross,rv,net}_<datensatz>.csv`. Die nichtlineare Tail-Form
+wirkt in den Beispielen teils stärker als M/T, weil sie die Hochskalierung der historischen
+Nachlaufpools auf `M+1` verändert (nicht nur die Abzinsung späterer Jahre); das ist eine
+Modellwahl und muss an Nachlaufdiagnosen/Backtesting kalibriert werden, nicht als Default
+dienen. `minimal` ist mit `n = 5` stark verrauscht (`age_shift_adverse` trifft zufällig
+denselben Draw wie die Baseline); `full` zeigt die erwartete Richtung: Langlebigkeit
+(negativer Age-Shift bzw. `mortality_factor < 1`) erhöht Best Estimate und RV-Anteil,
+höhere Sterblichkeit senkt beide. Offen bleiben die Kalibrierung von M, T, Tail-Form und
+Sterblichkeitstrend auf Realbestände, eine getrennte Renten-Nachlauf-Behandlung und eine
+Generationstafel.
+
 ## Tests
 
 `tests/methode/test-M1.R` prüft die Übereinstimmung von `sicr_realisations()` mit `sicr(n = 1)` je
@@ -440,5 +579,8 @@ ihre Benchmark-/Historienvergleiche an einem analytischen Dreieck und den Beispi
 sowie die Verteilungsabdeckung im Vignettenbeispiel (Reservierung 2022, Ist 2023).
 `tests/methode/test-M4.R` prüft die Gruppierung nach `group_from` und `min_pool_size`, die
 Anfalljahrsgrenze beim Pooling sowie die Gleichheit von `sicr_pool_stability()` ohne Optionen
-mit `sicr()` und die Wirkung der gruppierten Pools im Beispiel. Der Testlauf
-ist in `skripte/tests_ausfuehren.R` eingebunden.
+mit `sicr()` und die Wirkung der gruppierten Pools im Beispiel.
+`tests/methode/test-M5.R` prüft `tail_factor_form()` (lineare Gleichheit mit `sicr::tail_factor()`,
+Grenzen, nichtlineare Formen), `stress_mortality()`, den vollständigen Renten-Nachlauf-Beleg,
+die Gleichheit der linearen Szenario-Hülle mit `sicr_scenario_run()` sowie Szenario-Raster,
+Seed-Kopplung und Tornados. Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.
