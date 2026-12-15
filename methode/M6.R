@@ -5,10 +5,13 @@
 # Die erwartete Matrix bleibt der Mittelwertparameter; die deterministische
 # Fassung (round_expected_ibnr_numbers()) bleibt als Vergleichsfall erhalten.
 # Die Ueberdispersion wird an den historischen Zellen je Anfall- und
-# Abwicklungsjahr ueber die Pearson-Statistik geprueft; bei signifikanter
-# Ueberdispersion wird eine Negativ-Binomial-Verteilung (NB2, Momenten-
-# schaetzung) gewaehlt, sonst Poisson. Beide haben den Exposure-Offset bereits
-# in der erwarteten Matrix. draw_ibnr_counts() zieht Anzahlen je Realisation,
+# Abwicklungsjahr ueber die Pearson-Statistik geprueft; optional lassen sich
+# aufeinanderfolgende positive Anfalljahrszellen je Abwicklungsjahr buendeln (cell_pooling =
+# "origin_cohort") und alpha per Momenten- oder Maximum-Likelihood-Schaetzer
+# bestimmen (alpha_method). Bei signifikanter Ueberdispersion wird eine
+# Negativ-Binomial-Verteilung (NB2) gewaehlt, sonst Poisson. Beide haben den
+# Exposure-Offset bereits in der erwarteten Matrix. draw_ibnr_counts() zieht
+# Anzahlen je Realisation,
 # sicr_count_layer_run() speist die gezogenen Anzahlen in unveraendertem
 # sicr() ueber eine lokale Kind-Umgebung ein (ohne Paket-Namespace oder
 # sicr()-Quelltext zu aendern); die Hoehen werden wie bisher aus den
@@ -66,9 +69,69 @@ if (!exists("sicr_scenario_build", mode = "function")) {
    data.frame(Origin_year = as.integer(orig_years), Exposure = werte)
 }
 
+.m6_nb2_loglik <- function(alpha, y, mu) {
+   if (alpha <= 0) {
+      return(sum(stats::dpois(y, lambda = mu, log = TRUE)))
+   }
+   sum(stats::dnbinom(y, size = 1 / alpha, mu = mu, log = TRUE))
+}
+
+.m6_alpha_mle <- function(y, mu) {
+   ll0 <- if (length(y)) {
+      sum(stats::dpois(y, lambda = mu, log = TRUE))
+   } else {
+      0
+   }
+   if (!length(y) || all(y == 0)) {
+      return(list(alpha_raw = 0, loglik_poisson = ll0, loglik_mle = ll0))
+   }
+   untere <- log(1e-10)
+   obere <- log(1e4)
+   objektiv <- function(log_alpha) {
+      ll <- .m6_nb2_loglik(exp(log_alpha), y, mu)
+      if (!is.finite(ll)) return(1e100)
+      -ll
+   }
+   opt <- stats::optimize(objektiv, interval = c(untere, obere),
+                          tol = 1e-10)
+   alpha_hat <- exp(opt$minimum)
+   ll_hat <- -opt$objective
+   if (!is.finite(ll_hat) || opt$minimum <= untere + 1e-4 ||
+       alpha_hat < 1e-6 ||
+       ll_hat <= ll0 + 1e-6 * max(1, abs(ll0))) {
+      alpha_hat <- 0
+      ll_hat <- ll0
+   }
+   list(alpha_raw = alpha_hat, loglik_poisson = ll0, loglik_mle = ll_hat)
+}
+
+.m6_pool_cells <- function(cells, pooling, width) {
+   if (pooling == "none" || !nrow(cells)) return(cells)
+   bloecke <- list()
+   for (d in sort(unique(cells$Dev_year))) {
+      teil <- cells[cells$Dev_year == d, , drop = FALSE]
+      teil <- teil[order(teil$Origin_year), , drop = FALSE]
+      gruppe <- ceiling(seq_len(nrow(teil)) / width)
+      for (g in unique(gruppe)) {
+         block <- teil[gruppe == g, , drop = FALSE]
+         bloecke[[length(bloecke) + 1L]] <- data.frame(
+            Origin_year = as.integer(min(block$Origin_year)),
+            Origin_year_end = as.integer(max(block$Origin_year)),
+            Dev_year = as.integer(d),
+            Observed = as.numeric(sum(block$Observed)),
+            Expected = as.numeric(sum(block$Expected)),
+            n_orig_cells = as.integer(nrow(block)),
+            stringsAsFactors = FALSE
+         )
+      }
+   }
+   do.call(rbind, bloecke)
+}
+
 .m6_overdispersion <- function(additive_model, large_claims_list,
                                exposure, first_orig_year, last_orig_year,
-                               years_for_ibnr_pools, expected, alpha_level) {
+                               years_for_ibnr_pools, expected, alpha_level,
+                               alpha_method, cell_pooling, cell_pool_width) {
    dev_years <- as.integer(colnames(expected))
    orig_years <- seq.int(first_orig_year, last_orig_year)
    gefiltert <- large_claims_list[
@@ -103,11 +166,12 @@ if (!exists("sicr_scenario_build", mode = "function")) {
                  Observed = integer(0), Expected = numeric(0))
    }
    positiv <- cells[cells$Expected > 0, , drop = FALSE]
-   n_params <- length(unique(positiv$Dev_year))
-   df <- nrow(positiv) - n_params
+   estimation <- .m6_pool_cells(positiv, cell_pooling, cell_pool_width)
+   n_params <- length(unique(estimation$Dev_year))
+   df <- nrow(estimation) - n_params
    if (df > 0L) {
-      chi2 <- sum((positiv$Observed - positiv$Expected)^2 /
-                     positiv$Expected)
+      chi2 <- sum((estimation$Observed - estimation$Expected)^2 /
+                     estimation$Expected)
       dispersion <- chi2 / df
       p_value <- stats::pchisq(chi2, df = df, lower.tail = FALSE)
    } else {
@@ -115,28 +179,47 @@ if (!exists("sicr_scenario_build", mode = "function")) {
       dispersion <- NA_real_
       p_value <- NA_real_
    }
-   nenner <- sum(positiv$Expected^2)
-   alpha_roh <- if (nenner > 0) {
-      sum((positiv$Observed - positiv$Expected)^2 - positiv$Expected) / nenner
+   nenner <- sum(estimation$Expected^2)
+   alpha_moments_raw <- if (nenner > 0) {
+      sum((estimation$Observed - estimation$Expected)^2 -
+             estimation$Expected) / nenner
    } else {
       0
    }
-   alpha <- max(0, alpha_roh)
+   alpha_moments <- max(0, alpha_moments_raw)
+   mle <- .m6_alpha_mle(estimation$Observed, estimation$Expected)
+   if (alpha_method == "mle") {
+      alpha_raw <- mle$alpha_raw
+      alpha <- max(0, alpha_raw)
+   } else {
+      alpha_raw <- alpha_moments_raw
+      alpha <- alpha_moments
+   }
    overdispersed <- !is.na(p_value) && dispersion > 1 && p_value < alpha_level
    size <- if (alpha > 0) 1 / alpha else Inf
    list(
       cells = cells,
+      estimation_cells = estimation,
       n_cells = nrow(cells),
       n_cells_positive = nrow(positiv),
+      n_estimation_cells = nrow(estimation),
       df = as.integer(df),
       chi2 = chi2,
       dispersion = dispersion,
       p_value = p_value,
-      alpha_raw = alpha_roh,
+      alpha_method = alpha_method,
+      alpha_moments_raw = alpha_moments_raw,
+      alpha_moments = alpha_moments,
+      alpha_mle = mle$alpha_raw,
+      alpha_raw = alpha_raw,
       alpha = alpha,
       size = size,
+      loglik_poisson = mle$loglik_poisson,
+      loglik_mle = mle$loglik_mle,
       overdispersed = overdispersed,
-      alpha_level = alpha_level
+      alpha_level = alpha_level,
+      cell_pooling = cell_pooling,
+      cell_pool_width = cell_pool_width
    )
 }
 
@@ -147,7 +230,10 @@ ibnr_count_model <- function(large_claims_list,
                              years_for_ibnr_pools = NULL,
                              method = c("auto", "poisson", "negbin",
                                         "deterministic"),
-                             dispersion_alpha = 0.05) {
+                             dispersion_alpha = 0.05,
+                             alpha_method = c("moments", "mle"),
+                             cell_pooling = c("none", "origin_cohort"),
+                             cell_pool_width = 2L) {
    if (!is.data.frame(large_claims_list)) {
       stop("large_claims_list muss ein data.frame sein.", call. = FALSE)
    }
@@ -169,6 +255,11 @@ ibnr_count_model <- function(large_claims_list,
    if (dispersion_alpha <= 0 || dispersion_alpha >= 1) {
       stop("dispersion_alpha muss im Bereich (0, 1) liegen.", call. = FALSE)
    }
+   alpha_method <- match.arg(alpha_method)
+   cell_pooling <- match.arg(cell_pooling)
+   cell_pool_width <- .m6_int_scalar(cell_pool_width, "cell_pool_width",
+                                     min = 1L)
+   if (cell_pooling == "none") cell_pool_width <- 1L
    orig_years <- seq.int(first_orig_year, last_orig_year)
    if (is.null(years_for_ibnr_pools)) {
       years <- orig_years
@@ -199,7 +290,10 @@ ibnr_count_model <- function(large_claims_list,
       last_orig_year = last_orig_year,
       years_for_ibnr_pools = years,
       expected = expected,
-      alpha_level = dispersion_alpha
+      alpha_level = dispersion_alpha,
+      alpha_method = alpha_method,
+      cell_pooling = cell_pooling,
+      cell_pool_width = cell_pool_width
    )
    if (method == "auto") {
       if (is.na(over$df) || over$df <= 0L) {
@@ -231,6 +325,9 @@ ibnr_count_model <- function(large_claims_list,
       last_orig_year = last_orig_year,
       years_for_ibnr_pools = years,
       overdispersion = over,
+      alpha_method = alpha_method,
+      cell_pooling = cell_pooling,
+      cell_pool_width = cell_pool_width,
       method_requested = method,
       method = selected,
       method_reason = reason,
@@ -325,7 +422,10 @@ sicr_count_layer_run <- function(base,
                                  count_seed = NULL,
                                  dispersion_alpha = 0.05,
                                  level = 0.95,
-                                 progress = FALSE) {
+                                 progress = FALSE,
+                                 alpha_method = c("moments", "mle"),
+                                 cell_pooling = c("none", "origin_cohort"),
+                                 cell_pool_width = 2L) {
    n <- .m6_int_scalar(n, "n", min = 1L)
    if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
        !is.finite(seed)) {
@@ -339,6 +439,11 @@ sicr_count_layer_run <- function(base,
    }
    count_seed <- as.integer(count_seed)
    count_method <- match.arg(count_method)
+   alpha_method <- match.arg(alpha_method)
+   cell_pooling <- match.arg(cell_pooling)
+   cell_pool_width <- .m6_int_scalar(cell_pool_width, "cell_pool_width",
+                                     min = 1L)
+   if (cell_pooling == "none") cell_pool_width <- 1L
    if (!is.numeric(level) || length(level) != 1L || is.na(level) ||
        !is.finite(level) || level <= 0 || level >= 1) {
       stop("level muss im Bereich (0, 1) liegen.", call. = FALSE)
@@ -358,7 +463,10 @@ sicr_count_layer_run <- function(base,
       exposure = merged$exposure,
       years_for_ibnr_pools = merged$years_for_ibnr_pools,
       method = count_method,
-      dispersion_alpha = dispersion_alpha
+      dispersion_alpha = dispersion_alpha,
+      alpha_method = alpha_method,
+      cell_pooling = cell_pooling,
+      cell_pool_width = cell_pool_width
    )
    counts <- draw_ibnr_counts(model, n = n, seed = count_seed,
                               method = model$method)
@@ -482,6 +590,9 @@ sicr_count_layer_run <- function(base,
    ibc <- .m2_risk_summary(realisations$n_ibnr_claims, level)
    metrics <- data.frame(
       method = model$method,
+      alpha_method = model$alpha_method,
+      cell_pooling = model$cell_pooling,
+      cell_pool_width = model$cell_pool_width,
       gross_mean = gs$mean, gross_sd = gs$sd, gross_median = gs$median,
       gross_var = gs$var, gross_tvar = gs$tvar,
       known_gross_mean = mean(realisations$known_gross),
@@ -517,6 +628,9 @@ sicr_count_layer_run <- function(base,
       count_method_requested = count_method,
       method = model$method,
       method_reason = model$method_reason,
+      alpha_method = model$alpha_method,
+      cell_pooling = model$cell_pooling,
+      cell_pool_width = model$cell_pool_width,
       level = level,
       overrides = overrides,
       config = merged,
