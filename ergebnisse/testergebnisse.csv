@@ -85,6 +85,7 @@
 "tests/methode/test-M1.R","M1: risk_measures() berechnet Quantile, TVaR und Unterdeckung",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: sicr_risk_report() weist brutto, zediert und netto aus",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1b.R","M1b: bootstrap_claims() resampelt Schaeden und ihre Renten",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M1b.R","M1b: bootstrap_claims() resampelt Kalenderjahreskohorten",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1b.R","M1b: sicr_bootstrap() baut Pools/Anzahlen neu und koppelt Seeds",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1b.R","M1b: sicr_uncertainty_report() weist Komponenten getrennt aus",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M2.R","M2: pool_diagnostics() kennzeichnet Dummy-, leere und duenne Zellen",TRUE,FALSE,FALSE,FALSE

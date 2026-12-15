@@ -412,8 +412,8 @@ Verteilung und Risikomaße, Pool- und Parameterdiagnostik, Backtesting,
 Poolstabilität mit gekürzten Historien, Nachlauf und Renten,
 stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsame
 Kalenderschocks. M1 (Realisationsausgabe, Risikomaße, äußerer
-Schaden-Bootstrap und Szenario-Ensemble mit getrennten Komponenten) ist
-in [`methode/M1.R`](../methode/M1.R) und
+Schaden-Bootstrap mit optionaler Kalenderjahr-Kohorte und Szenario-Ensemble
+mit getrennten Komponenten) ist in [`methode/M1.R`](../methode/M1.R) und
 [`methode/M1b.R`](../methode/M1b.R) umgesetzt, M2 (Pool- und
 Parameterdiagnostik, Szenario-/Tornado-Hülle) in
 [`methode/M2.R`](../methode/M2.R), M3 (Ultimate-Backtesting,

@@ -10,7 +10,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 
 | Empfehlung | Stand | Datei |
 |---|---|---|
-| M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap und Szenario-Ensemble, Komponenten getrennt ausgewiesen | `M1.R`, `M1b.R` |
+| M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt ausgewiesen | `M1.R`, `M1b.R` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2 plus 3.2.7-Schätzung):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); offen: Schwellen mit M3 kalibrieren/validieren und Schätzung auf Realbeständen prüfen | `M4.R` |
@@ -80,31 +80,42 @@ Parametern und Modell. Die getrennte Parameter- und Modellunsicherheit setzt der
 
 `source("methode/M1b.R")` lädt aufbauend auf `M1.R` und `M2.R` drei Funktionen:
 
-- **`bootstrap_claims(claims_data, pool_of_annuities = NULL, active_annuities = NULL, seed = 12345L)`**
-  zieht historische Schäden als Einheiten mit Zurücklegen (Resampling-Einheit ist der Schaden, nicht
-  das Kalenderjahr; seine Schadenjahre bleiben zusammen). Die über `Claim_id` verknüpften Renten in
-  `pool_of_annuities` und `active_annuities` werden je Ziehung mitvervielfacht und auf neue eindeutige
-  `Claim_id`s gemappt. Zurückgegeben werden `claims_data`, `pool_of_annuities`, `active_annuities`,
-  `claim_ids` (Ziehung, Quell-Claim, neuer Claim), `seed`, `n_claims` und
-  `n_distinct_source_claims`; der Sitzungs-Zufallsseed wird wiederhergestellt.
-- **`sicr_bootstrap(base, n_boot = 10L, n = 10L, seed = 12345L, process_seed = seed, level = 0.95, progress = FALSE)`**
+- **`bootstrap_claims(claims_data, pool_of_annuities = NULL, active_annuities = NULL, seed = 12345L, unit = "claim")`**
+  zieht historische Schäden als Einheiten mit Zurücklegen. Mit `unit = "claim"` (Default) ist die
+  Resampling-Einheit der Schaden; seine Schadenjahre bleiben zusammen. Mit
+  `unit = "calendar_year"` werden ganze Kalenderjahr-Kohorten des Anfalljahres (`Origin_year`)
+  gezogen: alle Schäden desselben Anfalljahres kommen gemeinsam mit Zurücklegen in die Stichprobe,
+  ihre vollständige Schadenhistorie bleibt erhalten. `Origin_year` ist das Kalenderjahr des Schadens
+  und ordnet jeden Schaden eindeutig genau einer Kohorte zu; eine Gruppierung nach der Spalte
+  `Calendar_year` würde dagegen Schäden über Jahre zerschneiden. Die über `Claim_id` verknüpften
+  Renten in `pool_of_annuities` und `active_annuities` werden je Ziehung mitvervielfacht und auf neue
+  eindeutige `Claim_id`s gemappt. Zurückgegeben werden `claims_data`, `pool_of_annuities`,
+  `active_annuities`, `claim_ids` (Ziehung, `source_unit`, Quell-Claim, neuer Claim), `units` (Ziehung,
+  `source_unit`, Zahl der Schäden je Ziehung), `unit`, `seed`, `n_units`, `n_claims`,
+  `n_distinct_source_claims` und `n_distinct_source_units`; der Sitzungs-Zufallsseed wird
+  wiederhergestellt. Bei `calendar_year` ist `n_claims` die Gesamtzahl gezogener Schäden (nicht die
+  Zahl der Einheiten) und `claim_ids$draw` der Index der Kohortziehung.
+- **`sicr_bootstrap(base, n_boot = 10L, n = 10L, seed = 12345L, process_seed = seed, level = 0.95, progress = FALSE, unit = "claim")`**
   baut je Bootstrap-Replikation über `sicr_scenario_build()` Pools, Liste der bekannten Schäden und
   Historie aus den neu gezogenen Schäden neu; die IBNR-Erwartung wird über `prepare_ibnr()`/`sicr()`
-  ebenfalls aus den neu gezogenen Schäden geschätzt (also auch die Anzahlen). Danach zieht sie `n`
+  ebenfalls aus den neu gezogenen Schäden geschätzt (also auch die Anzahlen). `unit` wird an
+  `bootstrap_claims()` durchgereicht (`"claim"` oder `"calendar_year"`). Danach zieht sie `n`
   Prozessrealisationen mit denselben Prozessseeds `process_seed .. process_seed + n - 1`
   für alle Replikationen (gekoppelte Zufallszahlen); die Ziehungsseeds sind `seed .. seed + n_boot - 1`.
   Zurückgegeben werden je Replikation `replicates` (Ziehungsseed, Zahl der Quell-Schäden, bekannte
   Schäden, erwartete IBNR-Schäden, Poolzeilen, Brutto-/RV-/Netto-Kennzahlen), die langen
-  `realisations`, eine `parameter_summary` (Spanne der Kennzahlen über die Replikationen) und die
-  Seed-Bereiche. Exposure, Indizes, Sterbetafel, `age_shift` und Rückversicherung bleiben fest.
-- **`sicr_uncertainty_report(base, n, n_boot, n_scenario, seed, process_seed, scenario_seed, level, probs, scenarios, n_boot_mc, progress)`**
+  `realisations`, eine `parameter_summary` (Spanne der Kennzahlen über die Replikationen), die
+  Seed-Bereiche und die verwendete `unit`. Exposure, Indizes, Sterbetafel, `age_shift` und
+  Rückversicherung bleiben fest.
+- **`sicr_uncertainty_report(base, n, n_boot, n_scenario, seed, process_seed, scenario_seed, level, probs, scenarios, n_boot_mc, progress, unit = "claim")`**
   weist die drei Unsicherheitsquellen **getrennt** aus und addiert sie nicht zu einer Gesamtzahl:
   `process` (feste Pools/Parameter, `sicr_risk_report()` auf `sicr_realisations()`),
   `parameter_bootstrap`/`parameter_summary` (äußere Schaden-Bootstrap-Schleife aus
-  `sicr_bootstrap()`) und `scenario_ensemble`/`scenario_tornado` (Szenario-Ensemble aus `M2.R`,
+  `sicr_bootstrap()`, mit `unit` als Resampling-Einheit) und
+  `scenario_ensemble`/`scenario_tornado` (Szenario-Ensemble aus `M2.R`,
   standardmäßig `sicr_scenario_grid()` über G, M, T, Reserveklassen, Historienfenster, Indexierung und
-  Ausreißergrenzen). `metadata$components_separate = TRUE` und ein Hinweis halten das fest; es gibt
-  bewusst keine Spalte `total` oder `combined`.
+  Ausreißergrenzen). `metadata$components_separate = TRUE`, `metadata$unit` und ein Hinweis halten das
+  fest; es gibt bewusst keine Spalte `total` oder `combined`.
 
 Beispiel aus der Repo-Wurzel:
 
@@ -128,10 +139,13 @@ base <- list(
 )
 b <- bootstrap_claims(base$claims_data, base$pool_of_annuities,
                       base$active_annuities, seed = 12345L)
+b_cal <- bootstrap_claims(base$claims_data, base$pool_of_annuities,
+                          base$active_annuities, seed = 12345L,
+                          unit = "calendar_year")
 bs <- sicr_bootstrap(base, n_boot = 10, n = 10, seed = 12345L,
-                     process_seed = 12345L)
+                     process_seed = 12345L, unit = "calendar_year")
 rep <- sicr_uncertainty_report(base, n = 10, n_boot = 10, n_scenario = 5,
-                               seed = 12345L)
+                               seed = 12345L, unit = "calendar_year")
 rep$process
 rep$parameter_summary
 rep$scenario_ensemble
@@ -178,8 +192,11 @@ Komponenten sind getrennt zu lesen: die Prozessverteilung hält Pools und Parame
 Bootstrap variiert Pools/Anzahlen bei festen Inputs (Exposure, Indizes, Sterbetafel,
 Rückversicherung) und das Szenario-Ensemble variiert Modell-/Parameterannahmen auf den
 Originaldaten; eine Gesamtverteilung durch Addieren oder Mischen der Komponenten wird bewusst nicht
-ausgegeben. Offen bleiben die Wahl anderer Resampling-Einheiten (z. B. Kalenderjahre) und die
-Kalibrierung der Szenariobreiten auf Realbestände.
+ausgegeben. Die Resampling-Einheit ist über `unit` wählbar (`"claim"` Default oder
+`"calendar_year"` für Anfalljahreskohorten); das Beispielskript nimmt sie als optionales fünftes
+Argument und schreibt bei `calendar_year` eigene Tabellen mit Suffix `_calendar_year`. Offen bleiben
+Regeln für eine kombinierte Unsicherheitsaussage (weiter getrennte Ausweisung) und die Kalibrierung
+der Szenariobreiten auf Realbestände.
 
 ## M2 — Pool- und Parameterdiagnostik
 
@@ -1172,10 +1189,12 @@ Zellen) stehen unter `ergebnisse/methode_m6_backtest_{coverage,groups,cells}_{mi
 Realisation, die Summen je Anfall- und Kalenderjahr, Reproduzierbarkeit über den Seed sowie
 `risk_measures()` und `sicr_risk_report()` mit analytisch nachrechenbaren Werten.
 `tests/methode/test-M1b.R` prüft das Schaden-Resampling mit seinen Renten (Schadenjahre bleiben
-zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed),
-`sicr_bootstrap()` (neu gebaute Pools/Anzahlen, Seed-Kopplung, unveränderte Ziehungsseeds bei
-anderem Prozessseed, Reproduzierbarkeit) sowie die getrennte Ausweisung der Komponenten in
-`sicr_uncertainty_report()`.
+zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed) und
+die optionale Kalenderjahr-Kohortenziehung (`unit = "calendar_year"`: alle Schäden eines
+Anfalljahres gemeinsam, mehrjährige Historie und Renten zusammen, `Claim_id` neu,
+Eingabeprüfungen), `sicr_bootstrap()` (neu gebaute Pools/Anzahlen, Seed-Kopplung, unveränderte
+Ziehungsseeds bei anderem Prozessseed, Reproduzierbarkeit, Kalenderjahr-Einheit) sowie die getrennte
+Ausweisung der Komponenten und `metadata$unit` in `sicr_uncertainty_report()`.
 `tests/methode/test-M2.R` prüft die Dummy-/Leer-/Dünn-Kennzeichnung und Zusammensetzung an
 einem synthetischen Pool, den Abgleich mit den Pools und IBNR-Daten des Beispiels, die
 Seed-Kopplung und Wiederherstellung der Sitzungs-Zufallsseed in `sicr_scenario_run()` sowie

@@ -2,7 +2,13 @@
 #
 # bootstrap_claims() zieht historische Schaeden als Einheiten mit Zuruecklegen
 # (inklusive der ueber Claim_id verknuepften Renten in pool_of_annuities und
-# active_annuities) und vergibt neue eindeutige Claim_ids.
+# active_annuities) und vergibt neue eindeutige Claim_ids. Mit
+# unit = "calendar_year" werden stattdessen ganze Anfalljahreskohorten
+# (Origin_year, das Kalenderjahr des Schadens) gezogen; die vollstaendige
+# Schadenhistorie und die verknuepften Renten bleiben dabei zusammen.
+# Eine Gruppierung nach der Spalte Calendar_year wuerde Schaeden ueber
+# mehrere Jahre zerschneiden; Origin_year ordnet jeden Schaden eindeutig
+# genau einer Kalenderjahr-Kohorte zu.
 # sicr_bootstrap() baut je Bootstrap-Replikation Pools, Liste der bekannten
 # Schaeden und Historie ueber sicr_scenario_build() neu; die IBNR-Erwartung
 # schaetzen prepare_ibnr()/sicr() dabei ebenfalls neu. Die Prozessrealisationen
@@ -39,6 +45,14 @@ if (!exists("sicr_scenario_build", mode = "function")) {
    as.integer(seed)
 }
 
+.m1b_unit <- function(unit) {
+   if (!is.character(unit) || length(unit) != 1L || is.na(unit) ||
+       !(unit %in% c("claim", "calendar_year"))) {
+      stop("unit muss 'claim' oder 'calendar_year' sein.", call. = FALSE)
+   }
+   unit
+}
+
 .m1b_risk_summary <- function(x, level) {
    n <- length(x)
    q <- as.numeric(stats::quantile(x, probs = c(0.5, level), names = FALSE,
@@ -54,7 +68,8 @@ if (!exists("sicr_scenario_build", mode = "function")) {
 bootstrap_claims <- function(claims_data,
                              pool_of_annuities = NULL,
                              active_annuities = NULL,
-                             seed = 12345L) {
+                             seed = 12345L,
+                             unit = "claim") {
    if (!is.data.frame(claims_data)) {
       stop("claims_data muss ein data.frame sein.", call. = FALSE)
    }
@@ -74,6 +89,7 @@ bootstrap_claims <- function(claims_data,
       stop("claims_data$Claim_id muss nichtleer und ohne NA sein.",
            call. = FALSE)
    }
+   unit <- .m1b_unit(unit)
 
    pruefe_aux <- function(df, name) {
       if (is.null(df)) return(NULL)
@@ -89,6 +105,36 @@ bootstrap_claims <- function(claims_data,
    active_annuities <- pruefe_aux(active_annuities, "active_annuities")
    seed <- .m1b_seed(seed)
 
+   unique_ids <- unique(ids)
+   if (unit == "calendar_year") {
+      if (!is.numeric(claims_data$Origin_year) ||
+          anyNA(claims_data$Origin_year) ||
+          any(claims_data$Origin_year != floor(claims_data$Origin_year))) {
+         stop(paste(
+            "claims_data$Origin_year muss fuer unit = 'calendar_year'",
+            "ganzzahlig und ohne NA sein."
+         ), call. = FALSE)
+      }
+      origin_per_id <- split(as.integer(claims_data$Origin_year), ids)
+      if (any(vapply(origin_per_id, function(z) length(unique(z)) != 1L,
+                     logical(1L)))) {
+         stop(paste(
+            "unit = 'calendar_year' braucht genau ein Origin_year je Claim_id."
+         ), call. = FALSE)
+      }
+      claim_origin <- vapply(unique_ids, function(id) {
+         origin_per_id[[id]][1L]
+      }, integer(1L))
+      unit_values <- sort(unique(claim_origin))
+      claims_by_unit <- lapply(unit_values, function(y) {
+         unique_ids[claim_origin == y]
+      })
+   } else {
+      unit_values <- unique_ids
+      claims_by_unit <- lapply(unique_ids, function(id) id)
+   }
+   n_units <- length(unit_values)
+
    had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
    old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
                                  inherits = FALSE) else NULL
@@ -100,15 +146,27 @@ bootstrap_claims <- function(claims_data,
       }
    }, add = TRUE)
 
-   unique_ids <- unique(ids)
-   m <- length(unique_ids)
    set.seed(seed)
-   drawn_pos <- sample.int(m, m, replace = TRUE)
-   drawn_ids <- unique_ids[drawn_pos]
-   new_ids <- paste0("BOOT_", seq_len(m), "_", drawn_ids)
+   drawn_pos <- sample.int(n_units, n_units, replace = TRUE)
+   drawn_units <- unit_values[drawn_pos]
+   if (unit == "claim") {
+      n_per_draw <- rep(1L, n_units)
+      source_claim_occ <- drawn_units
+      draw_of_occ <- seq_len(n_units)
+      source_unit_occ <- drawn_units
+   } else {
+      unit_claims <- claims_by_unit[drawn_pos]
+      n_per_draw <- lengths(unit_claims)
+      source_claim_occ <- unlist(unit_claims, use.names = FALSE)
+      draw_of_occ <- rep(seq_len(n_units), times = n_per_draw)
+      source_unit_occ <- rep(drawn_units, times = n_per_draw)
+   }
+   n_claim_draws <- length(source_claim_occ)
+   new_ids <- paste0("BOOT_", seq_len(n_claim_draws), "_",
+                     source_claim_occ)
 
    rows_by_claim <- split(seq_len(nrow(claims_data)), ids)
-   idx_draw <- rows_by_claim[drawn_ids]
+   idx_draw <- rows_by_claim[source_claim_occ]
    out_claims <- claims_data[unlist(idx_draw, use.names = FALSE), ,
                              drop = FALSE]
    out_claims$Claim_id <- rep(new_ids, lengths(idx_draw))
@@ -118,7 +176,7 @@ bootstrap_claims <- function(claims_data,
       if (is.null(df)) return(NULL)
       aux_ids <- as.character(df$Claim_id)
       rows <- split(seq_len(nrow(df)), aux_ids)
-      idx <- lapply(drawn_ids, function(id) {
+      idx <- lapply(source_claim_occ, function(id) {
          v <- rows[[id]]
          if (is.null(v)) integer(0) else v
       })
@@ -133,23 +191,34 @@ bootstrap_claims <- function(claims_data,
       pool_of_annuities = remap_aux(pool_of_annuities),
       active_annuities = remap_aux(active_annuities),
       claim_ids = data.frame(
-         draw = seq_len(m),
-         source_claim_id = drawn_ids,
+         draw = as.integer(draw_of_occ),
+         source_unit = source_unit_occ,
+         source_claim_id = source_claim_occ,
          claim_id = new_ids,
          stringsAsFactors = FALSE
       ),
+      units = data.frame(
+         draw = seq_len(n_units),
+         source_unit = drawn_units,
+         n_claims = as.integer(n_per_draw),
+         stringsAsFactors = FALSE
+      ),
+      unit = unit,
       seed = seed,
-      n_claims = as.integer(m),
-      n_distinct_source_claims = as.integer(length(unique(drawn_ids)))
+      n_units = as.integer(n_units),
+      n_claims = as.integer(n_claim_draws),
+      n_distinct_source_claims = as.integer(length(unique(source_claim_occ))),
+      n_distinct_source_units = as.integer(length(unique(drawn_units)))
    )
 }
 
-.m1b_bootstrap_config <- function(base, seed) {
+.m1b_bootstrap_config <- function(base, seed, unit = "claim") {
    boot <- bootstrap_claims(
       claims_data = base$claims_data,
       pool_of_annuities = base$pool_of_annuities,
       active_annuities = base$active_annuities,
-      seed = seed
+      seed = seed,
+      unit = unit
    )
    config <- base
    config$claims_data <- boot$claims_data
@@ -197,7 +266,8 @@ sicr_bootstrap <- function(base,
                            seed = 12345L,
                            process_seed = seed,
                            level = 0.95,
-                           progress = FALSE) {
+                           progress = FALSE,
+                           unit = "claim") {
    if (!is.list(base)) {
       stop("base muss eine benannte Liste sein.", call. = FALSE)
    }
@@ -205,6 +275,7 @@ sicr_bootstrap <- function(base,
    n <- .m1b_int_scalar(n, "n", min = 1L)
    seed <- .m1b_seed(seed)
    process_seed <- .m1b_seed(process_seed)
+   unit <- .m1b_unit(unit)
    if (!is.numeric(level) || length(level) != 1L || is.na(level) ||
        !is.finite(level) || level <= 0 || level >= 1) {
       stop("level muss im Bereich (0, 1) liegen.", call. = FALSE)
@@ -234,7 +305,7 @@ sicr_bootstrap <- function(base,
          utils::flush.console()
       }
       draw_seed <- seed + b - 1L
-      built <- .m1b_bootstrap_config(base, draw_seed)
+      built <- .m1b_bootstrap_config(base, draw_seed, unit = unit)
       cfg <- built$config
       case <- built$case
       boot <- built$bootstrap
@@ -318,6 +389,7 @@ sicr_bootstrap <- function(base,
       draw_seed_range = c(seed, seed + n_boot - 1L),
       process_seed_range = c(process_seed, process_seed + n - 1L),
       level = level,
+      unit = unit,
       elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
                                              units = "secs"))
    )
@@ -334,7 +406,8 @@ sicr_uncertainty_report <- function(base,
                                     probs = c(0.5, 0.9, 0.95, 0.99, 0.995),
                                     scenarios = NULL,
                                     n_boot_mc = 200L,
-                                    progress = FALSE) {
+                                    progress = FALSE,
+                                    unit = "claim") {
    if (!is.list(base)) {
       stop("base muss eine benannte Liste sein.", call. = FALSE)
    }
@@ -344,6 +417,7 @@ sicr_uncertainty_report <- function(base,
    seed <- .m1b_seed(seed)
    process_seed <- .m1b_seed(process_seed)
    scenario_seed <- .m1b_seed(scenario_seed)
+   unit <- .m1b_unit(unit)
    if (!is.numeric(level) || length(level) != 1L || is.na(level) ||
        !is.finite(level) || level <= 0 || level >= 1) {
       stop("level muss im Bereich (0, 1) liegen.", call. = FALSE)
@@ -398,7 +472,7 @@ sicr_uncertainty_report <- function(base,
    t0 <- Sys.time()
    boot <- sicr_bootstrap(base, n_boot = n_boot, n = n, seed = seed,
                           process_seed = process_seed, level = level,
-                          progress = progress)
+                          progress = progress, unit = unit)
    bootstrap_seconds <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
 
    t0 <- Sys.time()
@@ -426,6 +500,7 @@ sicr_uncertainty_report <- function(base,
          scenario_seed = scenario_seed,
          level = level,
          probs = probs,
+         unit = unit,
          components_separate = TRUE,
          note = paste(
             "process, parameter_bootstrap und scenario_ensemble werden",
