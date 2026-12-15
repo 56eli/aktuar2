@@ -286,7 +286,7 @@
       werte_ok <- typ_ok && all(cy >= oy) && all(oy <= last_i) &&
          all(cy <= last_i)
       chronologie <- typ_ok && !any(vapply(split(cy, ids), function(z) {
-         length(z) > 1L && is.unsorted(z, strictly = TRUE)
+         length(z) > 1L && is.unsorted(z, strictly = FALSE)
       }, logical(1L)))
       passed <- typ_ok && ein_origin && eindeutig && werte_ok &&
          chronologie
@@ -322,7 +322,7 @@
       } else "",
       if (hist_luecken) "historic_indices$Calendar_year hat Luecken." else "",
       if (hist_ok && first_ok && last_ok && !hist_bereich) {
-         "historic_indices muss vor first_orig_year beginnen und in last_orig_year enden."
+         "historic_indices muss spaetestens bei first_orig_year beginnen und in last_orig_year enden."
       } else ""
    )
    add("jahreszuordnung_historic_indices", "jahreszuordnung", "error",
