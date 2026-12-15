@@ -15,7 +15,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **erster Schritt umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Paketversionen/Drift-Hinweis offen | `M3.R` |
 | M4 Poolstabilität | **erster Schritt umgesetzt:** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln, Wirkung auf Poolgrößen, Best Estimate und Verteilung; gekürzte Historien nach 3.2.7 geprüft; offen: Pretail-/Nachlaufklassen bündeln und Schwellen kalibrieren | `M4.R` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt; offen: Kalibrierung von M/T/Tail-Form und getrennte Renten-Nachlauf-Behandlung | `M5.R` |
-| M6 Spätgroßschadenzahlen stochastisch | Vorschlag, offen | – |
+| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil gemessen; offen: Kalibrierung der Überdispersion/Zellbündelung und nichtparametrischer Bootstrap der Faktoren | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
 
@@ -560,6 +560,134 @@ höhere Sterblichkeit senkt beide. Offen bleiben die Kalibrierung von M, T, Tail
 Sterblichkeitstrend auf Realbestände, eine getrennte Renten-Nachlauf-Behandlung und eine
 Generationstafel.
 
+## M6 — Spätgroßschadenzahlen stochastisch modellieren
+
+`source("methode/M6.R")` lädt die Zählschicht aufbauend auf `M2.R`; `sicr` 1.1.1 bleibt
+unverändert und die deterministische Erwartung bleibt Vergleichsfall:
+
+- **`ibnr_count_model(large_claims_list, first_orig_year, last_orig_year, exposure = NULL,
+  years_for_ibnr_pools = NULL, method = c("auto", "poisson", "negbin", "deterministic"),
+  dispersion_alpha = 0.05)`** legt die Zählschicht um die additive Erwartungsmatrix aus
+  `sicr::get_additive_ibnr_model()` und `sicr::get_expected_ibnr_numbers()`. Die Exposure wird
+  vor dem Aufruf nach Anfalljahr sortiert (behebt die Positionszuordnung C-F03 an dieser Stelle);
+  `round_expected_ibnr_numbers()` und `ibnr_transform2dataframe()` bleiben als deterministische
+  Fassung (`deterministic`, `deterministic_claims`) erhalten. Die Überdispersion wird je
+  historischer Zelle (Anfalljahr × `Dev_year_of_growing_large`) mit `Expected = Exposure * Factor`
+  geprüft: Pearson-`chi2 = sum((O - E)^2 / E)`, `df = positive Zellen - Abwicklungsjahre`,
+  `Dispersion = chi2 / df`, oberer `p`-Wert der Chi-Quadrat-Verteilung und Momentenschätzer
+  `alpha = max(0, sum((O - E)^2 - E) / sum(E^2))` mit Negativ-Binomial-Streuung NB2
+  (`size = 1 / alpha`). `"auto"` wählt `"deterministic"` bei `df <= 0`, `"negbin"` bei
+  signifikanter Überdispersion (`Dispersion > 1` und `p < dispersion_alpha`) und sonst
+  `"poisson"`; `"poisson"`, `"negbin"` (nur bei `alpha > 0`) und `"deterministic"` sind explizit
+  wählbar. Zurückgegeben werden `expected`, `deterministic`, `deterministic_claims`,
+  `overdispersion` (Zellen, `chi2`, `df`, `dispersion`, `p_value`, `alpha_raw`, `alpha`, `size`),
+  gewählte Methode mit Begründung sowie `expected_total`, `deterministic_total`,
+  `rounding_difference`.
+- **`draw_ibnr_counts(model, n = 1L, seed = 12345L, method = NULL)`** zieht `n`
+  Zählmatrizen `[Anfalljahr, Abwicklungsjahr, Realisation]` mit Zellmittel `expected`:
+  Poisson über `rpois(mu)` oder NB2 über `rnbinom(mu, size = 1 / alpha)`; Zellen mit
+  `expected <= 0` bleiben 0; `"deterministic"` kopiert die gerundete Matrix. Die Ziehung ist
+  über `seed` reproduzierbar und stellt den Sitzungs-Zufallsseed wieder her.
+- **`sicr_count_layer_run(base, overrides = list(), n = 10L, seed = 12345L,
+  count_method = c("auto", "poisson", "negbin", "deterministic"), count_seed = NULL,
+  dispersion_alpha = 0.05, level = 0.95, progress = FALSE)`** baut den Fall über
+  `sicr_scenario_build()` aus M2, schätzt `ibnr_count_model()` auf
+  `case$large_claims_list` und zieht die Anzahlen mit `count_seed` (Default `seed + 100000`).
+  Je Realisation wird die gezogene Zählmatrix über `ibnr_transform2dataframe()` als
+  `ibnr_list` in unverändertes `sicr()` eingespeist (lokale Kind-Umgebung ersetzt nur
+  `prepare_ibnr` für diesen Aufruf; kein Eingriff in den Paket-Namespace oder `sicr()`-Quelltext);
+  die Höhen werden wie bisher aus den `sicr::prepare_ibnr()`-Pools gesampelt. Bekannte Schäden,
+  Renten und Rückversicherung laufen mit denselben Seeds `seed .. seed + n - 1`; die
+  Zählschicht ist methodenübergreifend über `count_seed` gekoppelt. Zurückgegeben werden
+  `realisations` (brutto, bekannt/IBNR, zediert, netto, RV-Anteil, Schadenzahl),
+  `metrics` (Mittel, SD, Median, VaR 95 % als `*_var`, TVaR 95 % als `*_tvar`, IBNR- und
+  Zählkennzahlen), `count_model`, `counts`, `config` und Laufzeit.
+
+Beispiel aus der Repo-Wurzel:
+
+```r
+source("methode/M6.R")
+base <- list(claims_data = minimal_claims_data_xmpl, historic_indices = historic_indices_xmpl,
+             first_orig_year = 1989L, last_orig_year = 2023L, threshold = 400000,
+             expected_year_of_growing_large = 3,
+             reserve_classes = c(1, 200001, 400001, 700001, 1400001),
+             pool_of_annuities = minimal_pool_of_annuities_xmpl, index_year = 2022L,
+             index_gross_future = 0.03, index_re_future = 0.02,
+             years_for_pools = 2014:2023, years_for_ibnr_pools = 2014:2023,
+             start_of_tail = 17, end_of_tail = 50,
+             lower_outlier_limit = -Inf, upper_outlier_limit = Inf,
+             exposure = exposure_xmpl, active_annuities = minimal_active_annuities_xmpl,
+             age_shift = age_shift_xmpl, mortality = mortality_xmpl,
+             reinsurance = reinsurance_xmpl)
+modell <- ibnr_count_model(base$large_claims_list, 1989L, 2023L,
+                           exposure = base$exposure,
+                           years_for_ibnr_pools = base$years_for_ibnr_pools)
+lauf <- sicr_count_layer_run(base, n = 10, seed = 12345L, count_method = "poisson")
+```
+
+### Messung auf den Beispieldaten
+
+Aufruf aus der Repo-Wurzel (R 4.3.3, `sicr` 1.1.1, 2026-12-15 UTC; Realisationsseeds
+`12345 .. 12345 + n - 1`, Zählseed `112345`, RV-Priorität 500 Tsd. wie in der Empfehlung
+vorgesehen; Laufzeit je Methode ohne Modellaufbau):
+
+```sh
+Rscript skripte/methode_m6.R minimal 200
+Rscript skripte/methode_m6.R full 50
+```
+
+Zählmodell und Überdispersion:
+
+| Datensatz | n | erwartete Schäden | determ. gerundet | Rundungsdifferenz | positive Zellen | df | Pearson χ² | Dispersion | p-Wert | α roh | Auto-Methode |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `minimal` | 200 | 4,701 | 1 | 3,701 | 30 | 27 | 27,85 | 1,032 | 0,419 | −0,961 | `poisson` |
+| `full` | 50 | 44,081 | 43 | 1,081 | 149 | 134 | 138,95 | 1,037 | 0,367 | −0,030 | `poisson` |
+
+In beiden Beispielen ist keine signifikante Überdispersion nachweisbar; `alpha` wird auf 0
+gesetzt und `"auto"` wählt Poisson. Die Negativ-Binomial-Alternative wird über einen
+synthetischen überdispersen Testfall abgedeckt (Dispersion 9,33, p < 0,001, `alpha = 5,33`,
+`size = 0,1875`) und ist nur bei signifikanter Überdispersion automatisch aktiv.
+
+Wirkung der Zählschicht auf die Verteilung (Werte gerundet; VaR/TVaR jeweils 95 % empirisches
+Quantil bzw. Mittel der Werte `>= VaR`; `n` mit gekoppelten Seeds):
+
+| Datensatz | Zählmethode | n | Brutto-Mittel | Brutto-SD | VaR 95 % | TVaR 95 % | IBNR-Mittel | IBNR-SD | Netto-Mittel | Netto-TVaR |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `minimal` | `deterministic` | 200 | 2.958.101 | 833.172 | 4.516.156 | 5.120.892 | 1.170.959 | 506.214 | 1.631.657 | 2.374.515 |
+| `minimal` | `poisson` | 200 | 4.996.918 | 2.298.918 | 9.856.535 | 11.635.571 | 3.209.776 | 2.109.625 | 3.116.268 | 6.487.559 |
+| `full` | `deterministic` | 50 | 125.038.143 | 7.210.113 | 136.237.550 | 139.762.010 | 18.562.898 | 3.766.207 | 60.296.309 | 65.621.464 |
+| `full` | `poisson` | 50 | 124.550.365 | 9.075.741 | 137.090.872 | 144.121.202 | 18.075.120 | 4.786.670 | 60.008.824 | 66.744.672 |
+
+RV-Anteil und Schadenzahl je Realisation:
+
+| Datensatz | Zählmethode | RV-Anteil Mittel | RV-Anteil VaR 95 % | RV-Anteil TVaR 95 % | Schäden Mittel | Schäden SD | Schäden VaR 95 % | Schäden min/max |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `minimal` | `deterministic` | 0,4346 | 0,5490 | 0,5752 | 1,000 | 0,000 | 1 | 1 / 1 |
+| `minimal` | `poisson` | 0,3640 | 0,4792 | 0,5096 | 4,505 | 2,127 | 8 | 0 / 10 |
+| `full` | `deterministic` | 0,5171 | 0,5501 | 0,5551 | 43,000 | 0,000 | 43 | 43 / 43 |
+| `full` | `poisson` | 0,5172 | 0,5545 | 0,5582 | 42,840 | 6,744 | 57 | 30 / 58 |
+
+Im `minimal`-Beispiel verliert die zeilenweise Rundung von `sicr` 3,701 der 4,701 erwarteten
+Schäden (die deterministische Fassung setzt nur einen Schaden an), weil Reste am Zeilenende
+nicht über Anfalljahre übertragen werden. Die Poisson-Zählschicht zieht im Mittel 4,505 Schäden
+und trifft damit die Erwartungsmatrix; Brutto-TVaR 95 % steigt von 5,12 Mio. auf 11,64 Mio.
+(+127 %), das Brutto-SD von 0,83 Mio. auf 2,30 Mio. (+176 %). Im `full`-Beispiel liegt die
+deterministische Rundung mit 43 nahe an 44,081 Schäden; die Zählschicht verbreitert dennoch
+das Brutto-SD um 25,9 %, das IBNR-SD um 27,1 % und den Brutto-TVaR um 3,1 %, während sich der
+Mittelwert innerhalb der Monte-Carlo-Streuung kaum verschiebt (Brutto −0,4 %, IBNR −2,6 %).
+Der RV-Anteil bleibt im `full`-Beispiel nahezu unverändert (Mittel 0,5171 vs. 0,5172); im
+`minimal`-Beispiel sinkt er, weil die höhere Bruttolast bei fester XL-Priorität den zedierten
+Anteil relativ verringert. Die vollständigen Tabellen stehen unter
+`ergebnisse/methode_m6_model_{minimal,full}.csv` und
+`ergebnisse/methode_m6_effect_{minimal,full}.csv` (`*_var`-Spalten sind VaR 95 %).
+
+Offen bleiben die Kalibrierung von Überdispersionsprüfung, Zellbündelung und `alpha`-Schätzer
+(Momentenschätzer vs. Maximum-Likelihood) auf Realbeständen, der in der Empfehlung genannte
+nichtparametrische Bootstrap der additiven Faktoren/Residuen als Alternative und eine
+Validierung der breiteren Verteilung mit M3 (Abdeckung/PIT). Die Zählschicht bleibt eine
+optionale Hülle um unverändertes `sicr`; die hohen Befunde (insbesondere C-F03 in `sicr` selbst
+und C-F05 zum letzten beobachtbaren Abwicklungsjahr) sind damit nicht behoben.
+
 ## Tests
 
 `tests/methode/test-M1.R` prüft die Übereinstimmung von `sicr_realisations()` mit `sicr(n = 1)` je
@@ -583,4 +711,13 @@ mit `sicr()` und die Wirkung der gruppierten Pools im Beispiel.
 `tests/methode/test-M5.R` prüft `tail_factor_form()` (lineare Gleichheit mit `sicr::tail_factor()`,
 Grenzen, nichtlineare Formen), `stress_mortality()`, den vollständigen Renten-Nachlauf-Beleg,
 die Gleichheit der linearen Szenario-Hülle mit `sicr_scenario_run()` sowie Szenario-Raster,
-Seed-Kopplung und Tornados. Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.
+Seed-Kopplung und Tornados. `tests/methode/test-M6.R` prüft `ibnr_count_model()` (Erwartungsmatrix
+und deterministische Rundung aus `sicr`, Unabhängigkeit von der Exposure-Reihenfolge,
+Überdispersionskennzahlen und Methodenwahl Poissons/Negativ-Binomial/deterministisch,
+Eingabeprüfungen und Rückfall auf deterministisch bei zu wenigen Zellen), `draw_ibnr_counts()`
+(Dimensionsnamen, Reproduzierbarkeit, Unveränderlichkeit von `expected == 0`, Wiederherstellung
+des Sitzungs-Zufallsseeds, Mittelwertstabilität, höhere NB-Varianz) sowie
+`sicr_count_layer_run()` (Gleichheit der deterministischen Fassung mit `sicr()`, eigener Seed
+`seed + i - 1` je Realisation, Kopplung von bekannten Schäden und Rentenpfaden über Seeds,
+abweichende Zählschicht bei Poisson, Metriken).
+Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.

@@ -51,7 +51,13 @@ M1 gehen über den Bericht hinaus.
   Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, Messung
   in [`methode/README.md`](../methode/README.md). Offen: Kalibrierung von M/T/Tail-Form und
   Sterblichkeitstrend, getrennte Renten-Nachlauf-Behandlung, Generationstafel.
-- **M6:** Vorschlag, noch nicht umgesetzt.
+- **M6 (erster Schritt):** umgesetzt in [`methode/M6.R`](../methode/M6.R): Poisson-/Negativ-Binomial-
+  Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung (Pearson-Statistik je
+  historischer Zelle, NB2-Momentenschätzer), deterministischer Fassung als Vergleichsfall,
+  Seed-Kopplung und Wirkung auf Verteilung, VaR/TVaR und RV-Anteil; Messung in
+  [`methode/README.md`](../methode/README.md). Offen: Kalibrierung von Überdispersionsprüfung,
+  Zellbündelung und `alpha`-Schätzer auf Realbeständen, nichtparametrischer Bootstrap der additiven
+  Faktoren/Residuen als Alternative und Validierung der Verteilung mit M3.
 - **M7, M8:** zurückgestellt; sie hängen von Materialität (M7) bzw. Residualevidenz nach M1/M3 (M8)
   ab und sollen die Methode nur bei Bedarf erweitern.
 
@@ -279,6 +285,22 @@ RV-Anteil im Beispiel mit gesetzter Priorität (z. B. 500 Tsd.) messen.
 **Grenzen.** Bei kleinen Anzahlen sind Trend- und Überdispersionsschätzung instabil; ohne
 ausreichende Daten sollte die Zählschicht auf die deterministische Anzahl schrumpfen oder optional
 bleiben. Der Mittelwert darf sich nicht unbemerkt verschieben.
+
+**Stand.** Der erste Schritt ist in [`methode/M6.R`](../methode/M6.R) umgesetzt:
+`ibnr_count_model()` legt die Zählschicht um die unveränderte Erwartungsmatrix aus `sicr` 1.1.1
+(Exposure nach Anfalljahr sortiert), prüft die Überdispersion je historischer Zelle über die
+Pearson-Statistik und wählt automatisch Poisson, NB2 (`alpha > 0`, Momentenschätzer) oder bei zu
+wenigen Zellen die deterministische Fassung; `round_expected_ibnr_numbers()` bleibt als
+Vergleichsfall erhalten. `draw_ibnr_counts()` zieht die Anzahlen reproduzierbar, und
+`sicr_count_layer_run()` speist sie je Realisation in unverändertes `sicr()` ein (gekoppelte
+Seeds, Höhen weiter aus den IBNR-Pools). Auf den Beispieldaten ist keine signifikante
+Überdispersion nachweisbar (`minimal`: Dispersion 1,03, p = 0,42; `full`: 1,04, p = 0,37), daher
+wählt `"auto"` Poisson; die Verteilung verbreitert sich deutlich (Brutto-TVaR 95 % in `minimal`
++127 %, Brutto-SD in `full` +26 %), während der Mittelwert innerhalb der Monte-Carlo-Streuung
+nahe bleibt. In `minimal` verliert die deterministische Rundung 3,7 der 4,7 erwarteten Schäden.
+Messung und offene Teile stehen in [`methode/README.md`](../methode/README.md). Offen bleiben die
+Kalibrierung von Prüfung, Zellbündelung und `alpha`-Schätzer auf Realbeständen, der
+nichtparametrische Bootstrap der Faktoren/Residuen als Alternative und die Validierung mit M3.
 
 ### M7 — AAD/AAL und weitere RV-Konstrukte bei Materialität
 
