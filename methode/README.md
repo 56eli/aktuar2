@@ -14,7 +14,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **erster Schritt umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Paketversionen/Drift-Hinweis offen | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft; offen: Schwellen kalibrieren/validieren und 3.2.7-Schätzung des Jahres des Großwerdens prüfen | `M4.R` |
-| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt; offen: Kalibrierung von M/T/Tail-Form und getrennte Renten-Nachlauf-Behandlung | `M5.R` |
+| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; offen: Kalibrierung von M/T/Tail-Form und Sterblichkeitstrend, Generationstafel | `M5.R` |
 | M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; offen: Kalibrierung auf Realbeständen, nichtparametrischer Bootstrap der Faktoren, Validierung mit M3 | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
@@ -489,15 +489,18 @@ Alt-Schäden aus `large_claims_list`/IBNR-Pools gewollt ist.
   Zurückgegeben werden die geänderten Dataframes `mortality` und `age_shift`.
 - **`sicr_tail_scenario_run(base, overrides = list(), n = 1, seed = 12345, level = 0.95,
   progress = FALSE)`** ist die Szenario-Hülle um `sicr()` für alle M2-Konfigurationsfelder
-  plus `tail_form`, `tail_shape`, `tail_rate`; `age_shift`/`mortality` werden als normale
-  Overrides übergeben. Die lineare Form ruft `sicr()` und `generate_pools()` unverändert auf;
-  nichtlineare Formen setzen `tail_factor` nur in einer lokalen Kind-Umgebung für Poolbau und
-  Simulation (kein Eingriff in den Paket-Namespace). Realisationen laufen mit denselben
-  gekoppelten Seeds `seed .. seed + n - 1`, der Sitzungs-Zufallsseed wird wiederhergestellt.
-  Zurückgegeben werden je Realisation `gross`, `ceded`, `net`, `claim_payments`,
-  `active_annuities`, `future_annuities`, `ibnr`, `rv_share = ceded / gross` sowie Kennzahlen
-  (Mittel, SD, Median, VaR, TVaR; `rv_share_mean` ist der Mittelwert des Anteils je
-  Realisation, nicht der Quotient der Mittel).
+  plus `tail_form`, `tail_shape`, `tail_rate` und `annuity_tail` (`"shared"` Default oder
+  `"none"`); `age_shift`/`mortality` werden als normale Overrides übergeben. Die lineare Form
+  ruft `sicr()` und `generate_pools()` unverändert auf; nichtlineare Formen setzen `tail_factor`
+  nur in einer lokalen Kind-Umgebung für Poolbau und Simulation (kein Eingriff in den
+  Paket-Namespace). Bei `annuity_tail = "none"` ersetzt nur eine lokale Kopie von `sicr()` den
+  Tail-Faktor-Aufruf der künftigen Rentenzahlungen durch `1`; Schadenzahlungen und Pools bleiben
+  unverändert, die Rente läuft mit ihrer eigenen Sterblichkeit und ihrem Auszahlungsverlauf.
+  Realisationen laufen mit denselben gekoppelten Seeds `seed .. seed + n - 1`, der
+  Sitzungs-Zufallsseed wird wiederhergestellt. Zurückgegeben werden je Realisation `gross`,
+  `ceded`, `net`, `claim_payments`, `active_annuities`, `future_annuities`, `ibnr`,
+  `rv_share = ceded / gross` sowie Kennzahlen (Mittel, SD, Median, VaR, TVaR; `rv_share_mean`
+  ist der Mittelwert des Anteils je Realisation, nicht der Quotient der Mittel).
 - **`sicr_tail_scenarios(base, scenarios, n, seed, include_baseline = TRUE, level, progress)`**
   wertet eine benannte Liste von Overrides mit gekoppelten Seeds aus und liefert die
   Szenariotabelle mit Attributen (`seed_range`, `overrides`, `realisations`); `sicr_tornado()`
@@ -505,10 +508,10 @@ Alt-Schäden aus `large_claims_list`/IBNR-Pools gewollt ist.
 - **`sicr_tail_scenario_grid(base, age_shift_step = 2, mortality_factors = c(0.8, 1.2))`**
   erzeugt die Standardvarianten `M_low`/`M_high` (`start_of_tail` ±2), `T_low`/`T_high`
   (`end_of_tail` ∓10/±10), `tail_fast`/`tail_slow` (Power `shape = 2`/`0.5`),
-  `tail_exponential` (`rate = 1`), `age_shift_longevity`/`age_shift_adverse`
-  (`age_shift_delta = -/+2`) sowie `mortality_longevity`/`mortality_adverse`
-  (`mortality_factor = 0.8`/`1.2`). Die Szenarien sind optionale Sensitivitäten; ohne Overrides
-  bleibt alles wie in `sicr` 1.1.1.
+  `tail_exponential` (`rate = 1`), `annuity_tail_separate` (`annuity_tail = "none"`),
+  `age_shift_longevity`/`age_shift_adverse` (`age_shift_delta = -/+2`) sowie
+  `mortality_longevity`/`mortality_adverse` (`mortality_factor = 0.8`/`1.2`). Die Szenarien
+  sind optionale Sensitivitäten; ohne Overrides bleibt alles wie in `sicr` 1.1.1.
 
 Beispiel aus der Repo-Wurzel:
 
@@ -544,9 +547,23 @@ Spalte 5). `sicr` 1.1.1 multipliziert den gesamten 130-Jahres-Cashflow mit dem e
 `tail_factor(6, 5, 10) = 5/6`: die Summe sinkt von 17.000 auf 14.166,67, und jede Spalte -
 auch die Spalten 6–17 nach `T` - ist exakt `5/6` des unskalierten Pfads; die Schadenzahlung
 im Ziehjahr ist ebenfalls `5/6` (83,33 statt 100). Das belegt die zu starke Kürzung
-länger laufender vereinbarter Renten. Eine getrennte Renten-Nachlauf-Behandlung oder eine
-Default-Änderung ist bewusst nicht eingebaut (Defaults paperkonform); sie bleibt als
-nächster M5-Schritt offen.
+länger laufender vereinbarter Renten. Die getrennte Behandlung ist als optionale
+Sensitivitätsvariante `annuity_tail = "none"` umgesetzt: künftige Rentenzahlungen werden
+nicht mit dem Schadentail-Faktor des Entstehungsjahres skaliert, sondern laufen mit ihrer
+eigenen Sterblichkeit und ihrem Auszahlungsverlauf; Schadenzahlungen, Pools und der Default
+(`annuity_tail = "shared"`) bleiben unverändert paperkonform.
+
+Messung im vollständigen Rentenbeispiel (deterministisch, Seed 1, `tail_factor(6, 5, 10) = 5/6`):
+
+| Variante | Schadenzahlung Ziehjahr | künftige Rente | aktive Renten | Brutto |
+|---|---:|---:|---:|---:|
+| `shared` (Default) | 83,33 | 14.166,67 | 0 | 14.250,00 |
+| `none` (getrennter Rentenpfad) | 83,33 | 17.000,00 | 0 | 17.083,33 |
+
+Die künftige Rente steigt damit um 2.833,33 (+20,0 %), das Brutto um 2.833,33 (+19,9 %);
+die Schadenzahlung im Ziehjahr bleibt in beiden Varianten `100 × 5/6`, und die Renten-
+Komponente wird in den Realisationen/Kennzahlen getrennt von `claim_payments` und
+`active_annuities` ausgewiesen. Eine Default-Änderung ist bewusst nicht eingebaut.
 
 ### Messung auf den Beispieldaten
 
@@ -562,8 +579,8 @@ Baseline (`linear`, unveränderte Sterbetafel/Altersverschiebung):
 
 | Datensatz | n | Brutto-Mittel | IBNR-Mittel | Schadenzahlungen | aktive Renten | künftige Renten | RV-Mittel | RV-Anteil | Netto-Mittel | Laufzeit |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `minimal` | 5 | 3.255.043 | 1.318.945 | 1.830.530 | 105.567 | 0 | 911.516 | 0,2815 | 2.343.527 | 39,39 s |
-| `full` | 2 | 123.934.642 | 18.827.782 | 90.865.194 | 9.932.776 | 4.308.891 | 47.794.663 | 0,3857 | 76.139.979 | 82,63 s |
+| `minimal` | 5 | 3.255.043 | 1.318.945 | 1.830.530 | 105.567 | 0 | 911.516 | 0,2815 | 2.343.527 | 6,44 s |
+| `full` | 2 | 123.934.642 | 18.827.782 | 90.865.194 | 9.932.776 | 4.308.891 | 47.794.663 | 0,3857 | 76.139.979 | 19,67 s |
 
 Wirkung der Szenarien auf Best Estimate (brutto), RV-Anteil und Netto (Werte gerundet;
 Δ gegen Baseline; RV-Anteil = Mittel des Anteils zediert/brutto je Realisation):
@@ -589,6 +606,7 @@ Wirkung der Szenarien auf Best Estimate (brutto), RV-Anteil und Netto (Werte ger
 | `full` | `mortality_longevity` | 126.929.628 | +2,42 % | 0,3914 | +1,49 % | 77.252.036 |
 | `full` | `T_high` | 126.319.000 | +1,92 % | 0,3829 | −0,73 % | 77.983.069 |
 | `full` | `mortality_adverse` | 121.769.116 | −1,75 % | 0,3817 | −1,03 % | 75.292.078 |
+| `full` | `annuity_tail_separate` | 124.643.224 | +0,57 % | 0,3854 | −0,08 % | 76.613.527 |
 | `full` | `age_shift_adverse` | 123.315.357 | −0,50 % | 0,3848 | −0,23 % | 75.869.045 |
 | `full` | `age_shift_longevity` | 124.477.418 | +0,44 % | 0,3868 | +0,30 % | 76.329.470 |
 | `full` | `tail_exponential` | 124.137.580 | +0,16 % | 0,3837 | −0,50 % | 76.491.341 |
@@ -602,9 +620,14 @@ Modellwahl und muss an Nachlaufdiagnosen/Backtesting kalibriert werden, nicht al
 dienen. `minimal` ist mit `n = 5` stark verrauscht (`age_shift_adverse` trifft zufällig
 denselben Draw wie die Baseline); `full` zeigt die erwartete Richtung: Langlebigkeit
 (negativer Age-Shift bzw. `mortality_factor < 1`) erhöht Best Estimate und RV-Anteil,
-höhere Sterblichkeit senkt beide. Offen bleiben die Kalibrierung von M, T, Tail-Form und
-Sterblichkeitstrend auf Realbestände, eine getrennte Renten-Nachlauf-Behandlung und eine
-Generationstafel.
+höhere Sterblichkeit senkt beide. Die getrennte Renten-Sensitivität wirkt im `full`-
+Datensatz erwartungsgemäß: die künftigen Renten steigen von 4.308.891 auf 5.010.519
+(+16,3 %), Schadenzahlungen und aktive Renten bleiben unverändert, Brutto steigt um
+708.582 (+0,57 %) und der RV-Anteil sinkt leicht um 0,076 % relativ (rund 0,03
+Prozentpunkte); im `minimal`-
+Datensatz werden in den 5 Realisationen keine künftigen Renten gezogen, daher ist die
+Wirkung dort 0. Offen bleiben die Kalibrierung von M, T, Tail-Form und Sterblichkeitstrend
+auf Realbestände und eine Generationstafel.
 
 ## M6 — Spätgroßschadenzahlen stochastisch modellieren
 
@@ -821,9 +844,10 @@ Anfalljahrsgrenze beim Pooling, die Pretail-/Nachlauf-Gruppierung mit Dummy-Entf
 Erhalt leerer Restgruppen, die Gleichheit von `sicr_pool_stability()` ohne Optionen mit `sicr()`
 und die Wirkung der gruppierten Pools im Beispiel.
 `tests/methode/test-M5.R` prüft `tail_factor_form()` (lineare Gleichheit mit `sicr::tail_factor()`,
-Grenzen, nichtlineare Formen), `stress_mortality()`, den vollständigen Renten-Nachlauf-Beleg,
-die Gleichheit der linearen Szenario-Hülle mit `sicr_scenario_run()` sowie Szenario-Raster,
-Seed-Kopplung und Tornados. `tests/methode/test-M6.R` prüft `ibnr_count_model()` (Erwartungsmatrix
+Grenzen, nichtlineare Formen), `stress_mortality()`, den vollständigen Renten-Nachlauf-Beleg
+samt optionaler Variante `annuity_tail = "none"` (getrennte Renten-Komponente, Schadenzahlung
+und nichtlineare Tail-Form unverändert), die Gleichheit der linearen Szenario-Hülle mit
+`sicr_scenario_run()` sowie Szenario-Raster, Seed-Kopplung und Tornados. `tests/methode/test-M6.R` prüft `ibnr_count_model()` (Erwartungsmatrix
 und deterministische Rundung aus `sicr`, Unabhängigkeit von der Exposure-Reihenfolge,
 Überdispersionskennzahlen und Methodenwahl Poissons/Negativ-Binomial/deterministisch,
 Eingabeprüfungen und Rückfall auf deterministisch bei zu wenigen Zellen), die optionalen

@@ -47,12 +47,14 @@ M1 gehen über den Bericht hinaus.
   `sicr()`, Messung der Wirkung auf Poolgrößen, Best Estimate und Verteilung sowie Prüfung
   gekürzter Historien nach 3.2.7 in [`methode/README.md`](../methode/README.md). Offen:
   Kalibrierung/Validierung der Schwellen mit M3 und 3.2.7-Schätzung des Jahres des Großwerdens.
-- **M5 (erster Schritt):** umgesetzt in [`methode/M5.R`](../methode/M5.R): lineare Paper-Tailform
-  als Default plus optionale Power-/Exponential-Formen, Szenario-Hülle für M/T/Tail-Form und
-  Sterblichkeitstrend (`age_shift`/`mortality`) mit gekoppelten Seeds und Wirkung auf Best
-  Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, Messung
+- **M5 (erster Schritt + Renten-Sensitivität):** umgesetzt in [`methode/M5.R`](../methode/M5.R):
+  lineare Paper-Tailform als Default plus optionale Power-/Exponential-Formen, Szenario-Hülle für
+  M/T/Tail-Form und Sterblichkeitstrend (`age_shift`/`mortality`) mit gekoppelten Seeds und
+  Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen
+  Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante
+  `annuity_tail = "none"` getrennt ausgewiesen (Default `"shared"` bleibt paperkonform), Messung
   in [`methode/README.md`](../methode/README.md). Offen: Kalibrierung von M/T/Tail-Form und
-  Sterblichkeitstrend, getrennte Renten-Nachlauf-Behandlung, Generationstafel.
+  Sterblichkeitstrend, Generationstafel.
 - **M6 (erster Schritt + Varianten):** umgesetzt in [`methode/M6.R`](../methode/M6.R):
   Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit
   Überdispersionsprüfung (Pearson-Statistik je historischer Zelle), deterministischer Fassung als
@@ -268,10 +270,15 @@ Szenario-Hülle um `sicr()` für M/T, Tail-Form und Sterblichkeitstrend mit geko
 weisen Best Estimate, RV-Anteil und Netto aus. Der Verdacht zum Renten-Nachlauf ist in
 [`tests/methode/test-M5.R`](../tests/methode/test-M5.R) mit einem vollständigen Rentenbeispiel
 belegt (gesamter 130-Jahres-Cashflow einer im Nachlauf entstehenden Rente wird mit dem einen
-`tail_factor` des Ziehjahres skaliert). Messung und offene Teile stehen in
+`tail_factor` des Ziehjahres skaliert). Die getrennte Behandlung ist als optionale
+Sensitivitätsvariante `annuity_tail = "none"` umgesetzt: künftige Rentenzahlungen laufen mit
+ihrer eigenen Sterblichkeit und ihrem Auszahlungsverlauf, ohne mit dem Schadentail-Faktor des
+Entstehungsjahres skaliert zu werden; die Renten-Komponente wird getrennt von den
+Schadenzahlungen ausgewiesen und im vollständigen Rentenbeispiel gemessen. Der Default
+`annuity_tail = "shared"` bleibt unverändert paperkonform. Messung und offene Teile stehen in
 [`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung von M/T/Tail-Form und
-Sterblichkeitstrend an Nachlaufdiagnosen/Backtesting, eine getrennte Renten-Nachlauf-Behandlung
-oder Default-Änderung und eine Generationstafel.
+Sterblichkeitstrend an Nachlaufdiagnosen/Backtesting, eine Default-Änderung der
+Renten-Nachlauf-Behandlung und eine Generationstafel.
 
 ### M6 — Spätgroßschadenzahlen stochastisch modellieren
 
@@ -376,6 +383,9 @@ nicht als Default, und nicht an einzelnen Kalenderjahren überanpassen.
   S. 19; siehe M7).
 - **Neue Nachlauf-Extrapolation ohne Validierung:** erst Kalibrierung, Sensitivität und Backtesting
   (M3/M5), dann eine datenangepasste Form.
+- **Getrennte Renten-Nachlauf-Behandlung als Default:** der belegte Verdacht ist als optionale
+  Sensitivitätsvariante `annuity_tail = "none"` verfügbar; ohne Kalibrierung/Validierung bleibt
+  der gemeinsame Tail-Faktor (`annuity_tail = "shared"`) paperkonformer Default.
 
 ## Offene methodische Fragen vor dem Ausbau
 

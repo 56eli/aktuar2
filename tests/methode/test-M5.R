@@ -223,6 +223,61 @@ test_that("M5: vollstaendiges Rentenbeispiel belegt den Renten-Nachlauf", {
    # skaliert; die Rente traegt denselben einen Faktor fuer alle Jahre.
    expect_equal(sim["A", 1L, "Claim_payments"], 100 * tf, tolerance = 1e-8)
    expect_true(all(strom[6:130][rolled[6:130] > 0] > 0))
+
+   # Sensitivitaetsvariante annuity_tail = "none": die Rente laeuft mit ihrem
+   # eigenen Auszahlungsverlauf (Summe 17.000), die Schadenzahlung im Ziehjahr
+   # behaelt den gemeinsamen Tail-Faktor (83,33). Default bleibt "shared".
+   klein_base <- list(
+      claims_data = claims_data, historic_indices = historic_indices,
+      first_orig_year = first_orig_year, last_orig_year = last_orig_year,
+      threshold = threshold, expected_year_of_growing_large = 1L,
+      reserve_classes = reserve_classes,
+      pool_of_annuities = pool_of_annuities,
+      index_year = 2010L, index_gross_future = 0, index_re_future = 0,
+      years_for_pools = 2005:2009, years_for_ibnr_pools = 2005:2009,
+      start_of_tail = 5, end_of_tail = 10,
+      lower_outlier_limit = -Inf, upper_outlier_limit = Inf,
+      exposure = NULL, active_annuities = NULL,
+      age_shift = age_shift, mortality = mortality, reinsurance = NULL
+   )
+   shared <- sicr_tail_scenario_run(klein_base, list(), n = 1L, seed = 1L)
+   none <- sicr_tail_scenario_run(klein_base, list(annuity_tail = "none"),
+                                  n = 1L, seed = 1L)
+   expect_equal(shared$annuity_tail, "shared")
+   expect_equal(none$annuity_tail, "none")
+   expect_equal(shared$realisations$claim_payments, 100 * tf,
+                tolerance = 1e-8)
+   expect_equal(none$realisations$claim_payments, 100 * tf,
+                tolerance = 1e-8)
+   expect_equal(shared$realisations$future_annuities, sum(rolled) * tf,
+                tolerance = 1e-8)
+   expect_equal(none$realisations$future_annuities, sum(rolled),
+                tolerance = 1e-8)
+   expect_equal(none$realisations$future_annuities, 17000,
+                tolerance = 1e-8)
+   expect_equal(none$realisations$gross - shared$realisations$gross,
+                sum(rolled) * (1 - tf), tolerance = 1e-8)
+   expect_equal(none$realisations$claim_payments +
+                   none$realisations$future_annuities,
+                none$realisations$gross, tolerance = 1e-6)
+   expect_equal(none$metrics$future_annuities_mean,
+                none$realisations$future_annuities)
+
+   # Auch mit nichtlinearer Schadentail-Form bleibt die Rente unverkaerzt;
+   # die Schadenzahlung folgt der nichtlinearen Form.
+   nl <- sicr_tail_scenario_run(
+      klein_base,
+      list(tail_form = "power", tail_shape = 2, annuity_tail = "none"),
+      n = 1L, seed = 1L
+   )
+   tf_p <- tail_factor_form(6, 5, 10, form = "power", shape = 2)
+   expect_equal(nl$realisations$claim_payments, 100 * tf_p,
+                tolerance = 1e-8)
+   expect_equal(nl$realisations$future_annuities, sum(rolled),
+                tolerance = 1e-8)
+   expect_error(sicr_tail_scenario_run(klein_base,
+                                       list(annuity_tail = "foo")),
+                "annuity_tail")
 })
 
 test_that("M5: sicr_tail_scenario_run() koppelt Seeds und Defaults bleiben linear", {
@@ -234,6 +289,7 @@ test_that("M5: sicr_tail_scenario_run() koppelt Seeds und Defaults bleiben linea
    expect_equal(run$tail_form, "linear")
    expect_equal(run$tail_shape, 1)
    expect_equal(run$tail_rate, 1)
+   expect_equal(run$annuity_tail, "shared")
    expect_equal(run$n, 2L)
    expect_equal(run$seed_range, c(77L, 78L))
    expect_equal(run$realisations$seed, c(77L, 78L))
@@ -310,9 +366,10 @@ test_that("M5: sicr_tail_scenarios() und Szenario-Raster M/T/Tail/Sterblichkeit"
    grid <- sicr_tail_scenario_grid(base)
    expect_equal(names(grid),
                 c("M_low", "M_high", "T_low", "T_high", "tail_fast",
-                  "tail_slow", "tail_exponential", "age_shift_longevity",
-                  "age_shift_adverse", "mortality_longevity",
-                  "mortality_adverse"))
+                  "tail_slow", "tail_exponential", "annuity_tail_separate",
+                  "age_shift_longevity", "age_shift_adverse",
+                  "mortality_longevity", "mortality_adverse"))
+   expect_equal(grid$annuity_tail_separate$annuity_tail, "none")
    expect_equal(grid$M_low$start_of_tail, 15L)
    expect_equal(grid$M_high$start_of_tail, 19L)
    expect_equal(grid$T_low$end_of_tail, 40L)

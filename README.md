@@ -90,9 +90,9 @@ M1 (Realisationsausgabe, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Mon
 Parameterdiagnostik, Szenario-/Tornado-Hülle) in [`methode/M2.R`](methode/M2.R), der erste
 Schritt von M3 (Ultimate-Backtesting, Verteilungsabdeckung) in [`methode/M3.R`](methode/M3.R)
 M4 (Poolstabilität: IBNR-Pools und dünne Pretail-/Nachlaufklassen bündeln, Mindestpoolgröße,
-gekürzte Historien prüfen) in [`methode/M4.R`](methode/M4.R), der erste Schritt von M5 (Nachlauf,
-Renten-Nachlauf mit belegtem Verdacht, nichtlineare Tail-Form optional, M/T-/Sterblichkeitsszenarien)
-in [`methode/M5.R`](methode/M5.R) und M6 (stochastische
+gekürzte Historien prüfen) in [`methode/M4.R`](methode/M4.R), M5 (Nachlauf, Renten-Nachlauf mit
+belegtem Verdacht und optionaler getrennter Renten-Sensitivität, nichtlineare Tail-Form optional,
+M/T-/Sterblichkeitsszenarien) in [`methode/M5.R`](methode/M5.R) und M6 (stochastische
 Spätgroßschadenzahlen: Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix,
 Überdispersionsprüfung, optionale `alpha`-MLE und Zellbündelung, deterministische Fassung als
 Vergleichsfall) in [`methode/M6.R`](methode/M6.R); Messung und offene Teile stehen in

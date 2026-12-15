@@ -420,13 +420,14 @@ Parameterdiagnostik, Szenario-/Tornado-Hülle) in
 (Ultimate-Backtesting, Verteilungsabdeckung) in
 [`methode/M3.R`](../methode/M3.R), M4 (Poolstabilität mit gebündelten
 IBNR-Pools sowie Pretail-/Nachlaufklassen, Mindestpoolgröße und Prüfung
-gekürzter Historien) in [`methode/M4.R`](../methode/M4.R) und der erste
-Schritt von M5 (Nachlauf, Renten-Nachlauf mit belegtem Verdacht,
-nichtlineare Tail-Form optional, M/T-/Sterblichkeitsszenarien) in
-[`methode/M5.R`](../methode/M5.R) und M6 (stochastische
-Spätgroßschadenzahlen: Poisson-/Negativ-Binomial-Zählschicht um die
-additive Erwartungsmatrix, Überdispersionsprüfung, optionale `alpha`-MLE
-und Zellbündelung, deterministische Fassung als Vergleichsfall) in
+gekürzter Historien) in [`methode/M4.R`](../methode/M4.R) und M5
+(Nachlauf, Renten-Nachlauf mit belegtem Verdacht und optionaler
+getrennter Renten-Sensitivität, nichtlineare Tail-Form optional,
+M/T-/Sterblichkeitsszenarien) in [`methode/M5.R`](../methode/M5.R) und
+M6 (stochastische Spätgroßschadenzahlen:
+Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix,
+Überdispersionsprüfung, optionale `alpha`-MLE und Zellbündelung,
+deterministische Fassung als Vergleichsfall) in
 [`methode/M6.R`](../methode/M6.R); Messung und offene Teile stehen in
 [`methode/README.md`](../methode/README.md).
 
