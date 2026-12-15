@@ -1,0 +1,5 @@
+"datensatz","data_origin","topic","current_default","evidence_status","n_variants","best_variant","best_method","best_score","baseline_score","delta_score","improves_baseline","best_mean_crps"
+"minimal","example","overdispersion_check","Pearson-Ueberdispersionspruefung, dispersion_alpha = 0.05, 'auto'-Regel (Poisson/NB2/deterministic)","illustrativ",1,"dispersion_alpha_0_10",NA,0.27962962962963,0.27962962962963,0,FALSE,3877.56828622405
+"minimal","example","cell_pooling","cell_pooling = 'none', cell_pool_width = 1 (keine Buendelung, paperkonform)","illustrativ",3,"pooling_w2",NA,0.27962962962963,0.27962962962963,0,FALSE,3877.56828622405
+"minimal","example","alpha_estimator","alpha_method = 'moments' (Momentenschaetzer)","illustrativ",2,"alpha_mle",NA,0.27962962962963,0.27962962962963,0,FALSE,3877.56828622405
+"minimal","example","count_layer_method","sicr deterministisch (Standard), Zaehlschicht (Poisson/NB2/nichtparametrischer O/E-Bootstrap) optional","illustrativ",1,"baseline","deterministic",0.216666666666667,0.216666666666667,0,FALSE,0

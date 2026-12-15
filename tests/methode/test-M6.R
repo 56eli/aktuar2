@@ -745,3 +745,321 @@ test_that("M6: Kalibrierung nutzt negbin bei Ueberdispersion", {
    expect_equal(res_def$auto_method, "negbin")
    expect_true("negbin" %in% res_def$coverage$count_method)
 })
+
+test_that("M6: Kalibrierungsdiagnose vergleicht Varianten mit M3-Abdeckung", {
+   base <- baue_m6_base()
+   base$claims_data <- claims_data_xmpl
+   base$pool_of_annuities <- pool_of_annuities_xmpl
+   base$active_annuities <- active_annuities_xmpl
+   varianten <- list(
+      baseline = list(alpha_method = "moments", cell_pooling = "none",
+                      cell_pool_width = 1L, dispersion_alpha = 0.05),
+      mle = list(alpha_method = "mle", cell_pooling = "none",
+                 cell_pool_width = 1L, dispersion_alpha = 0.05),
+      pooled = list(alpha_method = "moments",
+                    cell_pooling = "origin_cohort",
+                    cell_pool_width = 2L, dispersion_alpha = 0.10)
+   )
+   set.seed(999)
+   vorher <- .Random.seed
+   res <- sicr_count_calibration_diagnostic(
+      base, valuation_year = 2022L, n = 1L, seed = 12345L,
+      count_seed = 112345L, variants = varianten,
+      data_origin = "example", portfolio_label = "Testbestand"
+   )
+   expect_identical(.Random.seed, vorher)
+   expect_equal(res$data_origin, "example")
+   expect_equal(res$portfolio_label, "Testbestand")
+   expect_equal(res$valuation_year, 2022L)
+   expect_equal(res$backtest_year, 2023L)
+   expect_equal(res$seed_range, c(12345L, 12345L))
+   expect_equal(res$count_seed, 112345L)
+   expect_equal(res$metadata$data_origin, "example")
+   expect_equal(res$metadata$portfolio_label, "Testbestand")
+   expect_equal(res$metadata$default_changed, FALSE)
+   expect_equal(res$metadata$calibration_status, "illustrativ")
+   expect_equal(res$metadata$n_variants, 3L)
+   expect_equal(res$metadata$variants, names(varianten))
+   expect_equal(names(res$coverage_detail), names(varianten))
+
+   expect_equal(res$ranking$variant, c("baseline", "mle", "pooled"))
+   expect_equal(res$ranking$rank, 1:3)
+   expect_true(all(c("coverage_error", "pit_error", "score", "mean_crps",
+                     "delta_score_vs_baseline", "improves_baseline") %in%
+                      names(res$ranking)))
+   expect_true(all(is.finite(res$ranking$score)))
+   expect_equal(
+      res$ranking$delta_score_vs_baseline[
+         res$ranking$variant == "baseline"
+      ],
+      0
+   )
+   expect_true(all(c("variant", "count_method", "view", "score", "rank",
+                     "delta_score_vs_baseline_method") %in%
+                      names(res$ranking_method)))
+   expect_equal(unique(res$coverage$variant), names(varianten))
+   expect_true(all(c("deterministic", "poisson", "bootstrap") %in%
+                      unique(res$coverage$count_method)))
+   expect_true(all(c("count", "gross") %in% unique(res$coverage$view)))
+   expect_true(all(c("coverage_50", "coverage_90", "coverage_95",
+                     "pit_mean", "crps_mean") %in% names(res$coverage)))
+   expect_equal(unique(res$models$cell_pool_width[
+      res$models$variant == "pooled"
+   ]), 2L)
+   expect_equal(unique(res$models$cell_pooling[
+      res$models$variant == "pooled"
+   ]), "origin_cohort")
+   expect_equal(unique(res$models$dispersion_alpha[
+      res$models$variant == "pooled"
+   ]), 0.10)
+   expect_equal(unique(res$models$alpha_method[
+      res$models$variant == "mle"
+   ]), "mle")
+   expect_true(all(res$models$n_estimation_cells[
+      res$models$variant == "pooled"
+   ] < res$models$n_estimation_cells[
+      res$models$variant == "baseline"
+   ]))
+
+   expect_equal(res$topic_evidence$topic,
+                c("overdispersion_check", "cell_pooling", "alpha_estimator",
+                  "count_layer_method"))
+   expect_equal(res$topic_evidence$n_variants[
+      res$topic_evidence$topic == "cell_pooling"
+   ], 1L)
+   expect_equal(res$topic_evidence$best_variant[
+      res$topic_evidence$topic == "alpha_estimator"
+   ], "mle")
+   expect_equal(res$topic_evidence$best_variant[
+      res$topic_evidence$topic == "overdispersion_check"
+   ], "pooled")
+   expect_true(res$topic_evidence$best_method[
+      res$topic_evidence$topic == "count_layer_method"
+   ] %in% c("deterministic", "poisson", "bootstrap"))
+   expect_equal(nrow(res$recommendation), 4L)
+   expect_true(all(res$recommendation$default_change == FALSE))
+   expect_true(all(res$recommendation$decision_status ==
+                      "owner_decision_required"))
+   expect_true(all(res$recommendation$calibration_status == "illustrativ"))
+   expect_equal(nrow(res$decision_template), 12L)
+   expect_equal(res$decision_template$option, rep(c("A", "B", "C"), 4L))
+   expect_true(all(res$decision_template$recommended[
+      res$decision_template$option == "A"
+   ]))
+   expect_false(any(res$decision_template$default_change[
+      res$decision_template$option != "C"
+   ]))
+   expect_true(all(res$decision_template$default_change[
+      res$decision_template$option == "C"
+   ]))
+   expect_true(all(res$decision_template$requires_real_validation[
+      res$decision_template$option != "A"
+   ]))
+   expect_true(all(res$decision_template$status ==
+                      "owner_decision_required"))
+   expect_length(res$limitations, 3L)
+   expect_match(res$limitations[1L], "illustrativ")
+   expect_match(res$limitations[2L], "synthetischen")
+   expect_match(res$limitations[3L], "Bootstrap")
+   expect_equal(length(res$calibrations), 3L)
+
+   res_real <- sicr_count_calibration_diagnostic(
+      base, valuation_year = 2022L, n = 1L, seed = 12345L,
+      count_seed = 112345L, variants = varianten["baseline"],
+      data_origin = "real", portfolio_label = "Test-Real"
+   )
+   expect_equal(res_real$metadata$calibration_status,
+                "diagnose_realbestand")
+   expect_match(res_real$limitations[1L], "Realbestand")
+
+   expect_error(sicr_count_calibration_diagnostic(base, n = 1L),
+                "data_origin")
+   expect_error(sicr_count_calibration_diagnostic(base, n = 1L,
+                                                  data_origin = "foo"),
+                "data_origin")
+   expect_error(sicr_count_calibration_diagnostic(base, n = 1L,
+                                                  data_origin = "example",
+                                                  portfolio_label = ""),
+                "portfolio_label")
+   expect_error(sicr_count_calibration_diagnostic(base, n = 1L,
+                                                  data_origin = "example",
+                                                  variants = list()),
+                "variants")
+   expect_error(sicr_count_calibration_diagnostic(
+      base, n = 1L, data_origin = "example", variants = list(a = 1)
+   ), "Liste")
+   expect_error(sicr_count_calibration_diagnostic(
+      base, n = 1L, data_origin = "example",
+      variants = list(a = list(foo = 1))
+   ), "Unbekannte")
+   expect_error(sicr_count_calibration_diagnostic(
+      base, n = 1L, data_origin = "example",
+      variants = list(a = list(alpha_method = "foo"))
+   ), "alpha_method")
+   expect_error(sicr_count_calibration_diagnostic(
+      base, n = 1L, data_origin = "example",
+      variants = list(a = list(cell_pooling = "foo"))
+   ), "cell_pooling")
+   expect_error(sicr_count_calibration_diagnostic(
+      base, n = 1L, data_origin = "example",
+      variants = list(a = list(cell_pool_width = 0L))
+   ), "cell_pool_width")
+   expect_error(sicr_count_calibration_diagnostic(
+      base, n = 1L, data_origin = "example",
+      variants = list(a = list(dispersion_alpha = 1))
+   ), "dispersion_alpha")
+   expect_error(sicr_count_calibration_diagnostic(
+      base, n = 1L, data_origin = "example",
+      variants = list(list(alpha_method = "moments"))
+   ), "Namen")
+})
+
+test_that("M6: synthetische Kalibrierung prueft Groesse, Power, alpha und M3", {
+   set.seed(999)
+   vorher <- .Random.seed
+   syn <- sicr_m6_synthetic_calibration(
+      alpha_values = c(0, 0.2), n_sim = 20L, n_orig = 5L, n_dev = 3L,
+      dispersion_levels = c(0.05, 0.20), cell_pool_widths = c(1L, 2L),
+      alpha_methods = c("moments", "mle"), n_predict = 30L, seed = 12345L
+   )
+   expect_identical(.Random.seed, vorher)
+   expect_equal(syn$metadata$data_origin, "synthetic")
+   expect_equal(syn$metadata$default_changed, FALSE)
+   expect_equal(syn$metadata$calibration_status, "illustrativ")
+   expect_equal(syn$metadata$n_sim, 20L)
+   expect_equal(syn$metadata$n_cells, 15L)
+   expect_equal(syn$metadata$n_predict, 30L)
+   expect_equal(syn$metadata$seed, 12345L)
+   expect_match(syn$metadata$note, "Keine Kalibrierung auf Realbestaenden")
+
+   od <- syn$overdispersion
+   expect_equal(nrow(od), 8L)
+   expect_true(all(c("alpha_true", "truth", "cell_pooling",
+                     "cell_pool_width", "dispersion_level", "type",
+                     "n_sim", "n_estimation_cells", "dispersion_mean",
+                     "dispersion_sd", "p_value_mean", "n_rejected",
+                     "rejection_rate") %in% names(od)))
+   expect_equal(unique(od$truth), c("poisson", "nb2"))
+   expect_equal(unique(od$type), c("size", "power"))
+   expect_true(all(od$rejection_rate >= 0 & od$rejection_rate <= 1))
+   expect_true(all(od$n_sim == 20L))
+   expect_equal(od$n_estimation_cells[od$cell_pool_width == 1L][1L], 15L)
+   expect_lt(od$n_estimation_cells[od$cell_pool_width == 2L][1L], 15L)
+   size05 <- od[od$alpha_true == 0 & od$dispersion_level == 0.05, ]
+   power05 <- od[od$alpha_true == 0.2 & od$dispersion_level == 0.05, ]
+   expect_true(all(size05$rejection_rate <= 0.30))
+   expect_true(all(power05$rejection_rate >= 0.80))
+   expect_true(all(power05$rejection_rate > size05$rejection_rate))
+   size20 <- od[od$alpha_true == 0 & od$dispersion_level == 0.20, ]
+   expect_true(all(size20$rejection_rate <= 0.60))
+   expect_true(all(size20$rejection_rate >= size05$rejection_rate))
+
+   al <- syn$alpha_estimates
+   expect_equal(nrow(al), 8L)
+   expect_true(all(c("alpha_raw_mean", "alpha_raw_bias", "alpha_raw_rmse",
+                     "alpha_mean", "alpha_sd", "alpha_bias", "alpha_rmse",
+                     "zero_share") %in% names(al)))
+   expect_true(all(al$alpha_mean >= 0))
+   expect_true(all(al$alpha_rmse >= 0))
+   expect_true(all(al$zero_share >= 0 & al$zero_share <= 1))
+   a0 <- al[al$alpha_true == 0, ]
+   expect_true(all(a0$alpha_mean < 0.05))
+   a2 <- al[al$alpha_true == 0.2, ]
+   expect_true(all(a2$alpha_mean > 0))
+   expect_true(all(a2$alpha_rmse < 0.5))
+   mom <- a2[a2$cell_pool_width == 1L & a2$alpha_method == "moments", ]
+   mle <- a2[a2$cell_pool_width == 1L & a2$alpha_method == "mle", ]
+   expect_equal(mom$alpha_method, "moments")
+   expect_equal(mle$alpha_method, "mle")
+   expect_true(is.finite(mom$alpha_bias) && is.finite(mle$alpha_bias))
+   expect_false(isTRUE(all.equal(mom$alpha_bias, mle$alpha_bias)))
+   expect_lt(mle$alpha_rmse, mom$alpha_rmse)
+   expect_true(all(a2$alpha_rmse[a2$cell_pool_width == 2L] >
+                      mom$alpha_rmse))
+
+   m3 <- syn$m3_coverage
+   expect_equal(nrow(m3), 10L)
+   expect_true(all(c("alpha_true", "model", "alpha_method", "cell_pooling",
+                     "cell_pool_width", "n_sim", "n_cells_per_sim",
+                     "n_predict", "alpha_hat_mean", "coverage_50",
+                     "coverage_90", "coverage_95", "pit_mean", "pit_sd",
+                     "crps_mean") %in% names(m3)))
+   expect_true(all(m3$coverage_50 >= 0 & m3$coverage_50 <= 1))
+   expect_true(all(m3$coverage_95 >= 0 & m3$coverage_95 <= 1))
+   expect_true(all(m3$pit_mean >= 0 & m3$pit_mean <= 1))
+   expect_true(all(m3$crps_mean >= 0))
+   expect_equal(sum(m3$model == "poisson"), 2L)
+   expect_equal(sum(m3$model == "negbin"), 8L)
+   nb_truth <- m3[m3$alpha_true == 0.2, ]
+   pois_cov <- nb_truth$coverage_95[nb_truth$model == "poisson"]
+   nb_base <- nb_truth$coverage_95[
+      nb_truth$model == "negbin" & nb_truth$alpha_method == "moments" &
+         nb_truth$cell_pool_width == 1L
+   ]
+   nb_base_crps <- nb_truth$crps_mean[
+      nb_truth$model == "negbin" & nb_truth$alpha_method == "moments" &
+         nb_truth$cell_pool_width == 1L
+   ]
+   expect_lt(pois_cov, nb_base)
+   expect_gt(nb_truth$crps_mean[nb_truth$model == "poisson"],
+             nb_base_crps)
+   expect_lt(
+      nb_truth$alpha_hat_mean[
+         nb_truth$model == "negbin" &
+            nb_truth$alpha_method == "moments" &
+            nb_truth$cell_pool_width == 2L
+      ],
+      nb_truth$alpha_hat_mean[
+         nb_truth$model == "negbin" &
+            nb_truth$alpha_method == "moments" &
+            nb_truth$cell_pool_width == 1L
+      ]
+   )
+
+   syn2 <- sicr_m6_synthetic_calibration(
+      alpha_values = c(0, 0.2), n_sim = 20L, n_orig = 5L, n_dev = 3L,
+      dispersion_levels = c(0.05, 0.20), cell_pool_widths = c(1L, 2L),
+      alpha_methods = c("moments", "mle"), n_predict = 30L, seed = 12345L
+   )
+   expect_equal(syn2$overdispersion, syn$overdispersion)
+   expect_equal(syn2$alpha_estimates, syn$alpha_estimates)
+   expect_equal(syn2$m3_coverage, syn$m3_coverage)
+
+   zellen <- data.frame(Origin_year = rep(1:4, 2L),
+                        Dev_year = rep(1:2, each = 4L),
+                        Observed = c(1, 0, 1, 0, 2, 1, 0, 1),
+                        Expected = rep(1, 8L))
+   expect_error(.m6_dispersion_stats(zellen, cell_pooling = "foo"), "arg")
+   expect_error(.m6_dispersion_stats(zellen, cell_pool_width = 0L),
+                "cell_pool_width")
+   expect_error(sicr_m6_synthetic_calibration(alpha_values = -1),
+                "alpha_values")
+   expect_error(sicr_m6_synthetic_calibration(
+      alpha_values = c(0, 0)
+   ), "Duplikate")
+   expect_error(sicr_m6_synthetic_calibration(n_sim = 0L), "n_sim")
+   expect_error(sicr_m6_synthetic_calibration(n_orig = 1L), "n_orig")
+   expect_error(sicr_m6_synthetic_calibration(n_dev = 1L), "n_dev")
+   expect_error(sicr_m6_synthetic_calibration(exposure = 0), "exposure")
+   expect_error(sicr_m6_synthetic_calibration(factors = 1), "factors")
+   expect_error(sicr_m6_synthetic_calibration(factors = c(1, 0, 1, 1)),
+                "factors")
+   expect_error(sicr_m6_synthetic_calibration(
+      dispersion_levels = 1
+   ), "dispersion_levels")
+   expect_error(sicr_m6_synthetic_calibration(
+      dispersion_levels = c(0.05, 0.05)
+   ), "Duplikate")
+   expect_error(sicr_m6_synthetic_calibration(cell_pool_widths = 0L),
+                "cell_pool_widths")
+   expect_error(sicr_m6_synthetic_calibration(cell_pool_widths = 1.5),
+                "cell_pool_widths")
+   expect_error(sicr_m6_synthetic_calibration(
+      cell_pool_widths = c(1L, 1L)
+   ), "Duplikate")
+   expect_error(sicr_m6_synthetic_calibration(alpha_methods = "foo"),
+                "alpha_methods")
+   expect_error(sicr_m6_synthetic_calibration(levels = 1), "levels")
+   expect_error(sicr_m6_synthetic_calibration(n_predict = 0L), "n_predict")
+   expect_error(sicr_m6_synthetic_calibration(seed = NA_real_), "seed")
+})

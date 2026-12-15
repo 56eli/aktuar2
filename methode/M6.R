@@ -174,6 +174,26 @@ if (!exists("distribution_coverage", mode = "function")) {
       data.frame(Origin_year = integer(0), Dev_year = integer(0),
                  Observed = integer(0), Expected = numeric(0))
    }
+   stats <- .m6_dispersion_stats(
+      cells = cells,
+      alpha_level = alpha_level,
+      alpha_method = alpha_method,
+      cell_pooling = cell_pooling,
+      cell_pool_width = cell_pool_width
+   )
+   c(list(cells = cells, n_cells = nrow(cells)), stats)
+}
+
+.m6_dispersion_stats <- function(cells,
+                                 alpha_level = 0.05,
+                                 alpha_method = c("moments", "mle"),
+                                 cell_pooling = c("none", "origin_cohort"),
+                                 cell_pool_width = 2L) {
+   alpha_method <- match.arg(alpha_method)
+   cell_pooling <- match.arg(cell_pooling)
+   cell_pool_width <- .m6_int_scalar(cell_pool_width, "cell_pool_width",
+                                     min = 1L)
+   if (cell_pooling == "none") cell_pool_width <- 1L
    positiv <- cells[cells$Expected > 0, , drop = FALSE]
    estimation <- .m6_pool_cells(positiv, cell_pooling, cell_pool_width)
    n_params <- length(unique(estimation$Dev_year))
@@ -207,9 +227,7 @@ if (!exists("distribution_coverage", mode = "function")) {
    overdispersed <- !is.na(p_value) && dispersion > 1 && p_value < alpha_level
    size <- if (alpha > 0) 1 / alpha else Inf
    list(
-      cells = cells,
       estimation_cells = estimation,
-      n_cells = nrow(cells),
       n_cells_positive = nrow(positiv),
       n_estimation_cells = nrow(estimation),
       df = as.integer(df),
@@ -1190,5 +1208,947 @@ sicr_count_layer_calibration <- function(base,
          "Default-Aenderung; Beispieldaten, keine Kalibrierung auf",
          "Realbestaenden."
       )
+   )
+}
+
+# --- Kalibrierungs-/Diagnosebericht und synthetische Kalibrierung ---
+# sicr_count_calibration_diagnostic() vergleicht Varianten der
+# Ueberdispersionspruefung (dispersion_alpha), Zellbuendelung (cell_pooling,
+# cell_pool_width) und des alpha-Schaetzers (alpha_method) sowie die
+# Zaehlmethoden (deterministic, poisson, negbin, bootstrap) mit der
+# M3-Verteilungsabdeckung. data_origin muss ausdruecklich angegeben werden;
+# es wird kein Default geaendert.
+# sicr_m6_synthetic_calibration() kalibriert Ueberdispersionspruefung,
+# Zellbuendelung und alpha-Schaetzer auf synthetischen NB2-/Poisson-Daten mit
+# bekanntem alpha (Ablehnungsrate/Groesse, Bias/RMSE) und validiert die
+# praediktive Abdeckung (M3 distribution_coverage()) gegen die bekannte
+# Wahrheit.
+
+.m6_check_data_origin <- function(data_origin) {
+   if (is.null(data_origin) || !is.character(data_origin) ||
+       length(data_origin) != 1L || is.na(data_origin) ||
+       !(data_origin %in% c("synthetic", "example", "real"))) {
+      stop("data_origin muss ausdruecklich 'synthetic', 'example' oder 'real' sein.",
+           call. = FALSE)
+   }
+   data_origin
+}
+
+.m6_default_variants <- function() {
+   list(
+      baseline = list(alpha_method = "moments", cell_pooling = "none",
+                      cell_pool_width = 1L, dispersion_alpha = 0.05),
+      alpha_mle = list(alpha_method = "mle", cell_pooling = "none",
+                       cell_pool_width = 1L, dispersion_alpha = 0.05),
+      dispersion_alpha_0_10 = list(alpha_method = "moments",
+                                   cell_pooling = "none",
+                                   cell_pool_width = 1L,
+                                   dispersion_alpha = 0.10),
+      pooling_w2 = list(alpha_method = "moments",
+                        cell_pooling = "origin_cohort",
+                        cell_pool_width = 2L, dispersion_alpha = 0.05),
+      pooling_w3 = list(alpha_method = "moments",
+                        cell_pooling = "origin_cohort",
+                        cell_pool_width = 3L, dispersion_alpha = 0.05),
+      mle_pooling_w2 = list(alpha_method = "mle",
+                            cell_pooling = "origin_cohort",
+                            cell_pool_width = 2L, dispersion_alpha = 0.05)
+   )
+}
+
+.m6_normalise_variants <- function(variants) {
+   if (is.null(variants)) return(.m6_default_variants())
+   if (!is.list(variants) || !length(variants)) {
+      stop("variants muss eine nicht-leere benannte Liste sein.",
+           call. = FALSE)
+   }
+   if (is.null(names(variants)) || any(!nzchar(names(variants))) ||
+       anyDuplicated(names(variants))) {
+      stop("variants braucht eindeutige, nicht-leere Namen.", call. = FALSE)
+   }
+   out <- lapply(names(variants), function(nm) {
+      v <- variants[[nm]]
+      if (!is.list(v)) {
+         stop("Variante '", nm, "' muss eine Liste sein.", call. = FALSE)
+      }
+      unbekannt <- setdiff(names(v),
+                           c("alpha_method", "cell_pooling",
+                             "cell_pool_width", "dispersion_alpha"))
+      if (length(unbekannt)) {
+         stop("Unbekannte Felder in Variante '", nm, "': ",
+              paste(unbekannt, collapse = ", "), call. = FALSE)
+      }
+      am <- if (is.null(v$alpha_method)) "moments" else v$alpha_method
+      if (!is.character(am) || length(am) != 1L || is.na(am) ||
+          !(am %in% c("moments", "mle"))) {
+         stop("alpha_method in Variante '", nm,
+              "' muss 'moments' oder 'mle' sein.", call. = FALSE)
+      }
+      cp <- if (is.null(v$cell_pooling)) "none" else v$cell_pooling
+      if (!is.character(cp) || length(cp) != 1L || is.na(cp) ||
+          !(cp %in% c("none", "origin_cohort"))) {
+         stop("cell_pooling in Variante '", nm,
+              "' muss 'none' oder 'origin_cohort' sein.", call. = FALSE)
+      }
+      cw <- if (is.null(v$cell_pool_width)) 2L else v$cell_pool_width
+      cw <- .m6_int_scalar(cw, "cell_pool_width", min = 1L)
+      if (cp == "none") cw <- 1L
+      da <- if (is.null(v$dispersion_alpha)) 0.05 else v$dispersion_alpha
+      da <- .m6_num_scalar(da, "dispersion_alpha")
+      if (da <= 0 || da >= 1) {
+         stop("dispersion_alpha muss im Bereich (0, 1) liegen.",
+              call. = FALSE)
+      }
+      list(alpha_method = am, cell_pooling = cp,
+           cell_pool_width = cw, dispersion_alpha = da)
+   })
+   names(out) <- names(variants)
+   out
+}
+
+.m6_calibration_decision_template <- function(topic_evidence) {
+   vorlage <- list(
+      overdispersion_check = list(
+         list("Pearson-Ueberdispersionspruefung mit dispersion_alpha = 0.05 und die bestehende 'auto'-Regel als Default beibehalten; Schwellen je Bestand nur ueber diese Diagnose kalibrieren.", TRUE, FALSE),
+         list("Alternative dispersion_alpha (z. B. 0.10) als optionale Sensitivitaet je Bestand zulassen, Default 0.05 unveraendert; erst nach Realbestand-Validierung.", FALSE, FALSE),
+         list("Ueberdispersionsschwelle oder 'auto'-Regel global als Default aendern; erst nach Realbestand-Validierung und Owner-Freigabe.", FALSE, TRUE)
+      ),
+      cell_pooling = list(
+         list("Paperkonforme Zellbasis (cell_pooling = 'none', Breite 1) als Default beibehalten; Buendelung bleibt optionale Variante.", TRUE, FALSE),
+         list("Zellbuendelung (cell_pooling = 'origin_cohort' mit Breite) je Bestand ueber diese Diagnose waehlen, Default 'none' unveraendert; erst nach Realbestand-Validierung.", FALSE, FALSE),
+         list("Zellbuendelung global als Default setzen; erst nach Realbestand-Validierung und Owner-Freigabe.", FALSE, TRUE)
+      ),
+      alpha_estimator = list(
+         list("Momentenschaetzer (alpha_method = 'moments') als Default beibehalten; MLE bleibt optionale Variante.", TRUE, FALSE),
+         list("alpha-MLE (alpha_method = 'mle') je Bestand ueber diese Diagnose waehlen, Default 'moments' unveraendert; erst nach Realbestand-Validierung.", FALSE, FALSE),
+         list("alpha-MLE global als Default setzen; erst nach Realbestand-Validierung und Owner-Freigabe.", FALSE, TRUE)
+      ),
+      count_layer_method = list(
+         list("Paperkonforme deterministische Fassung als Standard beibehalten; Zaehlschicht (Poisson/NB2/Bootstrap) bleibt optionale, explizit gewaehlte Huelle.", TRUE, FALSE),
+         list("Zaehlmethode (Poisson, NB2 oder nichtparametrischer O/E-Bootstrap) je Bestand ueber diese Diagnose waehlen, Default unveraendert; erst nach Realbestand-Validierung.", FALSE, FALSE),
+         list("Zaehlschicht/'auto' global als Default setzen; erst nach Realbestand-Validierung und Owner-Freigabe.", FALSE, TRUE)
+      )
+   )
+   optionen <- c("A", "B", "C")
+   zeilen <- list()
+   for (topic in names(vorlage)) {
+      ev <- topic_evidence[topic_evidence$topic == topic, , drop = FALSE]
+      best_variant <- if (nrow(ev) == 1L) ev$best_variant[1L] else NA_character_
+      best_method <- if (nrow(ev) == 1L) ev$best_method[1L] else NA_character_
+      ev_status <- if (nrow(ev) == 1L) ev$evidence_status[1L] else NA_character_
+      for (j in seq_along(optionen)) {
+         eintrag <- vorlage[[topic]][[j]]
+         zeilen[[length(zeilen) + 1L]] <- data.frame(
+            topic = topic,
+            option = optionen[j],
+            recommendation = eintrag[[1L]],
+            recommended = isTRUE(eintrag[[2L]]),
+            default_change = isTRUE(eintrag[[3L]]),
+            requires_real_validation = optionen[j] != "A",
+            evidence_variant = best_variant,
+            evidence_method = best_method,
+            evidence_status = ev_status,
+            status = "owner_decision_required",
+            stringsAsFactors = FALSE
+         )
+      }
+   }
+   out <- do.call(rbind, zeilen)
+   rownames(out) <- NULL
+   out
+}
+
+sicr_count_calibration_diagnostic <- function(base,
+                                              valuation_year = NULL,
+                                              n = 5L,
+                                              seed = 12345L,
+                                              count_seed = NULL,
+                                              variants = NULL,
+                                              levels = c(0.5, 0.9, 0.95),
+                                              groups = c("origin_year",
+                                                         "dev_year"),
+                                              views = c("count", "gross"),
+                                              data_origin = NULL,
+                                              portfolio_label = NULL,
+                                              progress = FALSE) {
+   data_origin <- .m6_check_data_origin(data_origin)
+   if (is.null(portfolio_label)) {
+      portfolio_label <- switch(
+         data_origin,
+         example = "Beispielbestand (Repo-Vignette)",
+         synthetic = "Synthetischer Bestand",
+         real = "Realbestand"
+      )
+   }
+   if (!is.character(portfolio_label) || length(portfolio_label) != 1L ||
+       is.na(portfolio_label) || !nzchar(portfolio_label)) {
+      stop("portfolio_label muss eine nicht-leere Zeichenkette sein.",
+           call. = FALSE)
+   }
+   varianten <- .m6_normalise_variants(variants)
+   start_time <- Sys.time()
+   laeufe <- list()
+   coverage_liste <- list()
+   modell_liste <- list()
+   detail <- list()
+   for (nm in names(varianten)) {
+      v <- varianten[[nm]]
+      cal <- sicr_count_layer_calibration(
+         base,
+         valuation_year = valuation_year,
+         n = n,
+         seed = seed,
+         count_seed = count_seed,
+         dispersion_alpha = v$dispersion_alpha,
+         alpha_method = v$alpha_method,
+         cell_pooling = v$cell_pooling,
+         cell_pool_width = v$cell_pool_width,
+         levels = levels,
+         groups = groups,
+         views = views,
+         progress = progress
+      )
+      laeufe[[nm]] <- cal
+      coverage_liste[[nm]] <- cbind(
+         data.frame(variant = nm,
+                    alpha_method = v$alpha_method,
+                    cell_pooling = v$cell_pooling,
+                    cell_pool_width = v$cell_pool_width,
+                    dispersion_alpha = v$dispersion_alpha,
+                    stringsAsFactors = FALSE),
+         cal$coverage
+      )
+      o <- cal$count_model$overdispersion
+      modell_liste[[nm]] <- data.frame(
+         variant = nm,
+         alpha_method = v$alpha_method,
+         cell_pooling = v$cell_pooling,
+         cell_pool_width = v$cell_pool_width,
+         dispersion_alpha = v$dispersion_alpha,
+         n_cells = o$n_cells,
+         n_cells_positive = o$n_cells_positive,
+         n_estimation_cells = o$n_estimation_cells,
+         df = o$df,
+         chi2 = o$chi2,
+         dispersion = o$dispersion,
+         p_value = o$p_value,
+         overdispersed = o$overdispersed,
+         alpha_moments_raw = o$alpha_moments_raw,
+         alpha_moments = o$alpha_moments,
+         alpha_mle = o$alpha_mle,
+         alpha_raw = o$alpha_raw,
+         alpha = o$alpha,
+         negbin_size = o$size,
+         loglik_poisson = o$loglik_poisson,
+         loglik_mle = o$loglik_mle,
+         auto_method = cal$auto_method,
+         methods = paste(cal$methods, collapse = ";"),
+         bootstrap_n_cells = cal$count_model$bootstrap$n_cells,
+         bootstrap_ratio_mean = cal$count_model$bootstrap$ratio_mean,
+         bootstrap_ratio_sd = cal$count_model$bootstrap$ratio_sd,
+         stringsAsFactors = FALSE
+      )
+      detail[[nm]] <- cal$coverage_detail
+   }
+   coverage <- do.call(rbind, coverage_liste)
+   rownames(coverage) <- NULL
+   models <- do.call(rbind, modell_liste)
+   rownames(models) <- NULL
+
+   coverage_cols <- grep("^coverage_", names(coverage), value = TRUE)
+   erwartet <- as.numeric(gsub("_", ".",
+                               sub("^coverage_", "", coverage_cols))) / 100
+   score_rows <- function(z) {
+      cov_err <- if (length(coverage_cols)) {
+         mean(vapply(seq_along(coverage_cols), function(j) {
+            mean(abs(z[[coverage_cols[j]]] - erwartet[j]))
+         }, numeric(1L)))
+      } else {
+         NA_real_
+      }
+      pit_err <- mean(abs(z$pit_mean - 0.5))
+      data.frame(
+         n_rows = nrow(z),
+         coverage_error = cov_err,
+         pit_error = pit_err,
+         score = cov_err + pit_err,
+         mean_crps = mean(z$crps_mean),
+         stringsAsFactors = FALSE
+      )
+   }
+
+   ranking_list <- lapply(names(varianten), function(nm) {
+      v <- varianten[[nm]]
+      z <- coverage[coverage$variant == nm, , drop = FALSE]
+      cbind(
+         data.frame(variant = nm,
+                    alpha_method = v$alpha_method,
+                    cell_pooling = v$cell_pooling,
+                    cell_pool_width = v$cell_pool_width,
+                    dispersion_alpha = v$dispersion_alpha,
+                    stringsAsFactors = FALSE),
+         score_rows(z)
+      )
+   })
+   ranking <- do.call(rbind, ranking_list)
+   basis_name <- if ("baseline" %in% ranking$variant) {
+      "baseline"
+   } else {
+      ranking$variant[1L]
+   }
+   basis_score <- ranking$score[ranking$variant == basis_name][1L]
+   ranking$delta_score_vs_baseline <- ranking$score - basis_score
+   ranking$improves_baseline <- ifelse(
+      is.finite(ranking$delta_score_vs_baseline),
+      ranking$delta_score_vs_baseline < 0,
+      NA
+   )
+   ranking$rank <- rank(ranking$score, ties.method = "first")
+   ranking <- ranking[order(ranking$rank), , drop = FALSE]
+   rownames(ranking) <- NULL
+
+   method_liste <- list()
+   for (nm in names(varianten)) {
+      z <- coverage[coverage$variant == nm, , drop = FALSE]
+      for (m in unique(z$count_method)) {
+         for (v in unique(z$view)) {
+            sub <- z[z$count_method == m & z$view == v, , drop = FALSE]
+            if (!nrow(sub)) next
+            cov_err <- mean(vapply(seq_along(coverage_cols), function(j) {
+               mean(abs(sub[[coverage_cols[j]]] - erwartet[j]))
+            }, numeric(1L)))
+            pit_err <- mean(abs(sub$pit_mean - 0.5))
+            method_liste[[length(method_liste) + 1L]] <- data.frame(
+               variant = nm,
+               count_method = m,
+               view = v,
+               n_rows = nrow(sub),
+               coverage_error = cov_err,
+               pit_error = pit_err,
+               score = cov_err + pit_err,
+               mean_crps = mean(sub$crps_mean),
+               stringsAsFactors = FALSE
+            )
+         }
+      }
+   }
+   ranking_method <- do.call(rbind, method_liste)
+   rownames(ranking_method) <- NULL
+   ranking_method$rank <- ave(
+      ranking_method$score,
+      ranking_method$variant, ranking_method$view,
+      FUN = function(x) rank(x, ties.method = "first")
+   )
+   ranking_method$delta_score_vs_baseline_method <- NA_real_
+   for (nm in names(varianten)) {
+      for (v in unique(ranking_method$view)) {
+         idx <- which(ranking_method$variant == nm &
+                         ranking_method$view == v)
+         if (!length(idx)) next
+         det <- idx[ranking_method$count_method[idx] == "deterministic"]
+         if (!length(det)) det <- idx[ranking_method$count_method[idx] == "poisson"]
+         if (!length(det)) det <- idx[1L]
+         basis <- ranking_method$score[det[1L]]
+         ranking_method$delta_score_vs_baseline_method[idx] <-
+            ranking_method$score[idx] - basis
+      }
+   }
+
+   baseline_cfg <- varianten[[basis_name]]
+   variant_evidence <- function(topic) {
+      namen <- names(varianten)[vapply(names(varianten), function(nm) {
+         v <- varianten[[nm]]
+         if (nm == basis_name) return(FALSE)
+         if (topic == "overdispersion_check") {
+            return(!isTRUE(all.equal(v$dispersion_alpha,
+                                     baseline_cfg$dispersion_alpha)))
+         }
+         if (topic == "cell_pooling") {
+            return(v$cell_pooling != baseline_cfg$cell_pooling ||
+                      v$cell_pool_width != baseline_cfg$cell_pool_width)
+         }
+         if (topic == "alpha_estimator") {
+            return(v$alpha_method != baseline_cfg$alpha_method)
+         }
+         FALSE
+      }, logical(1L))]
+      if (!length(namen)) {
+         row <- data.frame(
+            n_variants = 0L,
+            best_variant = NA_character_,
+            best_score = NA_real_,
+            baseline_score = basis_score,
+            delta_score = NA_real_,
+            improves_baseline = NA,
+            best_mean_crps = NA_real_,
+            stringsAsFactors = FALSE
+         )
+      } else {
+         sub <- ranking[ranking$variant %in% namen, , drop = FALSE]
+         best <- sub[which.min(sub$score), , drop = FALSE]
+         delta <- best$score[1L] - basis_score
+         row <- data.frame(
+            n_variants = length(namen),
+            best_variant = best$variant[1L],
+            best_score = best$score[1L],
+            baseline_score = basis_score,
+            delta_score = delta,
+            improves_baseline = if (is.finite(delta)) delta < 0 else NA,
+            best_mean_crps = best$mean_crps[1L],
+            stringsAsFactors = FALSE
+         )
+      }
+      row
+   }
+
+   topic_defs <- list(
+      overdispersion_check = list(
+         current_default = paste(
+            "Pearson-Ueberdispersionspruefung, dispersion_alpha = 0.05,",
+            "'auto'-Regel (Poisson/NB2/deterministic)"
+         ),
+         method_based = FALSE
+      ),
+      cell_pooling = list(
+         current_default = paste(
+            "cell_pooling = 'none', cell_pool_width = 1",
+            "(keine Buendelung, paperkonform)"
+         ),
+         method_based = FALSE
+      ),
+      alpha_estimator = list(
+         current_default = "alpha_method = 'moments' (Momentenschaetzer)",
+         method_based = FALSE
+      ),
+      count_layer_method = list(
+         current_default = paste(
+            "sicr deterministisch (Standard), Zaehlschicht",
+            "(Poisson/NB2/nichtparametrischer O/E-Bootstrap) optional"
+         ),
+         method_based = TRUE
+      )
+   )
+
+   method_topic <- NULL
+   base_methods <- coverage[coverage$variant == basis_name, , drop = FALSE]
+   if (nrow(base_methods)) {
+      m_rows <- lapply(unique(base_methods$count_method), function(m) {
+         z <- base_methods[base_methods$count_method == m, , drop = FALSE]
+         cov_err <- mean(vapply(seq_along(coverage_cols), function(j) {
+            mean(abs(z[[coverage_cols[j]]] - erwartet[j]))
+         }, numeric(1L)))
+         pit_err <- mean(abs(z$pit_mean - 0.5))
+         data.frame(
+            count_method = m,
+            coverage_error = cov_err,
+            pit_error = pit_err,
+            score = cov_err + pit_err,
+            mean_crps = mean(z$crps_mean),
+            stringsAsFactors = FALSE
+         )
+      })
+      m_table <- do.call(rbind, m_rows)
+      m_table <- m_table[order(m_table$score), , drop = FALSE]
+      m_base <- m_table$score[m_table$count_method == "deterministic"][1L]
+      if (!is.finite(m_base)) {
+         m_base <- m_table$score[1L]
+      }
+      m_best <- m_table[1L, , drop = FALSE]
+      method_topic <- data.frame(
+         n_variants = 1L,
+         best_variant = basis_name,
+         best_method = m_best$count_method[1L],
+         best_score = m_best$score[1L],
+         baseline_score = m_base,
+         delta_score = m_best$score[1L] - m_base,
+         improves_baseline = if (is.finite(m_best$score[1L] - m_base)) {
+            (m_best$score[1L] - m_base) < 0
+         } else {
+            NA
+         },
+         best_mean_crps = m_best$mean_crps[1L],
+         stringsAsFactors = FALSE
+      )
+   }
+
+   calibration_status <- if (data_origin == "real") {
+      "diagnose_realbestand"
+   } else {
+      "illustrativ"
+   }
+   topic_rows <- lapply(names(topic_defs), function(topic) {
+      def <- topic_defs[[topic]]
+      if (isTRUE(def$method_based)) {
+         if (is.null(method_topic)) {
+            ev <- data.frame(
+               n_variants = 0L, best_variant = NA_character_,
+               best_method = NA_character_, best_score = NA_real_,
+               baseline_score = NA_real_, delta_score = NA_real_,
+               improves_baseline = NA, best_mean_crps = NA_real_,
+               stringsAsFactors = FALSE
+            )
+         } else {
+            ev <- method_topic
+         }
+      } else {
+         ev <- variant_evidence(topic)
+         ev$best_method <- NA_character_
+         ev <- ev[, c("n_variants", "best_variant", "best_method",
+                      "best_score", "baseline_score", "delta_score",
+                      "improves_baseline", "best_mean_crps")]
+      }
+      cbind(
+         data.frame(topic = topic,
+                    current_default = def$current_default,
+                    evidence_status = calibration_status,
+                    stringsAsFactors = FALSE),
+         ev
+      )
+   })
+   topic_evidence <- do.call(rbind, topic_rows)
+   rownames(topic_evidence) <- NULL
+
+   recommendation <- lapply(names(topic_defs), function(topic) {
+      def <- topic_defs[[topic]]
+      ev <- topic_evidence[topic_evidence$topic == topic, , drop = FALSE]
+      empfehlung <- if (data_origin == "real") {
+         "Paperkonforme Defaults beibehalten; beste Variante/Methode als Kandidat fuer die Owner-Entscheidung pruefen, keine automatische Uebernahme."
+      } else {
+         "Paperkonforme Defaults beibehalten; Diagnose auf Beispiel-/synthetischen Daten ist nur illustrativ, keine Default-Aenderung."
+      }
+      data.frame(
+         topic = topic,
+         current_default = def$current_default,
+         best_variant = ev$best_variant[1L],
+         best_method = ev$best_method[1L],
+         delta_score_vs_baseline = ev$delta_score[1L],
+         recommendation = empfehlung,
+         default_change = FALSE,
+         decision_status = "owner_decision_required",
+         calibration_status = calibration_status,
+         data_origin = data_origin,
+         portfolio_label = portfolio_label,
+         stringsAsFactors = FALSE
+      )
+   })
+   recommendation <- do.call(rbind, recommendation)
+   rownames(recommendation) <- NULL
+   decision_template <- .m6_calibration_decision_template(topic_evidence)
+
+   limitation <- if (data_origin == "real") {
+      paste(
+         "Diagnose auf dem uebergebenen Realbestand; Gueltigkeit haengt von",
+         "Zellanzahl, beobachteter Ueberdispersion, Exposure und",
+         "Modellannahmen ab. Die Empfehlung ist eine Entscheidungsvorlage an",
+         "den Owner und aendert keinen Default."
+      )
+   } else {
+      paste(
+         "Beispiel-/synthetische Daten aus dem Repository, keine Kalibrierung",
+         "auf Realbestaenden; Ranking, Themenbelege und Empfehlung sind nur",
+         "illustrativ und aendern keinen Default."
+      )
+   }
+   dispersion_note <- paste(
+      "Auf den Beispieldaten ist die Ueberdispersion nicht signifikant",
+      "(alpha = 0), daher wird NB2 dort nicht automatisch gewaehlt; Groesse",
+      "und Power der Ueberdispersionspruefung sowie Bias/RMSE der",
+      "alpha-Schaetzer kalibriert sicr_m6_synthetic_calibration() auf",
+      "synthetischen NB2-/Poisson-Daten mit bekanntem alpha."
+   )
+   bootstrap_note <- paste(
+      "Der nichtparametrische multiplikative O/E-Bootstrap ist eine explizite",
+      "Alternative und aendert die 'auto'-Wahl nicht; seine Abdeckung wird",
+      "wie die der parametrischen Zaehlschicht mit der M3-Verteilung",
+      "verglichen, nicht mit einer Default-Uebernahme."
+   )
+   limitations <- c(limitation, dispersion_note, bootstrap_note)
+
+   erster <- laeufe[[1L]]
+   metadata <- list(
+      data_origin = data_origin,
+      portfolio_label = portfolio_label,
+      valuation_year = erster$valuation_year,
+      backtest_year = erster$backtest_year,
+      n = erster$n,
+      seed = erster$seed,
+      seed_range = erster$seed_range,
+      count_seed = erster$count_seed,
+      levels = erster$levels,
+      groups = erster$groups,
+      views = erster$views,
+      variants = names(varianten),
+      n_variants = length(varianten),
+      calibration_status = calibration_status,
+      default_changed = FALSE,
+      note = paste(
+         "M6-Kalibrierungs-/Diagnosebericht; Empfehlung ist eine",
+         "Entscheidungsvorlage an den Owner, keine Default-Aenderung.",
+         "Ranking-Score = coverage_error + pit_error (illustrativ)."
+      )
+   )
+
+   list(
+      coverage = coverage,
+      coverage_detail = detail,
+      ranking = ranking,
+      ranking_method = ranking_method,
+      models = models,
+      topic_evidence = topic_evidence,
+      recommendation = recommendation,
+      decision_template = decision_template,
+      recommended_variant = ranking$variant[1L],
+      limitations = limitations,
+      metadata = metadata,
+      calibrations = laeufe,
+      data_origin = data_origin,
+      portfolio_label = portfolio_label,
+      valuation_year = erster$valuation_year,
+      backtest_year = erster$backtest_year,
+      n = erster$n,
+      seed = erster$seed,
+      seed_range = erster$seed_range,
+      count_seed = erster$count_seed,
+      variants = varianten,
+      elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
+                                             units = "secs"))
+   )
+}
+
+sicr_m6_synthetic_calibration <- function(alpha_values = c(0, 0.05, 0.1, 0.2),
+                                          n_sim = 100L,
+                                          n_orig = 6L,
+                                          n_dev = 4L,
+                                          exposure = 1000,
+                                          factors = NULL,
+                                          dispersion_levels = c(0.05, 0.10),
+                                          cell_pool_widths = c(1L, 2L, 3L),
+                                          alpha_methods = c("moments", "mle"),
+                                          levels = c(0.5, 0.9, 0.95),
+                                          n_predict = 100L,
+                                          seed = 12345L) {
+   if (!is.numeric(alpha_values) || !length(alpha_values) ||
+       anyNA(alpha_values) || any(!is.finite(alpha_values)) ||
+       any(alpha_values < 0)) {
+      stop("alpha_values muss nichtnegative endliche Zahlen enthalten.",
+           call. = FALSE)
+   }
+   alpha_values <- as.numeric(alpha_values)
+   if (anyDuplicated(alpha_values)) {
+      stop("alpha_values enthaelt Duplikate.", call. = FALSE)
+   }
+   n_sim <- .m6_int_scalar(n_sim, "n_sim", min = 1L)
+   n_orig <- .m6_int_scalar(n_orig, "n_orig", min = 2L)
+   n_dev <- .m6_int_scalar(n_dev, "n_dev", min = 2L)
+   exposure <- .m6_num_scalar(exposure, "exposure")
+   if (exposure <= 0) {
+      stop("exposure muss positiv sein.", call. = FALSE)
+   }
+   if (is.null(factors)) {
+      factors <- seq(0.5, 1.5, length.out = n_dev)
+   }
+   if (!is.numeric(factors) || length(factors) != n_dev || anyNA(factors) ||
+       any(!is.finite(factors)) || any(factors <= 0)) {
+      stop("factors braucht ", n_dev,
+           " positive endliche Werte (einer je Abwicklungsjahr).",
+           call. = FALSE)
+   }
+   factors <- as.numeric(factors)
+   if (!is.numeric(dispersion_levels) || !length(dispersion_levels) ||
+       anyNA(dispersion_levels) || any(!is.finite(dispersion_levels)) ||
+       any(dispersion_levels <= 0 | dispersion_levels >= 1)) {
+      stop("dispersion_levels muss Werte strikt zwischen 0 und 1 enthalten.",
+           call. = FALSE)
+   }
+   dispersion_levels <- as.numeric(dispersion_levels)
+   if (anyDuplicated(dispersion_levels)) {
+      stop("dispersion_levels enthaelt Duplikate.", call. = FALSE)
+   }
+   if (!is.numeric(cell_pool_widths) || !length(cell_pool_widths) ||
+       anyNA(cell_pool_widths) || any(!is.finite(cell_pool_widths)) ||
+       any(cell_pool_widths != floor(cell_pool_widths)) ||
+       any(cell_pool_widths < 1)) {
+      stop("cell_pool_widths muss mindestens eine positive ganze Zahl enthalten.",
+           call. = FALSE)
+   }
+   cell_pool_widths <- as.integer(cell_pool_widths)
+   if (anyDuplicated(cell_pool_widths)) {
+      stop("cell_pool_widths enthaelt Duplikate.", call. = FALSE)
+   }
+   if (!is.character(alpha_methods) || !length(alpha_methods) ||
+       anyNA(alpha_methods) || anyDuplicated(alpha_methods) ||
+       !all(alpha_methods %in% c("moments", "mle"))) {
+      stop("alpha_methods darf nur moments und/oder mle enthalten.",
+           call. = FALSE)
+   }
+   if (!is.numeric(levels) || !length(levels) || anyNA(levels) ||
+       any(!is.finite(levels)) || any(levels <= 0 | levels >= 1)) {
+      stop("levels muss Werte strikt zwischen 0 und 1 enthalten.",
+           call. = FALSE)
+   }
+   levels <- as.numeric(levels)
+   n_predict <- .m6_int_scalar(n_predict, "n_predict", min = 1L)
+   if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
+       !is.finite(seed)) {
+      stop("seed muss eine endliche Zahl sein.", call. = FALSE)
+   }
+   seed <- as.integer(seed)
+
+   had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+   old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
+                                 inherits = FALSE) else NULL
+   on.exit({
+      if (had_seed) {
+         assign(".Random.seed", old_seed, envir = .GlobalEnv)
+      } else if (exists(".Random.seed", envir = .GlobalEnv,
+                        inherits = FALSE)) {
+         rm(".Random.seed", envir = .GlobalEnv)
+      }
+   }, add = TRUE)
+   set.seed(seed)
+
+   start_time <- Sys.time()
+   n_cells <- n_orig * n_dev
+   mu_mat <- matrix(exposure * rep(factors, each = n_orig),
+                    nrow = n_orig, ncol = n_dev)
+   mu_vec <- as.vector(mu_mat)
+   cells_frame <- data.frame(
+      Origin_year = rep(seq_len(n_orig), times = n_dev),
+      Dev_year = rep(seq_len(n_dev), each = n_orig),
+      Expected = mu_vec,
+      stringsAsFactors = FALSE
+   )
+   width_labels <- ifelse(cell_pool_widths == 1L, "none", "origin_cohort")
+
+   ueber_liste <- list()
+   alpha_liste <- list()
+   m3_liste <- list()
+
+   for (a_idx in seq_along(alpha_values)) {
+      alpha_true <- alpha_values[a_idx]
+      n_w <- length(cell_pool_widths)
+      n_m <- length(alpha_methods)
+      n_l <- length(dispersion_levels)
+      raw_arr <- array(NA_real_, c(n_sim, n_w, n_m))
+      alpha_arr <- array(NA_real_, c(n_sim, n_w, n_m))
+      rejection_arr <- array(FALSE, c(n_sim, n_w, n_l))
+      dispersion_arr <- matrix(NA_real_, n_sim, n_w)
+      p_arr <- matrix(NA_real_, n_sim, n_w)
+      est_cells <- rep(NA_integer_, n_w)
+
+      for (s in seq_len(n_sim)) {
+         y <- if (alpha_true > 0) {
+            stats::rnbinom(n_cells, mu = mu_vec, size = 1 / alpha_true)
+         } else {
+            stats::rpois(n_cells, lambda = mu_vec)
+         }
+         # Wie in ibnr_count_model() wird der Abwicklungsjahresfaktor aus
+         # den historischen Zellen geschaetzt (hier je Abwicklungsjahr das
+         # mittlere beobachtete Niveau); die Pearson-Statistik nutzt diese
+         # gefittete Erwartung, nicht den bekannten DGP-Parameter.
+         obs_mat <- matrix(as.integer(y), nrow = n_orig, ncol = n_dev)
+         fit_mean <- colMeans(obs_mat)
+         cells <- cells_frame
+         cells$Expected <- rep(fit_mean, each = n_orig)
+         cells$Observed <- as.integer(y)
+         for (w in seq_len(n_w)) {
+            st <- .m6_dispersion_stats(
+               cells = cells,
+               alpha_level = dispersion_levels[1L],
+               alpha_method = "moments",
+               cell_pooling = width_labels[w],
+               cell_pool_width = cell_pool_widths[w]
+            )
+            dispersion_arr[s, w] <- st$dispersion
+            p_arr[s, w] <- st$p_value
+            est_cells[w] <- st$n_estimation_cells
+            for (l in seq_len(n_l)) {
+               rejection_arr[s, w, l] <- is.finite(st$p_value) &&
+                  st$dispersion > 1 &&
+                  st$p_value < dispersion_levels[l]
+            }
+            for (m in seq_len(n_m)) {
+               if (alpha_methods[m] == "mle") {
+                  raw <- st$alpha_mle
+                  val <- max(0, raw)
+               } else {
+                  raw <- st$alpha_moments_raw
+                  val <- st$alpha_moments
+               }
+               raw_arr[s, w, m] <- raw
+               alpha_arr[s, w, m] <- val
+            }
+         }
+      }
+      for (w in seq_len(n_w)) {
+         for (l in seq_len(n_l)) {
+            ueber_liste[[length(ueber_liste) + 1L]] <- data.frame(
+               alpha_true = alpha_true,
+               truth = if (alpha_true == 0) "poisson" else "nb2",
+               cell_pooling = width_labels[w],
+               cell_pool_width = cell_pool_widths[w],
+               dispersion_level = dispersion_levels[l],
+               type = if (alpha_true == 0) "size" else "power",
+               n_sim = n_sim,
+               n_estimation_cells = est_cells[w],
+               dispersion_mean = mean(dispersion_arr[, w], na.rm = TRUE),
+               dispersion_sd = stats::sd(dispersion_arr[, w], na.rm = TRUE),
+               p_value_mean = mean(p_arr[, w], na.rm = TRUE),
+               n_rejected = sum(rejection_arr[, w, l], na.rm = TRUE),
+               rejection_rate = mean(rejection_arr[, w, l], na.rm = TRUE),
+               stringsAsFactors = FALSE
+            )
+         }
+         for (m in seq_len(n_m)) {
+            raw <- raw_arr[, w, m]
+            val <- alpha_arr[, w, m]
+            alpha_liste[[length(alpha_liste) + 1L]] <- data.frame(
+               alpha_true = alpha_true,
+               truth = if (alpha_true == 0) "poisson" else "nb2",
+               cell_pooling = width_labels[w],
+               cell_pool_width = cell_pool_widths[w],
+               alpha_method = alpha_methods[m],
+               n_sim = n_sim,
+               alpha_raw_mean = mean(raw),
+               alpha_raw_bias = mean(raw - alpha_true),
+               alpha_raw_rmse = sqrt(mean((raw - alpha_true)^2)),
+               alpha_mean = mean(val),
+               alpha_sd = stats::sd(val),
+               alpha_bias = mean(val - alpha_true),
+               alpha_rmse = sqrt(mean((val - alpha_true)^2)),
+               zero_share = mean(val == 0),
+               stringsAsFactors = FALSE
+            )
+         }
+      }
+
+      # M3-Verteilungsabdeckung gegen bekannte Wahrheit (ein zukuenftiges
+      # Zellbild je Replikation mit NB2-/Poisson-Wahrheit).
+      rows <- n_sim * n_cells
+      cell_ids <- paste0("R", rep(seq_len(n_sim), each = n_cells),
+                         "_C", rep(seq_len(n_cells), times = n_sim))
+      mu_rep <- rep(mu_vec, times = n_sim)
+      actual <- matrix(
+         if (alpha_true > 0) {
+            stats::rnbinom(rows, mu = mu_rep, size = 1 / alpha_true)
+         } else {
+            stats::rpois(rows, lambda = mu_rep)
+         },
+         ncol = 1L,
+         dimnames = list(cell_ids, "1")
+      )
+      meta <- data.frame(
+         Claim_id = cell_ids,
+         Origin_year = rep(cells_frame$Origin_year, times = n_sim),
+         Exit_reserve_class = rep(NA_integer_, rows),
+         Large_since = rep(cells_frame$Dev_year, times = n_sim),
+         Dev_year_of_growing_large =
+            rep(cells_frame$Dev_year, times = n_sim),
+         stringsAsFactors = FALSE
+      )
+      modell_defs <- list(list(model = "poisson",
+                               alpha_method = NA_character_,
+                               cell_pooling = "none",
+                               cell_pool_width = 1L,
+                               alpha_vec = rep(0, n_sim)))
+      for (w in seq_len(n_w)) {
+         for (m in seq_len(n_m)) {
+            modell_defs[[length(modell_defs) + 1L]] <- list(
+               model = "negbin",
+               alpha_method = alpha_methods[m],
+               cell_pooling = width_labels[w],
+               cell_pool_width = cell_pool_widths[w],
+               alpha_vec = alpha_arr[, w, m]
+            )
+         }
+      }
+      for (md in modell_defs) {
+         alpha_hat <- rep(md$alpha_vec, each = n_cells)
+         alpha_draw <- rep(alpha_hat, times = n_predict)
+         mu_draw <- rep(mu_rep, times = n_predict)
+         draw <- stats::rpois(length(mu_draw), lambda = mu_draw)
+         pos <- alpha_draw > 0
+         if (any(pos)) {
+            draw[pos] <- stats::rnbinom(
+               sum(pos), mu = mu_draw[pos], size = 1 / alpha_draw[pos]
+            )
+         }
+         pred <- matrix(draw, nrow = rows, ncol = n_predict)
+         sim <- array(
+            as.vector(pred),
+            dim = c(rows, 1L, n_predict),
+            dimnames = list(cell_ids, "1",
+                            paste0("predict_", seq_len(n_predict)))
+         )
+         attr(sim, "large_claims_list") <- meta
+         cov <- distribution_coverage(
+            sim, actual, levels = levels, groups = "origin_year",
+            include_overall = TRUE
+         )
+         gesamt <- cov[cov$group == "overall" & cov$level == "all", ,
+                       drop = FALSE]
+         if (nrow(gesamt) != 1L) {
+            stop("Overall-Zeile der synthetischen Abdeckung fehlt.",
+                 call. = FALSE)
+         }
+         zeile <- gesamt[, setdiff(names(gesamt), c("group", "level")),
+                         drop = FALSE]
+         rownames(zeile) <- NULL
+         m3_liste[[length(m3_liste) + 1L]] <- cbind(
+            data.frame(
+               alpha_true = alpha_true,
+               truth = if (alpha_true == 0) "poisson" else "nb2",
+               model = md$model,
+               alpha_method = md$alpha_method,
+               cell_pooling = md$cell_pooling,
+               cell_pool_width = md$cell_pool_width,
+               n_sim = n_sim,
+               n_cells_per_sim = n_cells,
+               n_predict = n_predict,
+               alpha_hat_mean = mean(alpha_hat),
+               stringsAsFactors = FALSE
+            ),
+            zeile
+         )
+      }
+   }
+   overdispersion <- do.call(rbind, ueber_liste)
+   rownames(overdispersion) <- NULL
+   alpha_estimates <- do.call(rbind, alpha_liste)
+   rownames(alpha_estimates) <- NULL
+   m3_coverage <- do.call(rbind, m3_liste)
+   rownames(m3_coverage) <- NULL
+
+   metadata <- list(
+      data_origin = "synthetic",
+      alpha_values = alpha_values,
+      n_sim = n_sim,
+      n_orig = n_orig,
+      n_dev = n_dev,
+      n_cells = n_cells,
+      exposure = exposure,
+      factors = factors,
+      dispersion_levels = dispersion_levels,
+      cell_pool_widths = cell_pool_widths,
+      alpha_methods = alpha_methods,
+      levels = levels,
+      n_predict = n_predict,
+      seed = seed,
+      calibration_status = "illustrativ",
+      default_changed = FALSE,
+      note = paste(
+         "Synthetische NB2-/Poisson-Kalibrierung mit bekanntem alpha;",
+         "Groesse/Power der Ueberdispersionspruefung, Bias/RMSE der",
+         "alpha-Schaetzer und M3-Abdeckung gegen die bekannte Wahrheit.",
+         "Keine Kalibrierung auf Realbestaenden, keine Default-Aenderung."
+      )
+   )
+   list(
+      overdispersion = overdispersion,
+      alpha_estimates = alpha_estimates,
+      m3_coverage = m3_coverage,
+      metadata = metadata,
+      elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
+                                             units = "secs"))
    )
 }

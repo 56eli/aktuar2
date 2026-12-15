@@ -18,7 +18,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`), über den optionalen `backtest`-Block auch im Standardbericht maschinenlesbar; offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2 + adaptive Schwellen + 3.2.7-Schätzung):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`), Mindestpoolgröße (`min_pool_size`) oder adaptiver Schwelle aus der beobachteten Streuung (`adaptive_target_rel_se`, `adaptive_max_pool_size`, `adaptive_pool_threshold()`) bündeln; ebenso dünne Pretail-/Nachlaufklassen fest oder adaptiv bündeln, Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; feste und adaptive Varianten mit der M3-Verteilungsabdeckung validieren/kalibrieren (`sicr_pool_threshold_calibration()`, `distribution_coverage()`); gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); Alt-Schäden-Ausschluss als Entscheidungsvorlage (`M4_AltSchaeden.md`); offen: Schwellen und Schätzer auf Realbeständen prüfen | `M4.R`, `M4_AltSchaeden.md` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe + Kalibrierungsdiagnose mit Entscheidungsvorlage umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung (auch über mehrere Ist-Horizonte) und führt das historische Ultimate-Backtesting mit; `sicr_tail_calibration_diagnostic()` liefert Ranking, Themenbelege, Empfehlung und Entscheidungsvorlage (`M5_Entscheidung.md`), auf Beispieldaten gemessen mit dokumentierter Grenze; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: reale Bestände und Default-Entscheidungen des Owners | `M5.R`, `M5_Entscheidung.md` |
-| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; offen: Kalibrierung auf Realbeständen | `M6.R` |
+| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung + Kalibrierungsdiagnose umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; `sicr_count_calibration_diagnostic()` vergleicht Varianten von Überdispersionsschwelle, Zellbündelung und `alpha`-Schätzer samt Zählmethoden mit M3-Abdeckung und liefert Empfehlung/Entscheidungsvorlage (`M6_Kalibrierung.md`); `sicr_m6_synthetic_calibration()` kalibriert Größe/Power der Überdispersionsprüfung, Bias/RMSE der `alpha`-Schätzer und M3-Abdeckung gegen bekannte NB2-/Poisson-Wahrheit; Defaults unverändert; offen: Kalibrierung auf Realbeständen | `M6.R`, `M6_Kalibrierung.md` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
 
@@ -1478,6 +1478,48 @@ unverändert und die deterministische Erwartung bleibt Vergleichsfall:
   `auto_method`, `count_model`, `methods`, `views`, `levels`, `groups`, `note`
   und Laufzeit. Die Zählmethoden werden über denselben `seed`/`count_seed`
   gekoppelt; Defaults von Zählschicht und `sicr()` bleiben unverändert.
+- **`sicr_count_calibration_diagnostic(base, valuation_year = NULL, n = 5L,
+  seed = 12345L, count_seed = NULL, variants = NULL,
+  levels = c(0.5, 0.9, 0.95), groups = c("origin_year", "dev_year"),
+  views = c("count", "gross"), data_origin = NULL,
+  portfolio_label = NULL, progress = FALSE)`** führt
+  `sicr_count_layer_calibration()` für ein Variantenraster aus
+  `alpha_method`, `cell_pooling`, `cell_pool_width` und `dispersion_alpha`
+  aus (Default sechs Varianten: Baseline `moments`/`none`/1/0,05,
+  `alpha_mle`, `dispersion_alpha_0_10`, `pooling_w2`, `pooling_w3`,
+  `mle_pooling_w2`) und ordnet die M3-Abdeckung als Diagnosebericht ein.
+  **`data_origin` muss ausdrücklich `"synthetic"`, `"example"` oder
+  `"real"` sein**, `portfolio_label` ist optional. `"negbin"` erscheint in
+  einer Variante nur bei positivem `alpha`; der nichtparametrische
+  O/E-Bootstrap wird wie die übrigen Methoden validiert, ändert aber die
+  `"auto"`-Wahl nicht. Zurückgegeben werden `coverage`/`coverage_detail`,
+  `ranking` und `ranking_method` (illustrativer Score
+  `coverage_error + pit_error`, `mean_crps`, `delta_score_vs_baseline`),
+  `models` (Dispersion, p-Wert, `alpha`-Momente/MLE, `"auto"`-Methode,
+  Bootstrap-Zellen), `topic_evidence` und `recommendation` für
+  `overdispersion_check`, `cell_pooling`, `alpha_estimator` und
+  `count_layer_method`, `decision_template` mit Optionen A/B/C
+  (`status = "owner_decision_required"`, Default-Wirkung nur bei C),
+  `limitations`, `metadata` (`default_changed = FALSE`,
+  `calibration_status = "illustrativ"` bzw. `"diagnose_realbestand"`) und
+  die vollständigen Kalibrierungsläufe in `calibrations`.
+- **`sicr_m6_synthetic_calibration(alpha_values = c(0, 0.05, 0.1, 0.2),
+  n_sim = 100L, n_orig = 6L, n_dev = 4L, exposure = 1000,
+  factors = NULL, dispersion_levels = c(0.05, 0.10),
+  cell_pool_widths = c(1L, 2L, 3L),
+  alpha_methods = c("moments", "mle"), levels = c(0.5, 0.9, 0.95),
+  n_predict = 100L, seed = 12345L)`** kalibriert die Zählschicht auf
+  synthetischen NB2-/Poisson-Daten mit bekanntem `alpha`: je Simulation
+  werden Zellen (`n_orig × n_dev`) mit Erwartung `exposure * factors[dev]`
+  gezogen, der Abwicklungsjahresfaktor wie in `ibnr_count_model()` aus den
+  historischen Zellen geschätzt und die Pearson-Statistik sowie die
+  `alpha`-Schätzer berechnet. `overdispersion` enthält Größe/Power je
+  `alpha`-Wahrheit, `dispersion_level` und Zellbündelung; `alpha_estimates`
+  enthält Bias, RMSE und Nullanteil je Schätzer/Bündelung;
+  `m3_coverage` wertet die prädiktive Verteilung von Poisson und NB2 mit
+  den geschätzten `alpha`-Werten über `distribution_coverage()` gegen eine
+  bekannte NB2-/Poisson-Wahrheit aus. Reproduzierbar über `seed`, stellt
+  den Sitzungs-Zufallsseed wieder her; keine Default-Änderung.
 
 Beispiel aus der Repo-Wurzel:
 
@@ -1628,11 +1670,15 @@ Tabellen stehen unter `ergebnisse/methode_m6_model_{minimal,full,vignette}.csv`,
 Die optionalen Varianten `alpha_method = "mle"`, `cell_pooling = "origin_cohort"` und der
 multiplikative O/E-Bootstrap (`method = "bootstrap"`) sind umgesetzt und auf Beispieldaten und
 Vignette verglichen; die Validierung mit M3 (Intervallüberdeckung, PIT/CRPS der Zählschicht)
-ist in `sicr_count_layer_calibration()` umgesetzt. Offen bleiben die Kalibrierung von
-Überdispersionsprüfung, Zellbündelung, `alpha`-Schätzer und Bootstrap auf Realbeständen sowie
-die Kalibrierung der Validierung auf Realbeständen. Die Zählschicht bleibt eine optionale Hülle
-um unverändertes `sicr`; die hohen Befunde (insbesondere C-F03 in `sicr` selbst und C-F05 zum
-letzten beobachtbaren Abwicklungsjahr) sind damit nicht behoben.
+ist in `sicr_count_layer_calibration()` umgesetzt. Die Kalibrierungsdiagnose
+(`sicr_count_calibration_diagnostic()`, `skripte/methode_m6_kalibrierung.R`) und die
+synthetische Kalibrierung (`sicr_m6_synthetic_calibration()`) dokumentieren
+Überdispersionsprüfung, Zellbündelung, `alpha`-Schätzer und Bootstrap mit M3-Abdeckung; die
+Empfehlung/Entscheidungsvorlage steht in [`M6_Kalibrierung.md`](M6_Kalibrierung.md). Offen
+bleiben die Kalibrierung auf Realbeständen und Default-Entscheidungen des Owners. Die
+Zählschicht bleibt eine optionale Hülle um unverändertes `sicr`; die hohen Befunde
+(insbesondere C-F03 in `sicr` selbst und C-F05 zum letzten beobachtbaren Abwicklungsjahr) sind
+damit nicht behoben.
 
 ### Validierung der Zählschicht mit M3
 
@@ -1675,6 +1721,53 @@ Zufallsstreuung der Zählschicht trifft die 7 Ist-Schäden besser als die feste 
 Anzahl 10. Das sind Illustrationswerte auf kleinen Beispieldaten, keine Kalibrierung auf
 Realbeständen. Die vollständigen Tabellen (Overall, Gruppen nach `origin_year`/`dev_year`,
 Zellen) stehen unter `ergebnisse/methode_m6_backtest_{coverage,groups,cells}_{minimal,full}.csv`.
+
+### Kalibrierung von Überdispersion, Zellbündelung, `alpha`-Schätzer und Bootstrap
+
+Aufruf aus der Repo-Wurzel (R 4.3.3, `sicr` 1.1.1, 2026-12-15 UTC; Bewertung 2022, Ist 2023,
+Realisationsseeds `12345 .. 12345 + n - 1`, Zählseed `112345`, `data_origin = "example"`,
+synthetische Kalibrierung `n_sim = 50` je `alpha`, `6 × 4` Zellen, `n_predict = 100`, Seed
+12345):
+
+```sh
+Rscript skripte/methode_m6_kalibrierung.R minimal 2
+Rscript skripte/methode_m6_kalibrierung.R full 2
+```
+
+`sicr_count_calibration_diagnostic()` vergleicht auf den Beispieldaten sechs Varianten
+(`baseline`, `alpha_mle`, `dispersion_alpha_0_10`, `pooling_w2`, `pooling_w3`,
+`mle_pooling_w2`) mit der M3-Abdeckung und liefert `ranking`, `ranking_method`, `models`,
+`topic_evidence`, `recommendation` und `decision_template` (Option A jeweils paperkonformer
+Default; keine Default-Änderung). Auf beiden Beispieldaten ist die Überdispersion in allen
+Varianten nicht signifikant (`minimal`: Dispersion 1,0184, p = 0,4366; `full`: 1,0213,
+p = 0,4184; `alpha = 0`), deshalb sind die M3-Abdeckungskennzahlen über die Varianten
+identisch. Im `full`-Beispiel erzeugt nur `pooling_w3` einen positiven `alpha`-Wert (Momente
+0,0182, MLE 0,0133, `auto` bleibt wegen p = 0,2203 bei Poisson) und verschlechtert den
+illustrativen Score von 0,3333 auf 0,3472 (Δ +0,0139). Baseline-Abdeckung 50/90/95 % im
+`full`-Beispiel (`n = 2`, 15 aktive Zellen, 7 Ist-Schäden): deterministisch Anzahl
+0,733/0,733/0,733 und brutto 0,667/0,733/0,733, Poisson 0,467/0,467/0,467 bzw.
+0,667/0,667/0,667, Bootstrap 0,400/0,400/0,400 bzw. 0,467/0,467/0,467; PIT 0,367–0,500,
+CRPS brutto rund 23,8 / 37,2 / 28,6 Tsd.
+
+Die synthetische Kalibrierung trennt Größe/Power, `alpha`-Güte und M3-Abdeckung gegen bekannte
+Wahrheit (50 Simulationen je `alpha`; Auszug):
+
+| `alpha` wahr | Zellbreite | Dispersion Ø | Ablehnung bei 0,05 | `alpha` Momente Bias / RMSE | `alpha` MLE Bias / RMSE | M3-Abdeckung 50/90/95 % (Poisson / NB2 Momente) |
+|---:|---:|---:|---:|---:|---:|---|
+| 0,00 | 1 | 1,051 | 0,04 | 0,0001 / 0,0001 | 0,0001 / 0,0001 | 0,503/0,907/0,948 · 0,523/0,914/0,953 |
+| 0,00 | 2 | 1,097 | 0,00 | 0,0000 / 0,0001 | 0,0000 / 0,0000 | 0,503/0,907/0,948 · 0,508/0,907/0,942 |
+| 0,20 | 1 | 181,31 | 1,00 | −0,0502 / 0,0743 | −0,0324 / 0,0574 | 0,038/0,090/0,107 · 0,420/0,814/0,862 |
+| 0,20 | 2 | 199,17 | 1,00 | −0,1346 / 0,1401 | −0,1282 / 0,1340 | 0,038/0,090/0,107 · 0,276/0,585/0,650 |
+
+Die Prüfung hält ihr Niveau unter Poisson-Wahrheit nahe `dispersion_level` (Ablehnung
+0,00–0,06 bei 0,05; 0,08–0,14 bei 0,10) und hat bei `alpha >= 0,05` Power 1,00. Zellbündelung
+dämpft `alpha` systematisch (bei `alpha = 0,20` Momente-Bias −0,135 bei Breite 2, −0,167 bei Breite 3; MLE −0,128 bzw. −0,168);
+Poisson unterdeckt bei NB2-Wahrheit (95 %-Abdeckung 0,107), ungepooltes NB2 stellt die
+Abdeckung weitgehend wieder her (0,862–0,883, CRPS rund 252), gebündeltes NB2 unterdeckt
+(0,650–0,689, CRPS rund 266–270). Die vollständigen Tabellen stehen unter
+`ergebnisse/methode_m6_kalibrierung_{minimal,full}_{coverage,ranking,ranking_method,models,topics,recommendation,decision_template,metadata}.csv`
+und `ergebnisse/methode_m6_synthetisch_{overdispersion,alpha,m3_coverage,metadata}.csv`.
+Empfehlung und Optionen A/B/C je Thema stehen in [`M6_Kalibrierung.md`](M6_Kalibrierung.md).
 
 ## Tests
 
@@ -1732,7 +1825,13 @@ abweichende Zählschicht bei Poisson, Metriken, optionale `ibnr_cohorts` mit `co
 sowie `sicr_count_layer_calibration()` (IBNR-Zellen und Ist-Schäden im Vignettenbeispiel,
 `distribution_coverage()`-Kennzahlen je Methode/Sicht, Unterschiede zwischen deterministisch,
 Poisson und Bootstrap, `negbin` nur bei Überdispersion, Wiederherstellung des
-Sitzungs-Zufallsseeds, Eingabeprüfungen).
+Sitzungs-Zufallsseeds, Eingabeprüfungen), `sicr_count_calibration_diagnostic()` (Varianten
+aus `alpha_method`/`cell_pooling`/`dispersion_alpha` mit M3-Abdeckung, Ranking, Themenbelege,
+Empfehlung, Entscheidungsvorlage, Herkunfts-/Grenzenausweis `example`/`real`,
+`default_changed = FALSE`, Eingabeprüfungen) und `sicr_m6_synthetic_calibration()`
+(synthetische NB2-/Poisson-Wahrheit, Größe/Power der Überdispersionsprüfung, `alpha`-Bias/RMSE
+und Zellbündelungseffekt, M3-Abdeckung gegen bekannte Wahrheit, Reproduzierbarkeit,
+Wiederherstellung des Sitzungs-Zufallsseeds, Eingabeprüfungen).
 `tests/methode/test-Standard.R` prüft den Standardlauf in fünf Blöcken
 (159 Erwartungen): die getrennte Zusammenführung der M1/M1b-Komponenten und der
 M2-Diagnose gegen die Einzelfunktionen bei identischen Seeds (inklusive
