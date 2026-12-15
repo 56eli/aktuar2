@@ -44,6 +44,11 @@ M1 gehen über den Bericht hinaus.
   Pool-/Parameterdiagnostik maschinenlesbar zusammen, `sicr_standard_write()` schreibt die
   Tabellen als CSV; Defaults unverändert, keine Gesamtzahl; Messung in
   [`methode/README.md`](../methode/README.md).
+- **End-to-End-Validierung (Punkt 2):** umgesetzt in [`methode/E2E.R`](../methode/E2E.R)
+  (synthetischer Gamma-DGP mit bekannter Wahrheit und Quote-RV, kanonische Normalisierung,
+  Permutationsprüfung, Failure-Injection, Kalibrierungslauf mit Bias, Intervallüberdeckung und
+  SBC-Mittelrang, Skript `skripte/methode_e2e.R`); Messung, Grenzen und offene Validierung auf
+  Realbeständen stehen in [`methode/README.md`](../methode/README.md).
 - **M3:** umgesetzt in [`methode/M3.R`](../methode/M3.R): Ultimate-Kennzahl aus vorhandenen
   Dreiecken gegen Benchmark/eigene Historie, Kalibrierung der Benchmark je Bestand aus eigener
   Historie (`ultimate_history_benchmark()`) und Verteilungsabdeckung (Intervallüberdeckung,

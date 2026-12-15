@@ -1,0 +1,11 @@
+"permutation","permuted_input","n_rows","equal"
+1,"claims_data",430,TRUE
+1,"historic_indices",14,TRUE
+1,"exposure",4,TRUE
+1,"reinsurance",4,TRUE
+1,"all",452,TRUE
+2,"claims_data",430,TRUE
+2,"historic_indices",14,TRUE
+2,"exposure",4,TRUE
+2,"reinsurance",4,TRUE
+2,"all",452,TRUE

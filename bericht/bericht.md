@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 125 `test_that`-Blöcke mit 1513 `expect_`-Aufrufen, alle
+- **Belege:** 129 `test_that`-Blöcke mit 1575 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,12 +252,12 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 125 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 129 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 43 in `tests/methode/`; sie enthalten
-zusammen 1513 `expect_`-Aufrufe (148 + 82 + 50 + 133 + 130 + 163 + 188 +
-290 + 269 + 60); alle sind grün. Die Both-ways-Prüfung hat alle 30
+und Validierungstests) und 47 in `tests/methode/`; sie enthalten
+zusammen 1575 `expect_`-Aufrufe (148 + 82 + 51 + 133 + 130 + 163 + 188 +
+290 + 270 + 60 + 60); alle sind grün. Die Both-ways-Prüfung hat alle 30
 Fehler gegen Original, Korrektur und Mutant geprüft (Original grün,
 Korrektur rot, Mutant rot). Die Nachprüfung wiederholte das mit eigenen
 Mutanten für eine Stichprobe von 10 Befunden (10/10 ok) und prüfte
@@ -437,7 +437,10 @@ Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix,
 multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als
 explizite Alternative, deterministische Fassung als Vergleichsfall,
 Validierung mit der M3-Abdeckung im Vignetten-/Beispielszenario) in
-[`methode/M6.R`](../methode/M6.R); Messung und offene Teile stehen in
+[`methode/M6.R`](../methode/M6.R) und die End-to-End-Validierung mit
+synthetischer Wahrheit (Gamma-DGP, Normalisierung, Permutations- und
+Failure-Injection-Prüfung, Bias-/Abdeckungs-/SBC-Lauf) in
+[`methode/E2E.R`](../methode/E2E.R); Messung und offene Teile stehen in
 [`methode/README.md`](../methode/README.md).
 
 ## Grenzen der Prüfung
@@ -466,6 +469,7 @@ Validierung mit der M3-Abdeckung im Vignetten-/Beispielszenario) in
 docker build -t aktuar-r:1 docker
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/umgebung.R
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/tests_ausfuehren.R
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/methode_e2e.R
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work aktuar-r:1 Rscript skripte/benchmarks.R
 git clone https://github.com/dskowasch/sicr /tmp/sicr && git -C /tmp/sicr checkout c0ad2ad
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -v /tmp/sicr:/sicr:ro -w /work aktuar-r:1 Rscript skripte/metriken.R

@@ -13,6 +13,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt ausgewiesen; Regeln für eine kombinierte Unsicherheitsaussage als Entscheidungsvorlage (`M1_Regeln.md`) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M1 + M2 Standardausgabe | **umgesetzt:** dünne Orchestrierungsfunktion `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten (Prozess, Parameter-Bootstrap, Szenario-Ensemble) und Pool-/Parameterdiagnostik maschinenlesbar zusammen; CSV-Writer `sicr_standard_write()`; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
+| End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit (Gamma-Zahlungen, Quote-RV), kanonische Normalisierung, Permutationsprüfung, Failure-Injection und Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang) mit maschinenlesbaren Tabellen; Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2 plus 3.2.7-Schätzung):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); offen: Schwellen mit M3 kalibrieren/validieren und Schätzung auf Realbeständen prüfen | `M4.R` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung/Default-Entscheidung auf Realbeständen | `M5.R` |
@@ -123,6 +124,84 @@ Die maschinenlesbaren Tabellen stehen versioniert unter
 `parameter_summary`, `parameter_realisations`, `scenario_ensemble`,
 `scenario_tornado`, `pool_occupancy`, `pool_composition`, `pool_parameters`
 und `metadata`.
+
+## End-to-End-Validierung mit synthetischer Wahrheit (Punkt 2)
+
+`source("methode/E2E.R")` lädt eine dünne Validierungsschicht auf unverändertem `sicr` 1.1.1,
+die den Standardlauf (`Standard.R`) und die vorhandene Kette aus Datenaufbereitung, Pools,
+Prozessrealisationen und Rückversicherung gegen einen bekannten Daten erzeugenden Prozess prüft:
+
+- **`sicr_e2e_simulate()`** erzeugt einen synthetischen Bestand: je Anfalljahr `n_per_year`
+  Schäden, Zahlungen je Abwicklungsjahr unabhängig Gamma-verteilt mit bekannten Erwartungswerten
+  `means`, deterministische erwartete Restreserve, alle Schäden werden durch die hohe Reserve in
+  Abwicklungsjahr 1 groß, Quote-Rückversicherung ohne XL, Indizes ohne Inflation. Alte Jahrgänge
+  (`history_years`, `history_per_year`) füllen die Pools, ohne simuliert zu werden. Die nach
+  `last_orig_year` austretenden Zahlungen werden ausgeblendet und als bekannte Wahrheit
+  (`truth`, `truth_views` für brutto/zediert/netto, `total_truth`, `expected_future_total`)
+  zurückgegeben.
+- **`sicr_e2e_normalize_base()`** sortiert die Eingabetabellen stabil nach ihren Schlüsseln
+  (`claims_data`: `Origin_year`, `Claim_id`, `Calendar_year`; `historic_indices`/`exposure`/
+  `reinsurance` nach Jahr; Renten-/Sterbetafeln nach ihren Schlüsseln). Fehlende Spalten bleiben
+  unangetastet, damit die vorhandenen Eingabeprüfungen den Fehler melden. `sicr_e2e_report()`
+  wendet die Normalisierung vor `sicr_standard_report()` an; Defaults und Methoden bleiben
+  unverändert.
+- **`sicr_e2e_permutation_check()`** vergleicht den normalisierten Standardlauf mit zeilenweise
+  gemischten Eingabetabellen (einzeln und gemeinsam) über den vollständigen Bericht ohne das
+  Laufzeit-Attribut (`n`, `n_boot`, `n_scenario`, Seeds identisch).
+- **`sicr_e2e_failure_check()`** injiziert die elf Fälle aus `sicr_e2e_failure_cases()`
+  (fehlende Spalte, doppelter Schlüssel, Kalenderjahr vor Anfalljahr, leere Schäden,
+  fehlende/doppelte Jahre in Exposure oder Indizes, fehlendes RV-Jahr, fehlende Renten-Spalte,
+  ungültige Einheit/Schwelle; eigene Fälle sind über `cases` möglich) und prüft, dass der
+  Standardlauf mit der erwarteten Meldung abbricht, statt still zu korrigieren.
+- **`sicr_e2e_calibration()`** wiederholt den synthetischen DGP (`R` Datensätze mit Seeds
+  `seed + r - 1`), schickt jeden durch die Prozesskette (`sicr_e2e_process()`, Seeds
+  `process_seed + r - 1`) und berechnet je Sicht (brutto/zediert/netto) Bias
+  `mean(y) - truth`, zentrale Intervallüberdeckung (Typ-7-Quantile wie `risk_measures()`) für
+  wählbare Level sowie den SBC-Mittelrang `(sum(y < truth) + 0.5 * sum(y == truth)) / n`.
+  `metadata$all_within_mc` prüft alle Kennzahlen gegen die Monte-Carlo-Streuung (`|z| <= mc_z`,
+  Standard 2). `sicr_e2e_process()` und `sicr_e2e_report()` stellen den Sitzungs-Zufallsseed wieder
+  her.
+
+Aufruf aus der Repo-Wurzel:
+
+```sh
+Rscript skripte/methode_e2e.R        # Standard: R = 16, n = 150
+Rscript skripte/methode_e2e.R 4 50   # kleiner Lauf
+```
+
+### Messung End-to-End-Validierung
+
+Aufruf `Rscript skripte/methode_e2e.R 16 150` (Seeds 1 und 1000, `n_per_year = 3`,
+`history_years = 5`, `history_per_year = 20`, Anfalljahre 2021–2024, `duration = 4`,
+`means = c(300, 200, 120, 60)`, `shape = 4`, `threshold = 200`, `quota_share = 0.2`,
+R 4.3.3, `sicr` 1.1.1, 2026-12-15 UTC); Laufzeit 61,09 s:
+
+| Sicht | Bias | MC-Streuung | z | innerhalb MC |
+|---|---:|---:|---:|---|
+| brutto | 77,32 | 60,52 | 1,28 | ja |
+| zediert | 15,46 | 12,10 | 1,28 | ja |
+| netto | 61,85 | 48,41 | 1,28 | ja |
+
+| Level | Abdeckung (je Sicht gleich) | MC-Streuung | z | innerhalb MC |
+|---:|---:|---:|---:|---|
+| 0,50 | 0,500 | 0,125 | 0,00 | ja |
+| 0,90 | 0,875 | 0,075 | −0,33 | ja |
+| 0,95 | 0,875 | 0,054 | −1,38 | ja |
+
+SBC-Mittelrang je Sicht 0,434 (MC-Streuung 0,072, z = −0,91, innerhalb MC). Die
+Permutationsprüfung (2 Permutationen × 4 Tabellen plus 2 kombinierte Fälle) meldet alle 10 Fälle
+gleich, die Failure-Injection alle 11 Fälle mit erwarteter Meldung erkannt. Die Tabellen stehen
+unter `ergebnisse/methode_e2e_{bias,coverage,sbc,replicates,coverage_detail,permutation,failures,metadata}.csv`.
+
+**Grenzen.** Die Validierung ist ein synthetischer Smoke-/Kalibrierungslauf, keine Kalibrierung
+auf Realbeständen: Der DGP kennt nur unabhängige Gamma-Zahlungen, deterministische Reserven,
+sofortige Großschaden-Einstufung, Quote-RV und Null-Inflation; XL-Rückversicherung, Renten,
+Inflation und eine über `last_orig_year` hinausgehende Indexhistorie sind nicht abgedeckt. Die
+Reihenfolgeunabhängigkeit gilt für die kanonische Normalisierung durch `sicr_e2e_normalize_base()`;
+rohes `sicr` 1.1.1 bleibt an mehreren Stellen positionsabhängig (B-F01, C-F03, D-F03/E-F02), und
+`bootstrap_claims()` zieht Einheiten in Eingabereihenfolge, weshalb ein roh gemischter
+`claims_data` das Bootstrap-Mittel vor der Normalisierung verändert. Die Überdeckungsprüfung nutzt
+empirische Typ-7-Quantile und `|z| <= mc_z`; mit kleinem `R` ist ihre Trennschärfe begrenzt.
 
 ## M1 — Verteilung und Risikomaße ausweisen
 
@@ -1354,4 +1433,12 @@ wiederhergestelltem Sitzungsseed und ohne `total`/`combined`), das Schreiben und
 Zurücklesen der CSV-Tabellen über `sicr_standard_write()` samt
 Eingabeprüfungen sowie die Durchreichung von `unit`, Szenarien und
 `thin_below`.
+`tests/methode/test-E2E.R` prüft den synthetischen DGP (bekannte Wahrheit, Sichten brutto/zediert/
+netto, Reproduzierbarkeit, wiederhergestellter Sitzungsseed, Eingabeprüfungen), die Normalisierung
+und die Permutationsprüfung (zeilenweise gemischte Tabellen ergeben denselben Bericht), die
+Failure-Injection (alle elf Fälle erwartet erkannt, Zeilenabgleich `matched` gegen `grepl()`,
+absichtlich falsche Erwartung schlägt fehl, kürzbare Fehlermeldungen) sowie den
+Kalibrierungslauf (Bias-, Abdeckungs- und SBC-Kennzahlen stimmen mit den Replikaten überein,
+Reproduzierbarkeit, wiederhergestellter Sitzungsseed in `sicr_e2e_process()`, getrennte
+Komponenten, Eingabeprüfungen).
 Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.
