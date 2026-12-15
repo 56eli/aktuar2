@@ -65,7 +65,7 @@ M1 gehen über den Bericht hinaus.
   (`sicr_tail_scenario_timeseries()`), Messung in
   [`methode/README.md`](../methode/README.md). Offen:
   Kalibrierung/Default-Entscheidung auf Realbeständen (mehrere Horizonte, Nachlaufdiagnosen).
-- **M6 (erster Schritt + Varianten):** umgesetzt in [`methode/M6.R`](../methode/M6.R):
+- **M6 (erster Schritt + Varianten + M3-Validierung):** umgesetzt in [`methode/M6.R`](../methode/M6.R):
   Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit
   Überdispersionsprüfung (Pearson-Statistik je historischer Zelle), deterministischer Fassung als
   Vergleichsfall, Seed-Kopplung und Wirkung auf Verteilung, VaR/TVaR und RV-Anteil; optional sind
@@ -74,10 +74,12 @@ M1 gehen über den Bericht hinaus.
   Alternative zieht `method = "bootstrap"` je Abwicklungsjahr historische Zellen erwartungsgewichtet
   (Gewicht = `Expected = Exposure * Factor`) mit Zurücklegen und multipliziert die Erwartung mit dem
   beobachteten Verhältnis O/E
-  (mittelwertstabil, stochastisches Runden); Messung in
+  (mittelwertstabil, stochastisches Runden); die M3-Verteilungsabdeckung (Intervallüberdeckung,
+  PIT, CRPS) der im Ist-Jahr groß werdenden IBNR-Zellen wird über
+  `sicr_count_layer_calibration()` und `skripte/methode_m6_backtest.R` im Vignetten-/Beispielszenario
+  verglichen (Anzahl und Bruttoschaden, keine Default-Änderung); Messung in
   [`methode/README.md`](../methode/README.md). Offen: Kalibrierung von Überdispersionsprüfung,
-  Zellbündelung, `alpha`-Schätzer und Bootstrap auf Realbeständen sowie Validierung der Verteilung
-  mit M3.
+  Zellbündelung, `alpha`-Schätzer, Bootstrap und Validierung auf Realbeständen.
 - **M7, M8:** zurückgestellt; sie hängen von Materialität (M7) bzw. Residualevidenz nach M1/M3 (M8)
   ab und sollen die Methode nur bei Bedarf erweitern.
 
@@ -353,9 +355,12 @@ den Beispieldaten und im Vignettenbeispiel
 allen Varianten Poisson; die Verteilung verbreitert sich dennoch deutlich (Brutto-TVaR 95 % in
 `minimal` +127 %, Brutto-SD in `full` +26 %), während der Mittelwert innerhalb der
 Monte-Carlo-Streuung nahe bleibt. In `minimal` verliert die deterministische Rundung 3,7 der
-4,7 erwarteten Schäden. Messung und offene Teile stehen in
+4,7 erwarteten Schäden. Die M3-Verteilungsabdeckung (Intervallüberdeckung, PIT, CRPS) der im
+Ist-Jahr groß werdenden IBNR-Zellen wird über `sicr_count_layer_calibration()` und
+`skripte/methode_m6_backtest.R` im Vignetten-/Beispielszenario für Anzahl und Bruttoschaden
+verglichen (keine Default-Änderung). Messung und offene Teile stehen in
 [`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung von Prüfung,
-Zellbündelung, `alpha`-Schätzer und Bootstrap auf Realbeständen sowie die Validierung mit M3.
+Zellbündelung, `alpha`-Schätzer, Bootstrap und Validierung auf Realbeständen.
 
 ### M7 — AAD/AAL und weitere RV-Konstrukte bei Materialität
 

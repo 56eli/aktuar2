@@ -15,7 +15,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft; offen: Schwellen kalibrieren/validieren und 3.2.7-Schätzung des Jahres des Großwerdens prüfen | `M4.R` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung/Default-Entscheidung auf Realbeständen | `M5.R` |
-| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; offen: Kalibrierung auf Realbeständen, Validierung mit M3 | `M6.R` |
+| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; offen: Kalibrierung auf Realbeständen | `M6.R` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
 
@@ -870,7 +870,7 @@ unverändert und die deterministische Erwartung bleibt Vergleichsfall:
   count_seed = NULL,
   dispersion_alpha = 0.05, level = 0.95, progress = FALSE,
   alpha_method = c("moments", "mle"), cell_pooling = c("none", "origin_cohort"),
-  cell_pool_width = 2L)`** baut den Fall über `sicr_scenario_build()` aus M2, schätzt
+  cell_pool_width = 2L, collect_year = NULL)`** baut den Fall über `sicr_scenario_build()` aus M2, schätzt
   `ibnr_count_model()` mit den übergebenen `alpha_method`-/`cell_pooling`-Varianten auf
   `case$large_claims_list` und zieht die Anzahlen mit `count_seed` (Default `seed + 100000`).
   Je Realisation wird die gezogene Zählmatrix über `ibnr_transform2dataframe()` als
@@ -883,7 +883,39 @@ unverändert und die deterministische Erwartung bleibt Vergleichsfall:
   `metrics` (Mittel, SD, Median, VaR 95 % als `*_var`, TVaR 95 % als `*_tvar`, IBNR- und
   Zählkennzahlen, `bootstrap_n_cells`, `bootstrap_ratio_mean`, `bootstrap_ratio_sd`),
   `alpha_method`, `cell_pooling`, `cell_pool_width`, `count_model`, `counts`,
-  `config` und Laufzeit.
+  `config`, `large_claims_list` und Laufzeit. Mit gesetztem `collect_year` liefert
+  der Lauf zusätzlich `ibnr_cohorts`: je IBNR-Zelle (`Origin_year` ×
+  `Dev_year_of_growing_large`), die in diesem Kalenderjahr groß wird, die
+  Realisationen von Anzahl, Bruttoschaden (`Gross_sum`) und zediertem Anteil
+  (`Reinsurance_sum`) im Simulationsjahr.
+- **`sicr_count_layer_calibration(base, valuation_year = NULL, n = 10L,
+  seed = 12345L, methods = NULL, count_seed = NULL, dispersion_alpha = 0.05,
+  alpha_method = c("moments", "mle"), cell_pooling = c("none", "origin_cohort"),
+  cell_pool_width = 2L, levels = c(0.5, 0.9, 0.95),
+  groups = c("origin_year", "dev_year"), views = c("count", "gross"),
+  progress = FALSE)`** validiert die Zählschicht mit der M3-Auswertung im
+  Vignetten-/Beispielszenario (Bewertung `valuation_year`, Ist-Daten des
+  Folgejahres `backtest_year`). Je Zählmethode werden die IBNR-Zellen
+  ausgewertet, die im `backtest_year` groß werden: aktive Zellen sind die
+  Diagonalzellen mit `expected > 0` oder Ist-Schäden; je Zelle werden Anzahl
+  (`count`, `counts`-Werte) und Bruttoschaden im Ist-Jahr (`gross`, `Gross_sum`)
+  als Pseudo-Schaden geführt und über `distribution_coverage()` aus M3
+  ausgewertet (Intervallüberdeckung 50/90/95 %, PIT, CRPS; Gruppen
+  `origin_year` und `dev_year`, ohne `reserve_class`, weil simulierte
+  IBNR-Schäden vor dem Großwerden keine Reserveklasse tragen). Ist-Schäden sind
+  die im `backtest_year` neu groß gewordenen Schäden mit
+  `Origin_year <= valuation_year` aus den Ist-Daten; neue Anfalljahre
+  (`Origin_year > valuation_year`) gehören nicht zum IBNR-Modell dieser
+  Bewertung. `methods = NULL` wählt `deterministic`, `poisson`, `bootstrap` und
+  nimmt `negbin` nur bei positivem `alpha` auf; `"negbin"` ist explizit wählbar,
+  wenn `alpha > 0`, sonst klarer Fehler. Zurückgegeben werden `coverage`
+  (Overall-Tabelle je Methode und Sicht mit `coverage_*`, `pit_*`, `crps_mean`,
+  `actual_total`, `sim_mean_total`), `coverage_detail` (vollständige
+  `distribution_coverage()`-Tabellen), `cells` (Zellen mit `expected`,
+  `deterministic`, `actual_claims`, `actual_gross`, `active`), `actual`,
+  `auto_method`, `count_model`, `methods`, `views`, `levels`, `groups`, `note`
+  und Laufzeit. Die Zählmethoden werden über denselben `seed`/`count_seed`
+  gekoppelt; Defaults von Zählschicht und `sicr()` bleiben unverändert.
 
 Beispiel aus der Repo-Wurzel:
 
@@ -1033,11 +1065,54 @@ Tabellen stehen unter `ergebnisse/methode_m6_model_{minimal,full,vignette}.csv`,
 
 Die optionalen Varianten `alpha_method = "mle"`, `cell_pooling = "origin_cohort"` und der
 multiplikative O/E-Bootstrap (`method = "bootstrap"`) sind umgesetzt und auf Beispieldaten und
-Vignette verglichen; offen bleiben die Kalibrierung von Überdispersionsprüfung, Zellbündelung,
-`alpha`-Schätzer und Bootstrap auf Realbeständen sowie eine Validierung der breiteren Verteilung
-mit M3 (Abdeckung/PIT). Die Zählschicht bleibt eine optionale Hülle um unverändertes `sicr`; die
-hohen Befunde (insbesondere C-F03 in `sicr` selbst und C-F05 zum letzten beobachtbaren
-Abwicklungsjahr) sind damit nicht behoben.
+Vignette verglichen; die Validierung mit M3 (Intervallüberdeckung, PIT/CRPS der Zählschicht)
+ist in `sicr_count_layer_calibration()` umgesetzt. Offen bleiben die Kalibrierung von
+Überdispersionsprüfung, Zellbündelung, `alpha`-Schätzer und Bootstrap auf Realbeständen sowie
+die Kalibrierung der Validierung auf Realbeständen. Die Zählschicht bleibt eine optionale Hülle
+um unverändertes `sicr`; die hohen Befunde (insbesondere C-F03 in `sicr` selbst und C-F05 zum
+letzten beobachtbaren Abwicklungsjahr) sind damit nicht behoben.
+
+### Validierung der Zählschicht mit M3
+
+Aufruf aus der Repo-Wurzel (R 4.3.3, `sicr` 1.1.1, 2026-12-15 UTC; Realisationsseeds
+`12345 .. 12345 + n - 1`, Zählseed `112345`, Bewertung 2022, Ist 2023):
+
+```sh
+Rscript skripte/methode_m6_backtest.R minimal 10
+Rscript skripte/methode_m6_backtest.R full 10
+```
+
+Ausgewertet werden die IBNR-Zellen, die 2023 groß werden (`Origin_year +
+Dev_year_of_growing_large - 1 = 2023`), als Pseudo-Schäden je Zelle (Anzahl und
+Bruttoschaden im Ist-Jahr). Im `full`-Beispiel sind 15 Zellen aktiv (erwartete Anzahl > 0 oder
+Ist-Schaden), mit 7 im Jahr 2023 neu groß gewordenen Ist-Schäden (Brutto 513.877,3); im
+`minimal`-Beispiel gibt es 2023 keine neu groß gewordenen Ist-Schäden (3 aktive Zellen, Ist 0),
+die Abdeckung prüft dort nur Nullen. Wegen `alpha = 0` ist die Negativ-Binomial-Variante auf
+den Beispieldaten nicht wählbar (`"auto"` wählt Poisson); sie wird mit einem synthetischen
+überdispersen Testfall in `tests/methode/test-M6.R` abgedeckt (Default nimmt `negbin` dort
+automatisch auf, Poisson/NB-CRPS unterscheiden sich). Overall-Abdeckung (Werte gerundet):
+
+| Datensatz | Zählmethode | Sicht | Abdeckung 50/90/95 % | PIT | CRPS | Ist gesamt | Simulationsmittel |
+|---|---|---|---:|---:|---:|---:|---:|
+| `full` | `deterministic` | Anzahl | 0,733 / 0,733 / 0,733 | 0,433 | 0,33 | 7 | 10,00 |
+| `full` | `deterministic` | brutto | 0,733 / 0,867 / 0,867 | 0,467 | 16.099,8 | 513.877,3 | 662.400,7 |
+| `full` | `poisson` | Anzahl | 0,800 / 1,000 / 1,000 | 0,423 | 0,25 | 7 | 10,00 |
+| `full` | `poisson` | brutto | 1,000 / 1,000 / 1,000 | 0,433 | 13.447,8 | 513.877,3 | 646.639,4 |
+| `full` | `bootstrap` | Anzahl | 0,867 / 1,000 / 1,000 | 0,437 | 0,25 | 7 | 10,00 |
+| `full` | `bootstrap` | brutto | 0,933 / 1,000 / 1,000 | 0,460 | 14.216,4 | 513.877,3 | 587.742,9 |
+| `minimal` | `deterministic` | Anzahl/brutto | 1,000 / 1,000 / 1,000 | 0,500 | 0,00 | 0 | 0,00 |
+| `minimal` | `poisson` | Anzahl | 1,000 / 1,000 / 1,000 | 0,467 | 0,01 | 0 | 0,20 |
+| `minimal` | `poisson` | brutto | 1,000 / 1,000 / 1,000 | 0,467 | 2.682,2 | 0 | 40.233,3 |
+| `minimal` | `bootstrap` | Anzahl | 1,000 / 1,000 / 1,000 | 0,467 | 0,01 | 0 | 0,20 |
+| `minimal` | `bootstrap` | brutto | 1,000 / 1,000 / 1,000 | 0,467 | 930,6 | 0 | 27.918,3 |
+
+Auf dem `full`-Beispiel liegt die Intervallüberdeckung der Zählschicht bei kleinen `n = 10`
+durchweg höher als bei der deterministischen Fassung, während der PIT nahe 0,5 bleibt und der
+CRPS für Bruttoschäden bei Poisson am niedrigsten ist (Bootstrap dazwischen); die
+Zufallsstreuung der Zählschicht trifft die 7 Ist-Schäden besser als die feste deterministische
+Anzahl 10. Das sind Illustrationswerte auf kleinen Beispieldaten, keine Kalibrierung auf
+Realbeständen. Die vollständigen Tabellen (Overall, Gruppen nach `origin_year`/`dev_year`,
+Zellen) stehen unter `ergebnisse/methode_m6_backtest_{coverage,groups,cells}_{minimal,full}.csv`.
 
 ## Tests
 
@@ -1079,5 +1154,9 @@ bei df = 0), `draw_ibnr_counts()`
 des Sitzungs-Zufallsseeds, Mittelwertstabilität, höhere NB-Varianz) sowie
 `sicr_count_layer_run()` (Gleichheit der deterministischen Fassung mit `sicr()`, eigener Seed
 `seed + i - 1` je Realisation, Kopplung von bekannten Schäden und Rentenpfaden über Seeds,
-abweichende Zählschicht bei Poisson, Metriken).
+abweichende Zählschicht bei Poisson, Metriken, optionale `ibnr_cohorts` mit `collect_year`)
+sowie `sicr_count_layer_calibration()` (IBNR-Zellen und Ist-Schäden im Vignettenbeispiel,
+`distribution_coverage()`-Kennzahlen je Methode/Sicht, Unterschiede zwischen deterministisch,
+Poisson und Bootstrap, `negbin` nur bei Überdispersion, Wiederherstellung des
+Sitzungs-Zufallsseeds, Eingabeprüfungen).
 Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.

@@ -27,6 +27,9 @@
 if (!exists("sicr_scenario_build", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M2.R"))
 }
+if (!exists("distribution_coverage", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M3.R"))
+}
 
 .m6_int_scalar <- function(x, name, min = NULL) {
    if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) ||
@@ -514,6 +517,136 @@ draw_ibnr_counts <- function(model, n = 1L, seed = 12345L, method = NULL) {
    function(...) list(ibnr_list, ibnr_pools)
 }
 
+.m6_filter_active_annuities <- function(a, year) {
+   if (!is.data.frame(a) ||
+       !all(c("Entering_year", "Annuity_start", "Annuity_end") %in%
+            names(a))) {
+      stop(paste("active_annuities braucht Entering_year, Annuity_start",
+                 "und Annuity_end."), call. = FALSE)
+   }
+   a <- a[a$Entering_year <= year &
+             a$Annuity_start <= year &
+             (a$Annuity_end == 0L | a$Annuity_end > year), , drop = FALSE]
+   a$Calendar_year <- year
+   a
+}
+
+.m6_base_to_year <- function(base, year) {
+   out <- base
+   if (is.null(base$claims_data) || !is.data.frame(base$claims_data) ||
+       !("Calendar_year" %in% names(base$claims_data))) {
+      stop("base$claims_data braucht Calendar_year.", call. = FALSE)
+   }
+   out$claims_data <- base$claims_data[
+      as.integer(base$claims_data$Calendar_year) <= year, , drop = FALSE
+   ]
+   if (!is.null(base$historic_indices)) {
+      if (!is.data.frame(base$historic_indices) ||
+          !("Calendar_year" %in% names(base$historic_indices))) {
+         stop("base$historic_indices braucht Calendar_year.", call. = FALSE)
+      }
+      out$historic_indices <- base$historic_indices[
+         as.integer(base$historic_indices$Calendar_year) <= year, ,
+         drop = FALSE
+      ]
+   }
+   out$last_orig_year <- year
+   if (!is.null(base$years_for_pools)) {
+      out$years_for_pools <- base$years_for_pools[
+         base$years_for_pools <= year
+      ]
+   }
+   if (!is.null(base$years_for_ibnr_pools)) {
+      out$years_for_ibnr_pools <- base$years_for_ibnr_pools[
+         base$years_for_ibnr_pools <= year
+      ]
+   }
+   if (!is.null(base$active_annuities)) {
+      out$active_annuities <- .m6_filter_active_annuities(
+         base$active_annuities, year
+      )
+   }
+   if (!is.null(base$reinsurance)) {
+      if (!is.data.frame(base$reinsurance) ||
+          !("Origin_year" %in% names(base$reinsurance))) {
+         stop("base$reinsurance braucht Origin_year.", call. = FALSE)
+      }
+      out$reinsurance <- base$reinsurance[
+         base$reinsurance$Origin_year <= year, , drop = FALSE
+      ]
+   }
+   if (!is.null(base$exposure)) {
+      if (!is.data.frame(base$exposure) ||
+          !("Origin_year" %in% names(base$exposure))) {
+         stop("base$exposure braucht Origin_year.", call. = FALSE)
+      }
+      out$exposure <- base$exposure[
+         base$exposure$Origin_year <= year, , drop = FALSE
+      ]
+   }
+   out
+}
+
+.m6_vignette_base <- function(base, valuation_year) {
+   if (!is.list(base)) stop("base muss eine benannte Liste sein.", call. = FALSE)
+   first_orig_year <- .m2_int_scalar(base$first_orig_year, "first_orig_year")
+   last_orig_year <- .m2_int_scalar(base$last_orig_year, "last_orig_year")
+   valuation_year <- .m2_int_scalar(valuation_year, "valuation_year")
+   if (valuation_year < first_orig_year || valuation_year >= last_orig_year) {
+      stop("valuation_year muss vor base$last_orig_year liegen.", call. = FALSE)
+   }
+   if (!is.null(base$index_year)) {
+      index_year <- .m2_int_scalar(base$index_year, "index_year")
+      if (index_year > valuation_year) {
+         stop("valuation_year muss mindestens base$index_year sein.",
+              call. = FALSE)
+      }
+   }
+   if (is.null(base$claims_data) || !is.data.frame(base$claims_data) ||
+       !("Calendar_year" %in% names(base$claims_data))) {
+      stop("base$claims_data braucht Calendar_year.", call. = FALSE)
+   }
+   if (!any(as.integer(base$claims_data$Calendar_year) > valuation_year)) {
+      stop("base$claims_data enthaelt kein Ist-Jahr nach valuation_year.",
+           call. = FALSE)
+   }
+   .m6_base_to_year(base, valuation_year)
+}
+
+.m6_cohort_cells <- function(expected, deterministic, year) {
+   origins <- as.integer(rownames(expected))
+   devs <- as.integer(colnames(expected))
+   zeilen <- list()
+   for (o in origins) {
+      d <- as.integer(year - o + 1L)
+      if (!(as.character(d) %in% colnames(expected))) next
+      zeilen[[length(zeilen) + 1L]] <- data.frame(
+         cell_id = paste0("IBNR_", o, "_", d),
+         key = paste(o, d, sep = "_"),
+         Origin_year = as.integer(o),
+         Dev_year_of_growing_large = as.integer(d),
+         Large_since = as.integer(year),
+         expected = as.numeric(expected[as.character(o), as.character(d)]),
+         deterministic = as.numeric(
+            deterministic[as.character(o), as.character(d)]
+         ),
+         stringsAsFactors = FALSE
+      )
+   }
+   if (length(zeilen)) {
+      out <- do.call(rbind, zeilen)
+      rownames(out) <- NULL
+   } else {
+      out <- data.frame(
+         cell_id = character(0), key = character(0),
+         Origin_year = integer(0), Dev_year_of_growing_large = integer(0),
+         Large_since = integer(0), expected = numeric(0),
+         deterministic = numeric(0), stringsAsFactors = FALSE
+      )
+   }
+   out
+}
+
 sicr_count_layer_run <- function(base,
                                  overrides = list(),
                                  n = 10L,
@@ -527,7 +660,8 @@ sicr_count_layer_run <- function(base,
                                  progress = FALSE,
                                  alpha_method = c("moments", "mle"),
                                  cell_pooling = c("none", "origin_cohort"),
-                                 cell_pool_width = 2L) {
+                                 cell_pool_width = 2L,
+                                 collect_year = NULL) {
    n <- .m6_int_scalar(n, "n", min = 1L)
    if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
        !is.finite(seed)) {
@@ -580,6 +714,21 @@ sicr_count_layer_run <- function(base,
       years_for_ibnr_pools = model$years_for_ibnr_pools
    )
    ibnr_pools <- prep[[2L]]
+   if (!is.null(collect_year)) {
+      collect_year <- .m6_int_scalar(collect_year, "collect_year")
+      if (collect_year < merged$last_orig_year + 1L ||
+          collect_year > merged$last_orig_year + 250L) {
+         stop("collect_year muss im Simulationszeitraum liegen.",
+              call. = FALSE)
+      }
+      cohort_cells <- .m6_cohort_cells(model$expected, model$deterministic,
+                                       collect_year)
+      if (!nrow(cohort_cells)) {
+         stop("Keine IBNR-Zellen mit Grosswerden in collect_year.",
+              call. = FALSE)
+      }
+      sim_col <- as.integer(collect_year - merged$last_orig_year)
+   }
 
    had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
    old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
@@ -595,6 +744,14 @@ sicr_count_layer_run <- function(base,
    start_time <- Sys.time()
    n_known <- NROW(case$large_claims_list)
    realisations <- vector("list", n)
+   if (!is.null(collect_year)) {
+      n_cohort <- nrow(cohort_cells)
+      cohort_dim <- c(n_cohort, 1L, n)
+      cohort_dn <- list(cohort_cells$cell_id, as.character(collect_year),
+                        as.character(seed + seq_len(n) - 1L))
+      cohort_count <- cohort_gross <- cohort_ceded <-
+         array(0, dim = cohort_dim, dimnames = cohort_dn)
+   }
    for (i in seq_len(n)) {
       if (progress) {
          cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
@@ -629,6 +786,26 @@ sicr_count_layer_run <- function(base,
          seq.int(n_known + 1L, n_rows)
       } else {
          integer(0)
+      }
+      if (!is.null(collect_year)) {
+         key_i <- paste(ibnr_list_i$Origin_year,
+                        ibnr_list_i$Dev_year_of_growing_large, sep = "_")
+         mi <- match(key_i, cohort_cells$key)
+         sel <- which(!is.na(mi))
+         counts_i <- tabulate(mi[sel], nbins = n_cohort)
+         gross_i <- ceded_i <- numeric(n_cohort)
+         if (length(sel)) {
+            gr <- sim[n_known + sel, sim_col, "Gross_sum"]
+            ce <- sim[n_known + sel, sim_col, "Reinsurance_sum"]
+            for (cidx in unique(mi[sel])) {
+               idx <- which(mi[sel] == cidx)
+               gross_i[cidx] <- sum(gr[idx])
+               ceded_i[cidx] <- sum(ce[idx])
+            }
+         }
+         cohort_count[, 1L, i] <- counts_i
+         cohort_gross[, 1L, i] <- gross_i
+         cohort_ceded[, 1L, i] <- ceded_i
       }
       gross <- sum(sim[, , "Gross_sum"])
       ceded <- sum(sim[, , "Reinsurance_sum"])
@@ -723,7 +900,7 @@ sicr_count_layer_run <- function(base,
       bootstrap_ratio_sd = model$bootstrap$ratio_sd,
       stringsAsFactors = FALSE
    )
-   list(
+   out <- list(
       realisations = realisations,
       metrics = metrics,
       n = n,
@@ -739,9 +916,279 @@ sicr_count_layer_run <- function(base,
       level = level,
       overrides = overrides,
       config = merged,
+      large_claims_list = case$large_claims_list,
       count_model = model,
       counts = counts,
       elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
                                              units = "secs"))
+   )
+   if (!is.null(collect_year)) {
+      out$ibnr_cohorts <- list(
+         year = as.integer(collect_year),
+         cells = cohort_cells[, setdiff(names(cohort_cells), "key"),
+                              drop = FALSE],
+         series = list(count = cohort_count, gross = cohort_gross,
+                       ceded = cohort_ceded)
+      )
+   }
+   out
+}
+
+# Validiert die Zaehlschicht mit der M3-Verteilungsabdeckung im
+# Vignetten-/Beispielszenario: Bewertung zum valuation_year, Ist-Daten des
+# Folgejahres (backtest_year). Verglichen werden die Zaehlmethoden
+# (deterministic, poisson, bei Ueberdispersion negbin, bootstrap) auf den
+# IBNR-Schaeden, die im backtest_year gross werden. Diese werden je Zelle aus
+# Origin_year x Dev_year_of_growing_large (eine Pseudo-Forderung je Zelle) als
+# Anzahl und Bruttoschaden im backtest_year zusammengefasst und ueber
+# distribution_coverage() ausgewertet (Intervallueberdeckung, PIT, CRPS).
+# Ist-Schaeden sind die im backtest_year neu gross gewordenen Schaeden mit
+# Origin_year <= valuation_year aus den Ist-Daten; neue Anfalljahre
+# (Origin_year > valuation_year) gehoeren nicht zum IBNR-Modell dieser
+# Bewertung. Die Defaults der Zaehlschicht und von sicr() bleiben unveraendert.
+sicr_count_layer_calibration <- function(base,
+                                         valuation_year = NULL,
+                                         n = 10L,
+                                         seed = 12345L,
+                                         methods = NULL,
+                                         count_seed = NULL,
+                                         dispersion_alpha = 0.05,
+                                         alpha_method = c("moments", "mle"),
+                                         cell_pooling = c("none",
+                                                          "origin_cohort"),
+                                         cell_pool_width = 2L,
+                                         levels = c(0.5, 0.9, 0.95),
+                                         groups = c("origin_year", "dev_year"),
+                                         views = c("count", "gross"),
+                                         progress = FALSE) {
+   if (!is.list(base)) stop("base muss eine benannte Liste sein.", call. = FALSE)
+   n <- .m6_int_scalar(n, "n", min = 1L)
+   if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
+       !is.finite(seed)) {
+      stop("seed muss eine endliche Zahl sein.", call. = FALSE)
+   }
+   seed <- as.integer(seed)
+   alpha_method <- match.arg(alpha_method)
+   cell_pooling <- match.arg(cell_pooling)
+   cell_pool_width <- .m6_int_scalar(cell_pool_width, "cell_pool_width",
+                                     min = 1L)
+   if (cell_pooling == "none") cell_pool_width <- 1L
+   if (!is.logical(progress) || length(progress) != 1L || is.na(progress)) {
+      stop("progress muss TRUE oder FALSE sein.", call. = FALSE)
+   }
+   if (!is.numeric(levels) || length(levels) < 1L || any(!is.finite(levels)) ||
+       any(levels <= 0 | levels >= 1)) {
+      stop("levels muss Werte strikt zwischen 0 und 1 enthalten.",
+           call. = FALSE)
+   }
+   levels <- as.numeric(levels)
+   if (!is.character(groups) || length(groups) < 1L || anyNA(groups) ||
+       anyDuplicated(groups) || !all(groups %in% c("origin_year", "dev_year"))) {
+      stop(paste("groups darf nur origin_year und/oder dev_year enthalten",
+                 "(IBNR-Schaeden haben vor dem Grosswerden keine",
+                 "Reserveklasse)."), call. = FALSE)
+   }
+   erlaubt_views <- c("count", "gross")
+   if (!is.character(views) || length(views) < 1L || anyNA(views) ||
+       anyDuplicated(views) || !all(views %in% erlaubt_views)) {
+      stop("views muss eine nicht-leere Liste eindeutiger Werte aus count, gross sein.",
+           call. = FALSE)
+   }
+   erlaubt_methoden <- c("deterministic", "poisson", "negbin", "bootstrap")
+   if (!is.null(methods)) {
+      if (!is.character(methods) || length(methods) < 1L ||
+          anyNA(methods) || anyDuplicated(methods) ||
+          !all(methods %in% erlaubt_methoden)) {
+         stop(paste("methods muss eine nicht-leere Liste eindeutiger Werte",
+                    "aus deterministic, poisson, negbin, bootstrap sein."),
+              call. = FALSE)
+      }
+   }
+   if (is.null(valuation_year)) {
+      valuation_year <- .m2_int_scalar(base$last_orig_year,
+                                      "last_orig_year") - 1L
+   }
+   valuation_year <- .m2_int_scalar(valuation_year, "valuation_year")
+   backtest_year <- valuation_year + 1L
+   vignette_base <- .m6_vignette_base(base, valuation_year)
+   if (!any(as.integer(base$claims_data$Calendar_year) == backtest_year)) {
+      stop("base$claims_data enthaelt keine Ist-Daten fuer backtest_year.",
+           call. = FALSE)
+   }
+
+   start_time <- Sys.time()
+   lauf_one <- function(meth) {
+      sicr_count_layer_run(
+         base = vignette_base, n = n, seed = seed,
+         count_method = meth, count_seed = count_seed,
+         dispersion_alpha = dispersion_alpha,
+         alpha_method = alpha_method,
+         cell_pooling = cell_pooling,
+         cell_pool_width = cell_pool_width,
+         progress = progress,
+         collect_year = backtest_year
+      )
+   }
+   runs <- list()
+   if (is.null(methods)) {
+      for (m in c("deterministic", "poisson")) runs[[m]] <- lauf_one(m)
+      alpha_ok <- runs[["deterministic"]]$count_model$overdispersion$alpha > 0
+      methods <- c("deterministic", "poisson",
+                   if (alpha_ok) "negbin", "bootstrap")
+      for (m in methods) {
+         if (is.null(runs[[m]])) runs[[m]] <- lauf_one(m)
+      }
+   } else {
+      for (m in methods) runs[[m]] <- lauf_one(m)
+   }
+
+   cells <- runs[[1L]]$ibnr_cohorts$cells
+   cells$actual_claims <- numeric(nrow(cells))
+   cells$actual_gross <- numeric(nrow(cells))
+
+   base_actual <- .m6_base_to_year(base, backtest_year)
+   case_actual <- sicr_scenario_build(base_actual)
+   full_lcl <- case_actual$large_claims_list
+   if (!all(c("Claim_id", "Origin_year", "Dev_year_of_growing_large",
+              "Large_since") %in% names(full_lcl))) {
+      stop("large_claims_list der Ist-Daten braucht Claim_id, Origin_year, Dev_year_of_growing_large und Large_since.",
+           call. = FALSE)
+   }
+   old_ids <- as.character(runs[[1L]]$large_claims_list$Claim_id)
+   neu <- full_lcl[
+      as.integer(full_lcl$Large_since) == backtest_year &
+         as.integer(full_lcl$Origin_year) <= valuation_year &
+         !(as.character(full_lcl$Claim_id) %in% old_ids),
+      , drop = FALSE
+   ]
+   key_cells <- paste(cells$Origin_year, cells$Dev_year_of_growing_large,
+                      sep = "_")
+   if (nrow(neu)) {
+      keys_neu <- paste(as.integer(neu$Origin_year),
+                        as.integer(neu$Dev_year_of_growing_large), sep = "_")
+      m_neu <- match(keys_neu, key_cells)
+      if (anyNA(m_neu)) {
+         stop("Neue grosse Schaeden passen nicht zu den IBNR-Zellen.",
+              call. = FALSE)
+      }
+      actual_neu <- actual_payments_matrix(
+         base$claims_data, neu$Claim_id, backtest_year,
+         columns = c("Cl_payment_cal", "An_payment_cal")
+      )
+      for (k in seq_len(nrow(neu))) {
+         idx <- m_neu[k]
+         cells$actual_claims[idx] <- cells$actual_claims[idx] + 1
+         cells$actual_gross[idx] <- cells$actual_gross[idx] +
+            actual_neu[k, 1L]
+      }
+   }
+   cells$active <- cells$expected > 0 | cells$actual_claims > 0
+   if (!any(cells$active)) {
+      stop("Keine aktive IBNR-Zelle fuer die Abdeckungsauswertung.",
+           call. = FALSE)
+   }
+   active <- cells[cells$active, , drop = FALSE]
+   ids <- active$cell_id
+   actual <- list(
+      count = matrix(active$actual_claims, ncol = 1L,
+                     dimnames = list(ids, as.character(backtest_year))),
+      gross = matrix(active$actual_gross, ncol = 1L,
+                     dimnames = list(ids, as.character(backtest_year)))
+   )
+   meta <- data.frame(
+      Claim_id = ids,
+      Origin_year = as.integer(active$Origin_year),
+      Exit_reserve_class = rep(NA_integer_, length(ids)),
+      Large_since = as.integer(active$Large_since),
+      Dev_year_of_growing_large =
+         as.integer(active$Dev_year_of_growing_large),
+      stringsAsFactors = FALSE
+   )
+
+   zeilen <- list()
+   detail <- list()
+   for (m in methods) {
+      run <- runs[[m]]
+      coh <- run$ibnr_cohorts
+      if (is.null(coh) || as.integer(coh$year) != backtest_year) {
+         stop("IBNR-Kohorten des Laufs fehlen.", call. = FALSE)
+      }
+      detail[[m]] <- list()
+      for (v in views) {
+         arr_all <- coh$series[[v]]
+         idx <- match(ids, dimnames(arr_all)[[1L]])
+         if (anyNA(idx)) {
+            stop("IBNR-Zellen der Laeufe stimmen nicht ueberein.",
+                 call. = FALSE)
+         }
+         sim <- arr_all[idx, , , drop = FALSE]
+         dimnames(sim)[[1L]] <- ids
+         dimnames(sim)[[2L]] <- as.character(backtest_year)
+         attr(sim, "large_claims_list") <- meta
+         cov <- distribution_coverage(
+            sim, actual[[v]], levels = levels, groups = groups,
+            include_overall = TRUE
+         )
+         detail[[m]][[v]] <- cov
+         gesamt <- cov[cov$group == "overall" & cov$level == "all", ,
+                       drop = FALSE]
+         if (nrow(gesamt) != 1L) {
+            stop("Overall-Zeile der Abdeckung fehlt.", call. = FALSE)
+         }
+         zeile <- gesamt[, setdiff(names(gesamt), c("group", "level")),
+                         drop = FALSE]
+         rownames(zeile) <- NULL
+         zeile$actual_total <- as.numeric(sum(actual[[v]]))
+         zeile$sim_mean_total <- as.numeric(
+            mean(colSums(matrix(sim, nrow = length(ids))))
+         )
+         zeile <- cbind(
+            data.frame(count_method = m, view = v, stringsAsFactors = FALSE),
+            zeile
+         )
+         zeilen[[length(zeilen) + 1L]] <- zeile
+      }
+   }
+   coverage <- do.call(rbind, zeilen)
+   rownames(coverage) <- NULL
+
+   ov <- runs[[1L]]$count_model$overdispersion
+   auto_method <- if (is.na(ov$dispersion)) {
+      "deterministic"
+   } else if (isTRUE(ov$overdispersed) && isTRUE(ov$alpha > 0)) {
+      "negbin"
+   } else {
+      "poisson"
+   }
+   list(
+      coverage = coverage,
+      coverage_detail = detail,
+      cells = cells,
+      actual = actual,
+      valuation_year = as.integer(valuation_year),
+      backtest_year = as.integer(backtest_year),
+      n = as.integer(n),
+      seed = seed,
+      seed_range = c(seed, seed + n - 1L),
+      count_seed = runs[[1L]]$count_seed,
+      methods = methods,
+      views = views,
+      levels = levels,
+      groups = groups,
+      alpha_method = alpha_method,
+      cell_pooling = cell_pooling,
+      cell_pool_width = cell_pool_width,
+      auto_method = auto_method,
+      count_model = runs[[1L]]$count_model,
+      elapsed_seconds = as.numeric(difftime(Sys.time(), start_time,
+                                             units = "secs")),
+      note = paste(
+         "Abdeckung der M6-Zaehlschicht auf IBNR-Zellen, die im backtest_year",
+         "gross werden (Pseudo-Schaeden je Origin_year x",
+         "Dev_year_of_growing_large; aktive Zellen mit expected > 0 oder",
+         "Ist-Schaeden); count = Anzahl, gross = Bruttoschaden. Keine",
+         "Default-Aenderung; Beispieldaten, keine Kalibrierung auf",
+         "Realbestaenden."
+      )
    )
 }
