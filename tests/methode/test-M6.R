@@ -53,6 +53,7 @@ test_that("M6: ibnr_count_model() baut Zaehlmodell und prueft Ueberdispersion", 
                 c("additive_model", "expected", "deterministic",
                   "deterministic_claims", "exposure", "first_orig_year",
                   "last_orig_year", "years_for_ibnr_pools", "overdispersion",
+                  "alpha_method", "cell_pooling", "cell_pool_width",
                   "method_requested", "method", "method_reason", "alpha",
                   "size", "expected_total", "deterministic_total",
                   "rounding_difference"))
@@ -198,6 +199,112 @@ test_that("M6: draw_ibnr_counts() zieht reproduzierbar und mittelwertstabil", {
    expect_error(draw_ibnr_counts(m, method = "negbin"), "alpha")
 })
 
+test_that("M6: alpha-MLE und Zellbuendelung sind optionale Varianten", {
+   fx <- baue_m6_fixture(FALSE)
+   m <- ibnr_count_model(fx$lcl, fx$first_orig_year, fx$last_orig_year,
+                         exposure = fx$exposure,
+                         years_for_ibnr_pools = fx$years_for_ibnr_pools)
+   expect_equal(m$overdispersion$alpha_method, "moments")
+   expect_equal(m$overdispersion$cell_pooling, "none")
+   expect_equal(m$cell_pool_width, 1L)
+   expect_equal(m$overdispersion$cell_pool_width, 1L)
+   expect_equal(m$overdispersion$n_estimation_cells, 21L)
+   raw <- m$overdispersion$estimation_cells
+   expect_equal(raw, m$overdispersion$cells[
+      m$overdispersion$cells$Expected > 0, , drop = FALSE
+   ])
+   expect_equal(m$overdispersion$alpha_moments, 0)
+   expect_equal(m$overdispersion$alpha_mle, 0)
+   expect_equal(m$overdispersion$loglik_mle,
+                m$overdispersion$loglik_poisson)
+
+   fxo <- baue_m6_fixture(TRUE)
+   mom <- ibnr_count_model(fxo$lcl, fxo$first_orig_year, fxo$last_orig_year,
+                           exposure = fxo$exposure,
+                           years_for_ibnr_pools = fxo$years_for_ibnr_pools)
+   mle <- ibnr_count_model(fxo$lcl, fxo$first_orig_year, fxo$last_orig_year,
+                           exposure = fxo$exposure,
+                           years_for_ibnr_pools = fxo$years_for_ibnr_pools,
+                           alpha_method = "mle")
+   expect_equal(mle$alpha_method, "mle")
+   expect_equal(mle$overdispersion$alpha_method, "mle")
+   expect_equal(mle$overdispersion$alpha,
+                mle$overdispersion$alpha_mle)
+   expect_equal(mle$overdispersion$alpha_raw,
+                mle$overdispersion$alpha_mle)
+   expect_gt(mle$overdispersion$alpha, 0)
+   expect_equal(mle$overdispersion$size,
+                1 / mle$overdispersion$alpha)
+   expect_equal(mle$overdispersion$alpha_moments,
+                mom$overdispersion$alpha)
+   loglik <- function(alpha, y, mu) {
+      sum(stats::dnbinom(y, size = 1 / alpha, mu = mu, log = TRUE))
+   }
+   est <- mom$overdispersion$estimation_cells
+   expect_gte(loglik(mle$overdispersion$alpha, est$Observed, est$Expected),
+              loglik(mom$overdispersion$alpha, est$Observed, est$Expected))
+   expect_equal(mle$overdispersion$loglik_mle,
+                loglik(mle$overdispersion$alpha, est$Observed,
+                       est$Expected))
+   expect_equal(mle$method, "negbin")
+   expect_gt(stats::var(apply(draw_ibnr_counts(mle, n = 500L, seed = 7L),
+                              3L, sum)),
+             stats::var(apply(draw_ibnr_counts(mom, n = 500L, seed = 7L),
+                              3L, sum)))
+
+   poolfx <- ibnr_count_model(
+      fxo$lcl, fxo$first_orig_year, fxo$last_orig_year,
+      exposure = fxo$exposure,
+      years_for_ibnr_pools = fxo$years_for_ibnr_pools,
+      cell_pooling = "origin_cohort", cell_pool_width = 2L
+   )
+   expect_equal(poolfx$cell_pooling, "origin_cohort")
+   expect_equal(poolfx$cell_pool_width, 2L)
+   p <- poolfx$overdispersion
+   expect_equal(p$cell_pooling, "origin_cohort")
+   expect_equal(p$n_cells_positive, nrow(est))
+   expect_lt(p$n_estimation_cells, nrow(est))
+   expect_equal(p$n_estimation_cells, 12L)
+   expect_equal(p$df, 9L)
+   expect_true(all(p$estimation_cells$n_orig_cells <= 2L))
+   expect_true(all(p$estimation_cells$Origin_year_end >=
+                      p$estimation_cells$Origin_year))
+   for (d in unique(est$Dev_year)) {
+      erwartet <- est[est$Dev_year == d, ]
+      gepoolt <- p$estimation_cells[p$estimation_cells$Dev_year == d, ]
+      expect_equal(sum(gepoolt$Observed), sum(erwartet$Observed))
+      expect_equal(sum(gepoolt$Expected), sum(erwartet$Expected))
+   }
+   expect_gt(p$dispersion, 0)
+   expect_equal(poolfx$method, "negbin")
+
+   # Sehr breite Buendelung fasst je Abwicklungsjahr alles zusammen:
+   # df = 0, "auto" faellt auf deterministisch zurueck.
+   grob <- ibnr_count_model(
+      fxo$lcl, fxo$first_orig_year, fxo$last_orig_year,
+      exposure = fxo$exposure,
+      years_for_ibnr_pools = fxo$years_for_ibnr_pools,
+      cell_pooling = "origin_cohort", cell_pool_width = 20L
+   )
+   expect_equal(grob$overdispersion$n_estimation_cells, 3L)
+   expect_equal(grob$overdispersion$df, 0L)
+   expect_true(is.na(grob$overdispersion$dispersion))
+   expect_equal(grob$method, "deterministic")
+
+   expect_error(ibnr_count_model(fx$lcl, fx$first_orig_year,
+                                 fx$last_orig_year, alpha_method = "foo"),
+                "arg")
+   expect_error(ibnr_count_model(fx$lcl, fx$first_orig_year,
+                                 fx$last_orig_year, cell_pooling = "foo"),
+                "arg")
+   expect_error(ibnr_count_model(fx$lcl, fx$first_orig_year,
+                                 fx$last_orig_year, cell_pool_width = 0L),
+                "cell_pool_width")
+   expect_error(ibnr_count_model(fx$lcl, fx$first_orig_year,
+                                 fx$last_orig_year, cell_pool_width = 1.5),
+                "ganze Zahl")
+})
+
 baue_m6_base <- function() {
    list(
       claims_data = minimal_claims_data_xmpl,
@@ -310,8 +417,26 @@ test_that("M6: sicr_count_layer_run() koppelt Seeds und entspricht sicr()", {
                                   count_method = "deterministic"))
    expect_identical(.Random.seed, vorher)
 
+   variante <- sicr_count_layer_run(
+      base, n = 1L, seed = 12345L, count_method = "poisson",
+      count_seed = 54321L, alpha_method = "mle",
+      cell_pooling = "origin_cohort", cell_pool_width = 2L
+   )
+   expect_equal(variante$alpha_method, "mle")
+   expect_equal(variante$cell_pooling, "origin_cohort")
+   expect_equal(variante$cell_pool_width, 2L)
+   expect_equal(variante$count_model$overdispersion$alpha_method, "mle")
+   expect_equal(variante$count_model$cell_pooling, "origin_cohort")
+   expect_equal(variante$metrics$alpha_method, "mle")
+   expect_equal(variante$metrics$cell_pooling, "origin_cohort")
+   expect_equal(variante$metrics$cell_pool_width, 2L)
+
    expect_error(sicr_count_layer_run(base, n = 0L), "n")
    expect_error(sicr_count_layer_run(base, count_method = "foo"), "arg")
+   expect_error(sicr_count_layer_run(base, alpha_method = "foo"), "arg")
+   expect_error(sicr_count_layer_run(base, cell_pooling = "foo"), "arg")
+   expect_error(sicr_count_layer_run(base, n = 1L, cell_pool_width = 0L),
+                "cell_pool_width")
    expect_error(sicr_count_layer_run(base, overrides = list(foo = 1)),
                 "Unbekannte")
 })
