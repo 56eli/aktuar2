@@ -344,8 +344,24 @@ ultimate_history_benchmark <- function(backtest,
          stringsAsFactors = FALSE
       )
    })
-   out <- do.call(rbind, rows)
-   rownames(out) <- NULL
+   if (length(rows)) {
+      out <- do.call(rbind, rows)
+      rownames(out) <- NULL
+   } else {
+      out <- data.frame(
+         portfolio = character(0),
+         calibration_from = integer(0),
+         calibration_to = integer(0),
+         n_metric = integer(0),
+         mean_metric = numeric(0),
+         median_metric = numeric(0),
+         statistic = character(0),
+         benchmark = numeric(0),
+         external_benchmark = numeric(0),
+         origin = character(0),
+         stringsAsFactors = FALSE
+      )
+   }
    attr(out, "origin") <- paste(
       "Kalibriert aus eigener Historie je Bestand (Ultimate-Kennzahl",
       paste0("(", if (is.null(from)) "ab Beginn" else from, " bis ",

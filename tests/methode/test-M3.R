@@ -156,6 +156,13 @@ test_that("M3: ultimate_history_benchmark() kalibriert je Bestand aus eigener Hi
                 "Zu wenige Kennzahlen")
    expect_error(ultimate_history_benchmark(list(series = data.frame(x = 1))),
                 "backtest muss")
+
+   leer <- data.frame(portfolio = character(0), valuation_year = integer(0),
+                      metric = numeric(0), stringsAsFactors = FALSE)
+   kal_leer <- ultimate_history_benchmark(list(series = leer))
+   expect_equal(nrow(kal_leer), 0L)
+   expect_equal(names(kal_leer), names(kal))
+   expect_match(attr(kal_leer, "origin"), "Kalibriert aus eigener Historie")
 })
 
 test_that("M3: ultimate_history_benchmark() auf den Beispieldreiecken", {
