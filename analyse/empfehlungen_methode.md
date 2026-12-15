@@ -29,9 +29,10 @@ M1 gehen über den Bericht hinaus.
 
 - **M1:** umgesetzt in [`methode/M1.R`](../methode/M1.R) (erster Schritt: Realisationsausgabe,
   Risikomaße und Monte-Carlo-Fehler) und [`methode/M1b.R`](../methode/M1b.R) (zweiter Schritt:
-  äußerer Schaden-Bootstrap und Szenario-Ensemble, Komponenten getrennt ausgewiesen); Messung und
-  Einordnung in [`methode/README.md`](../methode/README.md). Offen bleiben andere Resampling-Einheiten
-  (z. B. Kalenderjahre) und die Kalibrierung der Szenariobreiten.
+  äußerer Schaden-Bootstrap mit optionaler Kalenderjahr-Kohorte (`unit = "calendar_year"`) und
+  Szenario-Ensemble, Komponenten getrennt ausgewiesen); Messung und Einordnung in
+  [`methode/README.md`](../methode/README.md). Offen bleiben Regeln für eine kombinierte
+  Unsicherheitsaussage, weitere Resampling-Einheiten und die Kalibrierung der Szenariobreiten.
 - **M2:** umgesetzt in [`methode/M2.R`](../methode/M2.R); Poolbesetzung und -zusammensetzung,
   Parameterstand und Szenario-/Tornado-Hülle mit gekoppelten Seeds, Messung in
   [`methode/README.md`](../methode/README.md).
@@ -133,11 +134,14 @@ Kalenderjahr); die Ergebnisse sind ohne ausreichende Simulationszahl selbst verr
 **Stand.** Der erste Schritt ist in [`methode/M1.R`](../methode/M1.R) umgesetzt
 (`sicr_realisations()`, `risk_measures()`, `sicr_risk_report()`). Der zweite Schritt ist in
 [`methode/M1b.R`](../methode/M1b.R) umgesetzt: `bootstrap_claims()` zieht historische Schäden als
-Einheiten inklusive ihrer Renten mit Zurücklegen, `sicr_bootstrap()` schätzt je Replikation Pools
-und Anzahlen neu und koppelt die Prozessseeds, `sicr_uncertainty_report()` weist Prozessverteilung,
-Parameter-Bootstrap und Szenario-Ensemble über G, M, T, Reserveklassen, Indexierung und
-Historienfenster getrennt aus, ohne die Komponenten zu addieren. Laufzeit-, Speicher- und
-Komponentenmessung in [`methode/README.md`](../methode/README.md).
+Einheiten inklusive ihrer Renten mit Zurücklegen; mit `unit = "calendar_year"` werden stattdessen
+ganze Anfalljahreskohorten (`Origin_year`) gezogen und die vollständige Schadenhistorie bleibt
+zusammen. `sicr_bootstrap()` schätzt je Replikation Pools und Anzahlen neu und koppelt die
+Prozessseeds, `sicr_uncertainty_report()` weist Prozessverteilung, Parameter-Bootstrap und
+Szenario-Ensemble über G, M, T, Reserveklassen, Indexierung und Historienfenster getrennt aus, ohne
+die Komponenten zu addieren. Laufzeit-, Speicher- und Komponentenmessung in
+[`methode/README.md`](../methode/README.md); offen bleiben Regeln für eine kombinierte
+Unsicherheitsaussage und weitere Resampling-Einheiten.
 
 ### M2 — Pool- und Parameterdiagnostik als Pflichtausgabe
 

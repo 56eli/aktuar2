@@ -2,7 +2,7 @@
 # Beispiel- und Messlauf zu M1 (zweiter Schritt: aeusserer Bootstrap und
 # Szenario-Ensemble).
 # Aufruf aus der Repo-Wurzel:
-#   Rscript skripte/methode_m1b.R [minimal|full] [n] [n_boot] [n_scenario]
+#   Rscript skripte/methode_m1b.R [minimal|full] [n] [n_boot] [n_scenario] [claim|calendar_year]
 # Weist Prozessverteilung (feste Pools/Parameter), Parameter-Bootstrap ueber
 # historische Schaeden und Szenario-Ensemble getrennt aus, ohne die
 # Komponenten zu addieren, und schreibt die Tabellen nach ergebnisse/.
@@ -18,8 +18,12 @@ n_boot <- if (length(args) >= 3L) as.integer(args[[3L]]) else {
 n_scenario <- if (length(args) >= 4L) as.integer(args[[4L]]) else {
    if (datensatz == "minimal") 2L else 1L
 }
+unit <- if (length(args) >= 5L) args[[5L]] else "claim"
 if (!datensatz %in% c("minimal", "full")) {
    stop("datensatz muss 'minimal' oder 'full' sein.", call. = FALSE)
+}
+if (!unit %in% c("claim", "calendar_year")) {
+   stop("unit muss 'claim' oder 'calendar_year' sein.", call. = FALSE)
 }
 if (is.na(n) || n < 1L) stop("n muss eine positive ganze Zahl sein.", call. = FALSE)
 if (is.na(n_boot) || n_boot < 1L) {
@@ -80,34 +84,36 @@ bericht <- sicr_uncertainty_report(
    process_seed = 12345L,
    scenario_seed = 12345L,
    level = 0.95,
-   progress = FALSE
+   progress = FALSE,
+   unit = unit
 )
 
 dir.create("ergebnisse", showWarnings = FALSE)
+suffix <- if (unit == "claim") datensatz else paste0(datensatz, "_", unit)
 write.csv(bericht$process,
           file.path("ergebnisse",
-                    paste0("methode_m1b_process_", datensatz, ".csv")),
+                    paste0("methode_m1b_process_", suffix, ".csv")),
           row.names = FALSE)
 write.csv(bericht$parameter_bootstrap,
           file.path("ergebnisse",
-                    paste0("methode_m1b_bootstrap_", datensatz, ".csv")),
+                    paste0("methode_m1b_bootstrap_", suffix, ".csv")),
           row.names = FALSE)
 write.csv(bericht$parameter_summary,
           file.path("ergebnisse",
-                    paste0("methode_m1b_bootstrap_summary_", datensatz,
+                    paste0("methode_m1b_bootstrap_summary_", suffix,
                            ".csv")),
           row.names = FALSE)
 write.csv(bericht$scenario_ensemble,
           file.path("ergebnisse",
-                    paste0("methode_m1b_scenarios_", datensatz, ".csv")),
+                    paste0("methode_m1b_scenarios_", suffix, ".csv")),
           row.names = FALSE)
 write.csv(bericht$scenario_tornado,
           file.path("ergebnisse",
-                    paste0("methode_m1b_tornado_", datensatz, ".csv")),
+                    paste0("methode_m1b_tornado_", suffix, ".csv")),
           row.names = FALSE)
 
-cat(sprintf("Datensatz: %s, Prozess n = %d, Bootstrap B = %d x n = %d, Szenarien n = %d\n",
-            datensatz, n, n_boot, n, n_scenario))
+cat(sprintf("Datensatz: %s, Einheit: %s, Prozess n = %d, Bootstrap B = %d x n = %d, Szenarien n = %d\n",
+            datensatz, unit, n, n_boot, n, n_scenario))
 cat(sprintf("Laufzeit gesamt %.2f s (Prozess %.2f s, Bootstrap %.2f s, Szenarien %.2f s)\n",
             bericht$elapsed_seconds,
             bericht$elapsed_components[["process"]],
@@ -142,5 +148,5 @@ print(bericht$scenario_ensemble[
 ], row.names = FALSE)
 cat("Tornado gross_mean:\n")
 print(bericht$scenario_tornado, row.names = FALSE)
-cat("Vollstaendige Tabellen unter ergebnisse/methode_m1b_*_", datensatz,
+cat("Vollstaendige Tabellen unter ergebnisse/methode_m1b_*_", suffix,
     ".csv\n", sep = "")

@@ -85,8 +85,9 @@ Eine priorisierte Liste methodischer Verbesserungen (Best Value zuerst) steht in
 Pool- und Parameterdiagnostik, Backtesting, Poolstabilität mit gekürzten Historien, Nachlauf und
 Renten, stochastische Spätgroßschadenzahlen sowie bedingt AAD/AAL und gemeinsame Kalenderschocks.
 M1 (Realisationsausgabe, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler;
-äußerer Schaden-Bootstrap und Szenario-Ensemble mit getrennten Komponenten) ist in
-[`methode/M1.R`](methode/M1.R) und [`methode/M1b.R`](methode/M1b.R) umgesetzt, M2 (Pool- und
+äußerer Schaden-Bootstrap mit optionaler Kalenderjahr-Kohorte und Szenario-Ensemble mit getrennten
+Komponenten) ist in [`methode/M1.R`](methode/M1.R) und
+[`methode/M1b.R`](methode/M1b.R) umgesetzt, M2 (Pool- und
 Parameterdiagnostik, Szenario-/Tornado-Hülle) in [`methode/M2.R`](methode/M2.R), M3
 (Ultimate-Backtesting, Kalibrierung aus eigener Historie, Verteilungsabdeckung) in
 [`methode/M3.R`](methode/M3.R), M4 (Poolstabilität: IBNR-Pools und dünne
@@ -161,7 +162,8 @@ Eine einzelne Testdatei lässt sich mit `Rscript skripte/einzeltest.R <datei>` a
 Suite und die Wächterprüfungen entsprechen dem CI-Lauf. Den Messlauf zu M1 startet
 `Rscript skripte/methode_m1.R minimal 50` (oder `full 10`), den zweiten M1-Schritt mit
 Bootstrap und Szenario-Ensemble `Rscript skripte/methode_m1b.R minimal 5 5 2` (oder
-`full 2 3 2`), die Pooldiagnose mit Szenarien `Rscript skripte/methode_m2.R minimal 10`
+`full 2 3 2`, optional fünftes Argument `calendar_year` für die Kalenderjahr-Kohorte), die
+Pooldiagnose mit Szenarien `Rscript skripte/methode_m2.R minimal 10`
 (oder `full 5`), das Backtesting `Rscript skripte/methode_m3.R minimal 10` (oder `full 2`) und
 die Poolstabilität `Rscript skripte/methode_m4.R minimal 10` (oder `full 5`) und die
 Nachlauf-/Sterblichkeitsszenarien `Rscript skripte/methode_m5.R minimal 5` (oder `full 2`)

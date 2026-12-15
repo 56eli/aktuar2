@@ -59,9 +59,15 @@ test_that("M1b: bootstrap_claims() resampelt Schaeden und ihre Renten", {
    r <- bootstrap_claims(cd, pool, active, seed = 1L)
    expect_equal(names(r),
                 c("claims_data", "pool_of_annuities", "active_annuities",
-                  "claim_ids", "seed", "n_claims",
-                  "n_distinct_source_claims"))
+                  "claim_ids", "units", "unit", "seed", "n_units",
+                  "n_claims", "n_distinct_source_claims",
+                  "n_distinct_source_units"))
+   expect_equal(r$unit, "claim")
+   expect_equal(r$n_units, 3L)
+   expect_equal(r$units$n_claims, rep(1L, 3L))
+   expect_equal(r$claim_ids$source_unit, r$claim_ids$source_claim_id)
    expect_equal(r$n_claims, 3L)
+   expect_equal(r$n_distinct_source_claims, r$n_distinct_source_units)
    expect_equal(nrow(r$claim_ids), 3L)
    expect_true(all(r$claim_ids$source_claim_id %in% unique(cd$Claim_id)))
    expect_equal(length(unique(r$claims_data$Claim_id)), 3L)
@@ -125,6 +131,104 @@ test_that("M1b: bootstrap_claims() resampelt Schaeden und ihre Renten", {
    expect_error(bootstrap_claims(cd, active_annuities = data.frame(x = 1),
                                  seed = 1L), "Claim_id")
    expect_error(bootstrap_claims(cd, seed = NA_real_), "seed")
+   expect_error(bootstrap_claims(cd, seed = 1L, unit = "year"), "unit")
+})
+
+test_that("M1b: bootstrap_claims() resampelt Kalenderjahreskohorten", {
+   cd <- data.frame(
+      Claim_id = c("A", "A", "B", "C", "D", "D"),
+      Origin_year = c(2000L, 2000L, 2000L, 2001L, 2002L, 2002L),
+      Calendar_year = c(2000L, 2001L, 2000L, 2001L, 2002L, 2003L),
+      Cl_payment_cal = c(10, 5, 20, 30, 40, 8),
+      Cl_reserve = c(1, 0, 2, 3, 4, 0),
+      An_payment_cal = c(0, 0, 0, 0, 0, 0),
+      An_reserve = c(0, 0, 0, 0, 0, 0),
+      stringsAsFactors = FALSE
+   )
+   pool <- data.frame(
+      Claim_id = c("A", "A", "B", "D"),
+      Annuity_id = c("1", "2", "1", "1"),
+      Entering_year = c(2000L, 2001L, 2000L, 2002L),
+      stringsAsFactors = FALSE
+   )
+   active <- data.frame(
+      Claim_id = c("C", "D"),
+      Annuity_id = c("1", "1"),
+      stringsAsFactors = FALSE
+   )
+   erwartet <- list("2000" = c("A", "B"), "2001" = "C",
+                    "2002" = c("D"))
+
+   set.seed(999)
+   vorher <- .Random.seed
+   r <- bootstrap_claims(cd, pool, active, seed = 1L,
+                         unit = "calendar_year")
+   expect_equal(.Random.seed, vorher)
+   expect_equal(r$unit, "calendar_year")
+   expect_equal(r$n_units, 3L)
+   expect_equal(nrow(r$units), 3L)
+   expect_equal(r$units$draw, 1:3)
+   expect_true(all(r$units$source_unit %in% c(2000L, 2001L, 2002L)))
+   expect_equal(
+      unname(r$units$n_claims),
+      unname(vapply(as.character(r$units$source_unit), function(j) {
+         length(erwartet[[j]])
+      }, integer(1L)))
+   )
+   expect_equal(r$n_claims, sum(r$units$n_claims))
+   expect_equal(nrow(r$claim_ids), r$n_claims)
+   expect_equal(r$n_distinct_source_units,
+                length(unique(r$units$source_unit)))
+
+   # Jede Ziehung enthaelt alle Schaden einer Anfalljahreskohorte, ohne
+   # einzelne Schaden einer Kohorte auszuwaehlen.
+   for (j in seq_len(r$n_units)) {
+      zeilen <- r$claim_ids[r$claim_ids$draw == j, , drop = FALSE]
+      jahr <- as.character(r$units$source_unit[r$units$draw == j])
+      expect_setequal(zeilen$source_claim_id, erwartet[[jahr]])
+      expect_true(all(zeilen$source_unit == as.integer(jahr)))
+      expect_equal(nrow(zeilen), length(erwartet[[jahr]]))
+   }
+
+   # Auch bei Kalenderjahr-Ziehung bleibt die mehrjaehrige Schadenhistorie
+   # zusammen; nur die Claim_id wird neu vergeben.
+   for (j in seq_len(nrow(r$claim_ids))) {
+      src <- r$claim_ids$source_claim_id[j]
+      nid <- r$claim_ids$claim_id[j]
+      got <- r$claims_data[r$claims_data$Claim_id == nid, , drop = FALSE]
+      erwartet_rows <- cd[cd$Claim_id == src, , drop = FALSE]
+      erwartet_rows$Claim_id <- nid
+      rownames(got) <- rownames(erwartet_rows) <- NULL
+      expect_equal(got, erwartet_rows)
+   }
+   expect_equal(length(unique(r$claims_data$Claim_id)), r$n_claims)
+   expect_equal(anyDuplicated(r$claims_data[, c("Claim_id", "Calendar_year")]),
+                0L)
+   expect_true(all(r$pool_of_annuities$Claim_id %in% r$claim_ids$claim_id))
+   expect_true(all(r$active_annuities$Claim_id %in% r$claim_ids$claim_id))
+   for (j in seq_len(nrow(r$claim_ids))) {
+      nid <- r$claim_ids$claim_id[j]
+      src <- r$claim_ids$source_claim_id[j]
+      expect_equal(sum(r$pool_of_annuities$Claim_id == nid),
+                   sum(pool$Claim_id == src))
+      expect_equal(sum(r$active_annuities$Claim_id == nid),
+                   sum(active$Claim_id == src))
+   }
+
+   r2 <- bootstrap_claims(cd, pool, active, seed = 1L,
+                          unit = "calendar_year")
+   expect_equal(r, r2)
+
+   expect_error(bootstrap_claims(cd, seed = 1L, unit = NA_character_),
+                "unit")
+   doppelt <- cd
+   doppelt$Origin_year[2] <- 2001L
+   expect_error(bootstrap_claims(doppelt, seed = 1L,
+                                 unit = "calendar_year"), "Origin_year")
+   ohne_origin <- cd
+   ohne_origin$Origin_year[1] <- NA_integer_
+   expect_error(bootstrap_claims(ohne_origin, seed = 1L,
+                                 unit = "calendar_year"), "Origin_year")
 })
 
 test_that("M1b: sicr_bootstrap() baut Pools/Anzahlen neu und koppelt Seeds", {
@@ -138,7 +242,8 @@ test_that("M1b: sicr_bootstrap() baut Pools/Anzahlen neu und koppelt Seeds", {
    expect_true(all(c("replicates", "realisations", "parameter_summary",
                      "n_boot", "n", "seed", "process_seed",
                      "draw_seed_range", "process_seed_range", "level",
-                     "elapsed_seconds") %in% names(b)))
+                     "unit", "elapsed_seconds") %in% names(b)))
+   expect_equal(b$unit, "claim")
    expect_equal(b$n_boot, 2L)
    expect_equal(b$n, 1L)
    expect_equal(b$draw_seed_range, c(77L, 78L))
@@ -197,6 +302,14 @@ test_that("M1b: sicr_bootstrap() baut Pools/Anzahlen neu und koppelt Seeds", {
    expect_error(sicr_bootstrap(base, n_boot = 1L, seed = NA_real_), "seed")
    expect_error(sicr_bootstrap(base, n_boot = 1L, level = 1), "Bereich")
    expect_error(sicr_bootstrap(base, n_boot = 1L, progress = NA), "progress")
+   expect_error(sicr_bootstrap(base, n_boot = 1L, unit = "year"), "unit")
+
+   # Auch die Kalenderjahr-Einheit laeuft durch die volle Bootstrap-Huelle.
+   b_cal <- sicr_bootstrap(base, n_boot = 1L, n = 1L, seed = 77L,
+                           process_seed = 77L, unit = "calendar_year")
+   expect_equal(b_cal$unit, "calendar_year")
+   expect_equal(nrow(b_cal$replicates), 1L)
+   expect_true(is.finite(b_cal$replicates$gross_mean))
 })
 
 test_that("M1b: sicr_uncertainty_report() weist Komponenten getrennt aus", {
@@ -226,6 +339,7 @@ test_that("M1b: sicr_uncertainty_report() weist Komponenten getrennt aus", {
    expect_equal(rep$metadata$n, 1L)
    expect_equal(rep$metadata$n_boot, 2L)
    expect_equal(rep$metadata$n_scenario, 1L)
+   expect_equal(rep$metadata$unit, "claim")
 
    proc <- rep$process
    expect_true(all(proc$component == "process_fixed_parameters"))
