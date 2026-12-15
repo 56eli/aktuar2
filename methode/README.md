@@ -558,10 +558,14 @@ Alt-Schäden aus `large_claims_list`/IBNR-Pools gewollt ist.
   `coverage` enthält je Zeile `version_set`, `package_version`, `valuation_year`,
   `backtest_year`, `prev_version_set`, `drift_*` und `drift_hint`/`drift_detail` gegen den
   vorherigen Eintrag (Abdeckung/PIT absolut, CRPS relativ, Schwelle `drift_tolerance`);
-  `ultimate` enthält je Eintrag die Ultimate-Kennzahl am Stichtag samt Drift-Hinweis; `runs`
-  protokolliert Stichtag, Paketversions-Label, Szenariozahl und Seed-Bereich. Der
-  Drift-Hinweis ist eine Schwellenmarkierung, keine Signifikanzaussage; Defaults bleiben
-  paperkonform.
+  `ultimate` enthält je Eintrag die Ultimate-Kennzahl am Stichtag samt Drift-Hinweis und
+  nutzt dafür die gemeinsam übergebenen Dreiecke `paid`/`reserved` (per-spec
+  `base`/`base_overrides` ändern nur die Coverage, nicht das Ultimate); `runs`
+  protokolliert Stichtag, Paketversions-Label, Szenariozahl und Seed-Bereich (die Laufzeit
+  steht im R-Objekt, nicht in der versionierten CSV). Fehlt die passende Szenario-/Sicht-
+  bzw. Portfoliozeile im vorherigen Eintrag (z. B. bei eigenen `scenarios` je Eintrag),
+  bleiben `prev_version_set`, `drift_*` und `drift_hint` NA. Der Drift-Hinweis ist eine
+  Schwellenmarkierung, keine Signifikanzaussage; Defaults bleiben paperkonform.
 
 Beispiel aus der Repo-Wurzel:
 

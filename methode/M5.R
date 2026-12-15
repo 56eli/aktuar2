@@ -1333,6 +1333,10 @@ sicr_tail_scenario_timeseries <- function(base,
       cov <- cov[, c(meta, setdiff(names(cov), meta)), drop = FALSE]
       cov_list[[i]] <- cov
       detail[[sp$label]] <- cal$coverage_detail
+      # Das Ultimate-Backtesting nutzt die gemeinsam uebergebenen Dreiecke
+      # paid/reserved (unabhaengig von per-spec base/base_overrides). Fehlt
+      # die passende Szenario-/Sicht- oder Portfoliozeile im vorherigen
+      # Eintrag, bleibt der Drift-Vergleich NA.
       if (!is.null(cal$ultimate)) {
          ser <- cal$ultimate$series
          treffer <- ser[ser$valuation_year == sp$valuation_year, ,

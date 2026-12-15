@@ -879,6 +879,13 @@ test_that("M5: Zeitreihe validiert specs und Eingaben", {
    expect_error(sicr_tail_scenario_timeseries(
       base, specs_ok, progress = NA
    ), "TRUE oder FALSE")
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(), n = 1L, valuation_year = 2022L,
+      progress = NA
+   ), "TRUE oder FALSE")
+   expect_error(sicr_tail_scenario_run(
+      base, n = 1L, progress = NA
+   ), "TRUE oder FALSE")
 
    res <- sicr_tail_scenario_timeseries(
       base,
