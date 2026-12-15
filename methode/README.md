@@ -1724,7 +1724,7 @@ Zellen) stehen unter `ergebnisse/methode_m6_backtest_{coverage,groups,cells}_{mi
 
 ### Kalibrierung von Überdispersion, Zellbündelung, `alpha`-Schätzer und Bootstrap
 
-Aufruf aus der Repo-Wurzel (R 4.3.3, `sicr` 1.1.1, 2026-12-16 UTC; Bewertung 2022, Ist 2023,
+Aufruf aus der Repo-Wurzel (R 4.3.3, `sicr` 1.1.1, 2026-12-15 UTC; Bewertung 2022, Ist 2023,
 Realisationsseeds `12345 .. 12345 + n - 1`, Zählseed `112345`, `data_origin = "example"`,
 synthetische Kalibrierung `n_sim = 50` je `alpha`, `6 × 4` Zellen, `n_predict = 100`, Seed
 12345):
@@ -1761,7 +1761,7 @@ Wahrheit (50 Simulationen je `alpha`; Auszug):
 
 Die Prüfung hält ihr Niveau unter Poisson-Wahrheit nahe `dispersion_level` (Ablehnung
 0,00–0,06 bei 0,05; 0,08–0,14 bei 0,10) und hat bei `alpha >= 0,05` Power 1,00. Zellbündelung
-dämpft `alpha` systematisch (bei `alpha = 0,20` Bias −0,135 bei Breite 2, −0,168 bei Breite 3);
+dämpft `alpha` systematisch (bei `alpha = 0,20` Momente-Bias −0,135 bei Breite 2, −0,167 bei Breite 3; MLE −0,128 bzw. −0,168);
 Poisson unterdeckt bei NB2-Wahrheit (95 %-Abdeckung 0,107), ungepooltes NB2 stellt die
 Abdeckung weitgehend wieder her (0,862–0,883, CRPS rund 252), gebündeltes NB2 unterdeckt
 (0,650–0,689, CRPS rund 266–270). Die vollständigen Tabellen stehen unter

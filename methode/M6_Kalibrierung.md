@@ -83,7 +83,7 @@ Messungen nur illustrativ.
 
 ## Messung auf Beispieldaten (dokumentierte Grenze)
 
-Aufruf aus der Repo-Wurzel (R 4.3.3, `sicr` 1.1.1, 2026-12-16 UTC; Bewertung
+Aufruf aus der Repo-Wurzel (R 4.3.3, `sicr` 1.1.1, 2026-12-15 UTC; Bewertung
 2022, Ist 2023, Seeds `12345 .. 12345 + n - 1`, Zählseed `112345`,
 `data_origin = "example"`, synthetische Kalibrierung `n_sim = 50` je `alpha`,
 `6 × 4` Zellen, `n_predict = 100`, Seed 12345):
@@ -124,15 +124,15 @@ die bekannte Wahrheit:
 | 0,10 | 2 | 103,96 | 1,00 | 1,00 | −0,0652 / 0,0700 | −0,0665 / 0,0684 |
 | 0,20 | 1 | 181,31 | 1,00 | 1,00 | −0,0502 / 0,0743 | −0,0324 / 0,0574 |
 | 0,20 | 2 | 199,17 | 1,00 | 1,00 | −0,1346 / 0,1401 | −0,1282 / 0,1340 |
-| 0,20 | 3 | 195,03 | 1,00 | 1,00 | −0,1677 / 0,1680 | −0,1680 / 0,1690 |
+| 0,20 | 3 | 195,03 | 1,00 | 1,00 | −0,1668 / 0,1684 | −0,1680 / 0,1691 |
 
 Die Prüfung hält ihr Niveau unter Poisson-Wahrheit nahe `dispersion_level`
 (0,00–0,06 bei 0,05; 0,08–0,14 bei 0,10) und hat bei `alpha >= 0,05` auf
 diesen Zellgrößen Power 1,00. Die Momentenschätzung ist ungefähr unverzerrt,
 der MLE hat bei positivem `alpha` meist den kleineren RMSE; Zellbündelung
 reduziert die Schätzellen und `df` und dämpft `alpha` systematisch (bei
-`alpha = 0,20` Bias −0,135 bei Breite 2 und −0,168 bei Breite 3 gegenüber
-−0,050 bei Breite 1 für Momente).
+`alpha = 0,20` Bias −0,135 bei Breite 2 und −0,167 bei Breite 3 gegenüber
+−0,050 bei Breite 1 für Momente; beim MLE ist der Bias bei Breite 3 −0,168).
 
 M3-Abdeckung gegen die bekannte Wahrheit (50 Simulationen, `n_predict = 100`):
 
