@@ -92,8 +92,8 @@ Schritt von M3 (Ultimate-Backtesting, Verteilungsabdeckung) in [`methode/M3.R`](
 M4 (Poolstabilität: IBNR-Pools und dünne Pretail-/Nachlaufklassen bündeln, Mindestpoolgröße,
 gekürzte Historien prüfen) in [`methode/M4.R`](methode/M4.R), M5 (Nachlauf, Renten-Nachlauf mit
 belegtem Verdacht und optionaler getrennter Renten-Sensitivität, nichtlineare Tail-Form optional,
-M/T-/Sterblichkeitsszenarien, Kalibrierungs-/Diagnoseauswertung mit M3-Abdeckung und
-Ultimate-Backtesting) in [`methode/M5.R`](methode/M5.R) und M6 (stochastische
+M/T-/Sterblichkeits-/Generationstafel-Szenarien, Kalibrierungs-/Diagnoseauswertung mit
+M3-Abdeckung und Ultimate-Backtesting) in [`methode/M5.R`](methode/M5.R) und M6 (stochastische
 Spätgroßschadenzahlen: Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix,
 Überdispersionsprüfung, optionale `alpha`-MLE und Zellbündelung, deterministische Fassung als
 Vergleichsfall) in [`methode/M6.R`](methode/M6.R); Messung und offene Teile stehen in

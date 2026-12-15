@@ -4,8 +4,9 @@
 #   Rscript skripte/methode_m5.R [minimal|full] [n]
 # Faehrt die Szenario-Huelle ueber M/T, Tail-Form (Power/Exponential,
 # Default linear paperkonform) und Sterblichkeitstrend (age_shift/mortality)
-# mit gekoppelten Realisationsseeds und schreibt Kennzahlen fuer Best
-# Estimate, RV-Anteil und Netto nach ergebnisse/.
+# sowie die optionale Generationstafel (generation_table) mit gekoppelten
+# Realisationsseeds und schreibt Kennzahlen fuer Best Estimate, RV-Anteil und
+# Netto nach ergebnisse/.
 suppressPackageStartupMessages(library(sicr))
 args <- commandArgs(trailingOnly = TRUE)
 datensatz <- if (length(args) >= 1L) args[[1L]] else "minimal"
