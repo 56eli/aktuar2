@@ -204,7 +204,198 @@ test_that("M4: sicr_pool_stability() entspricht sicr() und nutzt gruppierte Pool
    expect_false(isTRUE(all.equal(sum(duenn[, , "Gross_sum"]),
                                  sum(direkt2[, , "Gross_sum"]))))
 
+   seite <- do.call(sicr_pool_stability,
+                    c(argumente, list(seed = 3L,
+                                      min_pretail_tail_pool_size = 2L)))
+   seite_gruppen <- pretail_tail_pool_groups(pools, min_pool_size = 2L)
+   argumente_seite <- argumente
+   argumente_seite$pools <- seite_gruppen$pools
+   direkt3 <- do.call(sicr::sicr, c(argumente_seite, list(seed = 3L)))
+   expect_equal(as.vector(seite), as.vector(direkt3))
+   expect_equal(dim(seite), dim(direkt3))
+   expect_equal(dimnames(seite), dimnames(direkt3))
+   expect_equal(attr(seite, "pretail_tail_pool_groups")$pretail,
+                seite_gruppen$pretail_summary)
+   expect_equal(attr(seite, "pretail_tail_pool_groups")$tail,
+                seite_gruppen$tail_summary)
+   expect_equal(attr(seite, "pretail_tail_pool_groups")$min_pool_size,
+                2L)
+   expect_equal(attr(seite, "pretail_tail_grouping")$pretail,
+                seite_gruppen$pretail)
+   expect_equal(attr(seite, "pretail_tail_grouping")$tail,
+                seite_gruppen$tail)
+   basis3 <- do.call(sicr::sicr, c(argumente, list(seed = 3L)))
+   expect_false(isTRUE(all.equal(sum(seite[, , "Gross_sum"]),
+                                 sum(basis3[, , "Gross_sum"]))))
+
+   beide2 <- do.call(sicr_pool_stability,
+                     c(argumente, list(seed = 4L, min_pool_size = 2L,
+                                       min_pretail_tail_pool_size = 2L)))
+   expect_equal(attr(beide2, "ibnr_pool_groups")$pool_n, c(2L, 2L))
+   expect_equal(attr(beide2, "pretail_tail_pool_groups")$min_pool_size,
+                2L)
+   expect_equal(dim(beide2), dim(direkt))
+
    expect_error(do.call(sicr_pool_stability,
                         c(argumente, list(seed = 12345L, group_from = 1L))),
                 "group_from")
+   expect_error(do.call(sicr_pool_stability,
+                        c(argumente, list(seed = 12345L,
+                                          min_pretail_tail_pool_size = 0L))),
+                "min_pool_size")
+})
+
+baue_m4_side_pools <- function() {
+   m4_row <- function(payment, exit_class) {
+      data.frame(
+         Ind_cl_payment_cal = as.numeric(payment),
+         Exit_reserve_class = as.numeric(exit_class),
+         New_annuity_1 = 0, New_annuity_2 = 0, New_annuity_3 = 0,
+         New_annuity_4 = 0, New_annuity_5 = 0,
+         Ind_entry_cl_reserve = 0,
+         stringsAsFactors = FALSE
+      )
+   }
+   m4_rows <- function(payments, exit_class) {
+      do.call(rbind, lapply(payments, m4_row, exit_class = exit_class))
+   }
+   dummy <- function(exit_class) m4_row(0, exit_class)
+   pretail <- list(
+      list(m4_rows(c(10, 20), 0), m4_rows(30, 0),
+           m4_rows(c(40, 50), 0), dummy(0)),
+      list(dummy(1), dummy(1), dummy(1), dummy(1)),
+      list(dummy(2), m4_rows(70, 2), dummy(2), dummy(2)),
+      list(dummy(3), dummy(3), dummy(3), dummy(3))
+   )
+   tail <- list(m4_rows(c(100, 200, 300), 0), dummy(1),
+                m4_rows(c(400, 500), 2), dummy(3))
+   pools <- list(pretail, tail, data.frame())
+   attr(pools, "reserve_classes") <- c(10, 20, 30)
+   attr(pools, "years_for_pools") <- 2014:2023
+   attr(pools, "start_of_tail") <- 6L
+   attr(pools, "end_of_tail") <- 10L
+   attr(pools, "threshold") <- 100
+   attr(pools, "index_year") <- 2022L
+   attr(pools, "lower_outlier_limit") <- -Inf
+   attr(pools, "upper_outlier_limit") <- Inf
+   pools
+}
+
+test_that("M4: pretail_tail_pool_groups() buendelt duenne Pretail-/Nachlaufklassen", {
+   pools <- baue_m4_side_pools()
+   basis <- pretail_tail_pool_groups(pools)
+   expect_equal(names(basis),
+                c("pretail", "tail", "pretail_summary", "tail_summary",
+                  "pools", "min_pool_size"))
+   expect_identical(basis$pools, pools)
+   expect_null(basis$min_pool_size)
+   expect_equal(nrow(basis$pretail), 16L)
+   expect_equal(basis$pretail$group_id, 1:16)
+   expect_equal(basis$pretail$n_eff[1:4], c(2L, 1L, 2L, 0L))
+   expect_equal(basis$pretail$n_dummy[1:4], c(0L, 0L, 0L, 1L))
+   expect_equal(basis$tail$group_id, 1:4)
+   expect_equal(basis$tail$n_eff, c(3L, 0L, 2L, 0L))
+   expect_equal(basis$tail$n_dummy, c(0L, 1L, 0L, 1L))
+   expect_equal(basis$pretail_summary$group_id, 1:16)
+   expect_equal(basis$tail_summary$group_id, 1:4)
+   expect_equal(basis$pretail_summary$pool_n,
+                basis$pretail_summary$n)
+
+   g <- pretail_tail_pool_groups(pools, min_pool_size = 2L)
+   expect_equal(g$min_pool_size, 2L)
+   expect_equal(g$pretail_summary$group_id, 1:5)
+   expect_equal(g$pretail_summary$reserve_class, c(0L, 0L, 1L, 2L, 3L))
+   expect_equal(g$pretail_summary$first_dev_year,
+                c(2L, 3L, 2L, 2L, 2L))
+   expect_equal(g$pretail_summary$last_dev_year,
+                c(2L, 5L, 5L, 5L, 5L))
+   expect_equal(g$pretail_summary$n_dev_years,
+                c(1L, 3L, 4L, 4L, 4L))
+   expect_equal(g$pretail_summary$n, c(2L, 4L, 4L, 4L, 4L))
+   expect_equal(g$pretail_summary$n_dummy, c(0L, 1L, 4L, 3L, 4L))
+   expect_equal(g$pretail_summary$n_eff, c(2L, 3L, 0L, 1L, 0L))
+   expect_equal(g$pretail_summary$pool_n, c(2L, 3L, 1L, 1L, 1L))
+   expect_equal(g$pretail_summary$has_real,
+                c(TRUE, TRUE, FALSE, TRUE, FALSE))
+
+   c0d2 <- g$pretail[g$pretail$reserve_class == 0L &
+                        g$pretail$dev_year == 2L, ]
+   expect_equal(c0d2$group_id, 1L)
+   expect_equal(c0d2$n, 2L)
+   expect_equal(c0d2$n_eff, 2L)
+   expect_equal(c0d2$group_pool_n, 2L)
+   expect_equal(c0d2$group_n_eff, 2L)
+   c0d3 <- g$pretail[g$pretail$reserve_class == 0L &
+                        g$pretail$dev_year == 3L, ]
+   expect_equal(c0d3$group_id, 2L)
+   expect_equal(c0d3$group_first_dev_year, 3L)
+   expect_equal(c0d3$group_last_dev_year, 5L)
+   expect_equal(c0d3$group_pool_n, 3L)
+   expect_equal(c0d3$group_n_eff, 3L)
+   c0d5 <- g$pretail[g$pretail$reserve_class == 0L &
+                        g$pretail$dev_year == 5L, ]
+   expect_equal(c0d5$n_dummy, 1L)
+   expect_equal(c0d5$n_eff, 0L)
+   expect_equal(c0d5$group_id, 2L)
+   expect_equal(g$pretail$group_id[g$pretail$reserve_class == 1L], rep(3L, 4L))
+   expect_equal(g$pretail$group_id[g$pretail$reserve_class == 2L], rep(4L, 4L))
+   expect_equal(g$pretail$group_id[g$pretail$reserve_class == 3L], rep(5L, 4L))
+
+   gp <- g$pools
+   expect_equal(attr(gp, "start_of_tail"), 6L)
+   expect_equal(attr(gp, "reserve_classes"), c(10, 20, 30))
+   expect_equal(gp[[1L]][[1L]][[1L]]$Ind_cl_payment_cal, c(10, 20))
+   expect_equal(gp[[1L]][[1L]][[2L]]$Ind_cl_payment_cal, c(30, 40, 50))
+   expect_equal(gp[[1L]][[1L]][[3L]]$Ind_cl_payment_cal, c(30, 40, 50))
+   expect_equal(gp[[1L]][[1L]][[4L]]$Ind_cl_payment_cal, c(30, 40, 50))
+   expect_equal(NROW(gp[[1L]][[2L]][[1L]]), 1L)
+   expect_equal(gp[[1L]][[2L]][[1L]]$Ind_cl_payment_cal, 0)
+   expect_equal(gp[[1L]][[3L]][[2L]]$Ind_cl_payment_cal, 70)
+   expect_equal(gp[[1L]][[3L]][[1L]]$Ind_cl_payment_cal, 70)
+   expect_equal(gp[[1L]][[4L]][[1L]]$Ind_cl_payment_cal, 0)
+
+   expect_equal(g$tail_summary$group_id, 1:2)
+   expect_equal(g$tail_summary$first_reserve_class, c(0L, 1L))
+   expect_equal(g$tail_summary$last_reserve_class, c(0L, 3L))
+   expect_equal(g$tail_summary$n_classes, c(1L, 3L))
+   expect_equal(g$tail_summary$n, c(3L, 4L))
+   expect_equal(g$tail_summary$n_dummy, c(0L, 2L))
+   expect_equal(g$tail_summary$n_eff, c(3L, 2L))
+   expect_equal(g$tail_summary$pool_n, c(3L, 2L))
+   expect_equal(g$tail_summary$has_real, c(TRUE, TRUE))
+   expect_equal(g$tail$group_id, c(1L, 2L, 2L, 2L))
+   expect_equal(g$tail$group_first_reserve_class, c(0L, 1L, 1L, 1L))
+   expect_equal(g$tail$group_last_reserve_class, c(0L, 3L, 3L, 3L))
+   expect_equal(g$tail$group_pool_n, c(3L, 2L, 2L, 2L))
+   expect_equal(g$tail$group_n_eff, c(3L, 2L, 2L, 2L))
+   expect_equal(gp[[2L]][[1L]]$Ind_cl_payment_cal, c(100, 200, 300))
+   expect_equal(gp[[2L]][[2L]]$Ind_cl_payment_cal, c(400, 500))
+   expect_equal(gp[[2L]][[3L]]$Ind_cl_payment_cal, c(400, 500))
+   expect_equal(gp[[2L]][[4L]]$Ind_cl_payment_cal, c(400, 500))
+   expect_equal(gp[[2L]][[2L]]$Exit_reserve_class, c(2, 2))
+
+   pools_dummy <- pools
+   for (ci in seq_len(4L)) {
+      row <- pools[[2L]][[ci]][1L, , drop = FALSE]
+      for (nm in names(row)) row[[nm]] <- 0
+      row$Exit_reserve_class <- ci - 1L
+      pools_dummy[[2L]][[ci]] <- row
+   }
+   h <- pretail_tail_pool_groups(pools_dummy, min_pool_size = 2L)
+   expect_equal(h$tail_summary$n_classes, 4L)
+   expect_equal(h$tail_summary$n_eff, 0L)
+   expect_equal(h$tail_summary$pool_n, 1L)
+   expect_equal(h$tail_summary$has_real, FALSE)
+   expect_equal(vapply(h$pools[[2L]], function(df) df$Exit_reserve_class[1L],
+                       numeric(1)), 0:3)
+   expect_true(all(vapply(h$pools[[2L]], NROW, integer(1)) == 1L))
+
+   expect_error(pretail_tail_pool_groups(list()),
+                "generate_pools")
+   expect_error(pretail_tail_pool_groups(pools, min_pool_size = 0L),
+                "min_pool_size")
+   expect_error(pretail_tail_pool_groups(pools, min_pool_size = 1.5),
+                "min_pool_size")
+   expect_error(pretail_tail_pool_groups(pools, min_pool_size = NA),
+                "min_pool_size")
 })
