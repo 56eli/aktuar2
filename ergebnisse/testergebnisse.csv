@@ -130,3 +130,10 @@
 "tests/methode/test-Standard.R","Standard: Optionen werden durchgereicht und Eingaben geprueft",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: M3/M5-Backtest und Zeitreihe werden integriert und geschrieben",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: Backtest-Konfiguration wird geprueft",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Validierung.R","Validierung: Beispielbasis besteht maschinenlesbaren Gesamtbericht",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Validierung.R","Validierung: Jahreszuordnung erkennt falsche und unsortierte Jahre",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Validierung.R","Validierung: Exposure-Vollstaendigkeit und Werte",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Validierung.R","Validierung: G gegen RV-Prioritaet ohne stille Korrektur",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Validierung.R","Validierung: M/T-Konsistenz und Annahme-Horizont",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Validierung.R","Validierung: bestehende Eingabepruefungen und Zusatzstrukturen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Validierung.R","Validierung: Standardlauf, Reconciliation und Writer",TRUE,FALSE,FALSE,FALSE

@@ -167,5 +167,13 @@ cat(sprintf("Backtest-Zeitreihe: %d Versionssaetze, %d Coverage-Zeilen (Drift-Hi
             if (is.null(bt$ultimate_summary)) 0L else nrow(bt$ultimate_summary),
             bt$elapsed_seconds))
 cat(sprintf("  Hinweis: %s\n", bericht$metadata$backtest_note))
+cat(sprintf("Validierung: %d Pruefungen (Fehler %d, Warnungen %d), Reconciliation %d von %d bestanden\n",
+            bericht$validation$n_checks,
+            bericht$validation$n_errors,
+            bericht$validation$n_warnings,
+            sum(bericht$validation$checks$passed[
+               bericht$validation$checks$area == "reconciliation"
+            ]),
+            sum(bericht$validation$checks$area == "reconciliation")))
 cat("Geschriebene Tabellen:\n")
 cat(paste0("  ", bericht$written_files, collapse = "\n"), "\n")

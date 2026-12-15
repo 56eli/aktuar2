@@ -53,6 +53,15 @@ M1 gehen über den Bericht hinaus.
   Permutationsprüfung, Failure-Injection, Kalibrierungslauf mit Bias, Intervallüberdeckung und
   SBC-Mittelrang, Skript `skripte/methode_e2e.R`); Messung, Grenzen und offene Validierung auf
   Realbeständen stehen in [`methode/README.md`](../methode/README.md).
+- **Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4):** umgesetzt in
+  [`methode/Validierung.R`](../methode/Validierung.R): `sicr_validate()` liefert einen
+  maschinenlesbaren Bericht zu Jahreszuordnung, Exposure-Vollständigkeit, G gegen RV-Priorität,
+  M/T-Konsistenz, den bestehenden `sicr`-Eingabeprüfungen und optional zur Reconciliation
+  Brutto = Zediert + Netto (sowie Zediert = XL + Quote) auf Realisationen und Mittelwerten; keine
+  stillen Korrekturen oder Default-Änderungen. Der Standardlauf prüft Eingaben vor der Simulation,
+  bricht bei Fehlern ab und führt den Bericht als `report$validation` und CSV-Tabelle mit;
+  Messung, Prüfumfang und Can-fail-Belege stehen in
+  [`methode/README.md`](../methode/README.md).
 - **M3:** umgesetzt in [`methode/M3.R`](../methode/M3.R): Ultimate-Kennzahl aus vorhandenen
   Dreiecken gegen Benchmark/eigene Historie, Kalibrierung der Benchmark je Bestand aus eigener
   Historie (`ultimate_history_benchmark()`) und Verteilungsabdeckung (Intervallüberdeckung,

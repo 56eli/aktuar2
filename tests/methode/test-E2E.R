@@ -89,7 +89,9 @@ test_that("E2E: Failure-Injection schlaegt erwartet fehl", {
                      "reinsurance", "pool_of_annuities") %in%
                       fail$check$expected))
    expect_true(any(fail$check$message ==
-                      "Dataframe claims_data is not valid."))
+                      paste("Eingabevalidierung fehlgeschlagen:",
+                            "eingabe_claims_data (eingabe):",
+                            "Column Cl_payment_cal is missing.")))
    erwartet <- mapply(function(msg, exp) grepl(exp, msg, fixed = TRUE),
                       fail$check$message, fail$check$expected,
                       USE.NAMES = FALSE)

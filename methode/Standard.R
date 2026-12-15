@@ -11,7 +11,11 @@
 # Drift-Hinweis) samt optionaler Ultimate-Historie aus ultimate_backtest() (M3)
 # maschinenlesbar in den Bericht und die CSV-Ausgabe aufgenommen; ohne
 # Konfiguration ist report$backtest NULL, die bestehenden Felder und Tabellen
-# bleiben unveraendert. sicr_standard_write() schreibt die Tabellen als CSV.
+# bleiben unveraendert. Der Block report$validation enthaelt den
+# maschinenlesbaren Eingabe-/Annahme- und Reconciliation-Bericht aus
+# sicr_validate() (Validierung.R); Fehler mit Schwere 'error' brechen den
+# Standardlauf vor der Simulation ab, Warnungen bleiben im Bericht sichtbar.
+# sicr_standard_write() schreibt die Tabellen als CSV (inkl. validation).
 
 if (!exists("sicr_uncertainty_report", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M1b.R"))
@@ -24,6 +28,9 @@ if (!exists("sicr_tail_scenario_timeseries", mode = "function")) {
 }
 if (!exists("ultimate_backtest", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M3.R"))
+}
+if (!exists("sicr_validate", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "Validierung.R"))
 }
 
 .standard_check_text <- function(x, name, allow_null = FALSE) {
@@ -179,6 +186,21 @@ sicr_standard_report <- function(base,
       .standard_backtest_check(backtest)
    }
 
+   # Eingabe- und Annahmepruefung vor jedem Datenaufbau/Simulationsschritt:
+   # Fehler brechen ab, Warnungen bleiben im spaeteren Bericht sichtbar. Die
+   # Eingaben werden dabei nicht veraendert.
+   validation_pre <- sicr_validate(base)
+   if (validation_pre$n_errors > 0L) {
+      fehler <- validation_pre$checks[
+         !validation_pre$checks$passed &
+            validation_pre$checks$severity == "error", , drop = FALSE
+      ]
+      stop("Eingabevalidierung fehlgeschlagen: ",
+           paste0(fehler$check, " (", fehler$area, "): ", fehler$message,
+                  collapse = " ; "),
+           call. = FALSE)
+   }
+
    start_time <- Sys.time()
 
    # Die Pools fuer die M2-Diagnose werden aus demselben base gebaut wie im
@@ -272,6 +294,18 @@ sicr_standard_report <- function(base,
                                               units = "secs")),
       elapsed_components = elapsed_components
    )
+   validation <- sicr_validate(base, report = report)
+   report$validation <- validation
+   report$metadata <- c(report$metadata, list(
+      validation_valid = validation$valid,
+      validation_all_passed = validation$all_passed,
+      validation_n_checks = validation$n_checks,
+      validation_n_errors = validation$n_errors,
+      validation_n_warnings = validation$n_warnings,
+      validation_note = validation$metadata$note
+   ))
+   report$elapsed_seconds <- as.numeric(difftime(Sys.time(), start_time,
+                                                  units = "secs"))
    class(report) <- c("sicr_standard_report", "list")
 
    if (!is.null(output_dir)) {
@@ -290,6 +324,10 @@ sicr_standard_write <- function(report,
        is.null(report$diagnostics)) {
       stop("report muss die Ausgabe von sicr_standard_report() sein.",
            call. = FALSE)
+   }
+   if (!is.list(report$validation) || is.null(report$validation$checks) ||
+       !is.data.frame(report$validation$checks)) {
+      stop("report$validation fehlt oder ist ungueltig.", call. = FALSE)
    }
    .standard_check_text(output_dir, "output_dir")
    .standard_check_text(prefix, "prefix")
@@ -331,7 +369,8 @@ sicr_standard_write <- function(report,
       scenario_tornado = report$scenario_tornado,
       pool_occupancy = report$diagnostics$occupancy,
       pool_composition = report$diagnostics$composition,
-      pool_parameters = report$diagnostics$parameters
+      pool_parameters = report$diagnostics$parameters,
+      validation = report$validation$checks
    )
    if (!is.null(report$backtest)) {
       tabellen$backtest_coverage <- report$backtest$coverage

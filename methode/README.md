@@ -13,6 +13,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt ausgewiesen; Regeln für eine kombinierte Unsicherheitsaussage als Entscheidungsvorlage (`M1_Regeln.md`) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M1 + M2 Standardausgabe (Punkt 1, mit optionalem M3/M5-Backtest) | **umgesetzt:** dünne Orchestrierungsfunktion `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten (Prozess, Parameter-Bootstrap, Szenario-Ensemble) und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler Block `backtest` bindet `sicr_tail_scenario_timeseries()` (Coverage, Ultimate-Backtesting, Drift-Hinweis) samt Ultimate-Historie aus `ultimate_backtest()` maschinenlesbar ein; CSV-Writer `sicr_standard_write()`; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
+| Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4) | **umgesetzt:** zentrale maschinenlesbare Validierung `sicr_validate()` prüft Jahreszuordnung, Exposure-Vollständigkeit, G gegen RV-Priorität, M/T-Konsistenz und die bestehenden `sicr`-Eingabeprüfungen; optionaler Bericht prüft Reconciliation Brutto = Zediert + Netto (und Zediert = XL + Quote); keine stillen Korrekturen oder Default-Änderungen; im Standardlauf vor der Simulation und im Bericht integriert | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit (Gamma-Zahlungen, Quote-RV), kanonische Normalisierung, Permutationsprüfung, Failure-Injection und Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang) mit maschinenlesbaren Tabellen; Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`), über den optionalen `backtest`-Block auch im Standardbericht maschinenlesbar; offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2 plus 3.2.7-Schätzung):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); offen: Schwellen mit M3 kalibrieren/validieren und Schätzung auf Realbeständen prüfen | `M4.R` |
@@ -47,6 +48,14 @@ keine Spalte `total` oder `combined`.
   - `diagnostics`: `occupancy`, `composition`, `parameters` und `thin_below`
     aus `pool_diagnostics()` auf denselben aus `base` gebauten Pools, ohne
     neue Simulation;
+  - `validation`: maschinenlesbarer Bericht aus `sicr_validate()` mit
+    `checks` (Spalten `check`, `area`, `severity`, `passed`, `observed`,
+    `expected`, `message`), `valid`/`ok`, `all_passed`, `n_checks`,
+    `n_errors`, `n_warnings` und `metadata`; Fehler mit `severity = "error"`
+    brechen den Standardlauf vor dem Aufbau der Pools/Simulation ab,
+    Warnungen bleiben sichtbar und ändern `valid`/`ok` nicht; die
+    Reconciliation (`area = "reconciliation"`) prüft Brutto = Zediert + Netto
+    auf Realisationen und Mittelwerten;
   - `backtest`: `NULL` ohne Backtest-Konfiguration, sonst die Auswertung aus
     `sicr_tail_scenario_timeseries()` und optional `ultimate_backtest()`:
     `coverage` (je Versionssatz/Szenario/Sicht mit `prev_version_set`,
@@ -65,7 +74,9 @@ keine Spalte `total` oder `combined`.
     zusätzlich `backtest_present`, `backtest_n`, Seeds, `backtest_seed_start/end`,
     `backtest_drift_tolerance`, `backtest_levels/views/groups`,
     `backtest_version_sets`, `backtest_has_ultimate` und `backtest_note`
-    (Abgrenzung: Drift-Hinweis ist keine Signifikanzaussage);
+    (Abgrenzung: Drift-Hinweis ist keine Signifikanzaussage); stets
+    `validation_valid`, `validation_all_passed`, `validation_n_checks`,
+    `validation_n_errors`, `validation_n_warnings` und `validation_note`;
   - `elapsed_seconds` und `elapsed_components` (Prozess, Bootstrap,
     Szenarien, Diagnose; mit Backtest zusätzlich `backtest`);
   - mit gesetztem `output_dir` zusätzlich `written_files`: die vom Writer
@@ -74,7 +85,8 @@ keine Spalte `total` oder `combined`.
   (Standard `ergebnisse`) mit Dateinamen `<prefix>_<tabelle>[_<suffix>].csv`
   und gibt die Pfade unsichtbar zurück. Der Standardlauf kann mit
   `output_dir`/`prefix`/`suffix` direkt schreiben und legt die Pfade dann in
-  `written_files` ab. Mit Backtest kommen die Tabellen `backtest_coverage`,
+  `written_files` ab. Stets kommt die Tabelle `validation` mit den
+  Prüfzeilen aus `report$validation$checks` hinzu; mit Backtest kommen die Tabellen `backtest_coverage`,
   `backtest_ultimate`, `backtest_ultimate_series`, `backtest_ultimate_summary`
   (die letzten drei nur bei gesetzten Dreiecken) und `backtest_runs` hinzu; die
   Backtest-Laufzeit steht nur im R-Objekt, nicht in der versionierten `backtest_runs`-CSV.
@@ -169,8 +181,79 @@ Die maschinenlesbaren Tabellen stehen versioniert unter
 `risk_measures`, `process_realisations`, `parameter_bootstrap`,
 `parameter_summary`, `parameter_realisations`, `scenario_ensemble`,
 `scenario_tornado`, `pool_occupancy`, `pool_composition`, `pool_parameters`,
-`backtest_coverage`, `backtest_ultimate`, `backtest_ultimate_series`,
+`validation`, `backtest_coverage`, `backtest_ultimate`, `backtest_ultimate_series`,
 `backtest_ultimate_summary`, `backtest_runs` und `metadata`.
+
+## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
+
+`source("methode/Validierung.R")` lädt die dünne Validierungsschicht auf unverändertem `sicr` 1.1.1:
+**`sicr_validate(base, report = NULL, tolerance = 1e-8)`** und
+**`sicr_validation_write(validation, output_dir = "ergebnisse", prefix = "validierung", suffix = NULL)`**.
+`sicr_validate()` verändert `base` nicht, korrigiert keine Eingaben und ändert keine Defaults; es meldet
+jeden Befund als Zeile im maschinenlesbaren Bericht der Klasse `sicr_validation_report`:
+
+- `checks`: `data.frame` mit `check`, `area`, `severity` (`error`, `warning` oder `info`), `passed`,
+  `observed`, `expected` und `message`; jede Zeile ist ein Prüfpunkt, kein Abbruch und keine stille
+  Korrektur. `valid`/`ok` sind `TRUE`, wenn kein `error`-Prüfpunkt fehlschlägt; `all_passed` ist nur `TRUE`,
+  wenn auch alle `warning`-Prüfpunkte bestehen; `n_checks`, `n_errors`, `n_warnings` zählen die Zeilen.
+- `metadata`: `first_orig_year`, `last_orig_year`, `threshold`, `min_rv_priority`, `M = start_of_tail - 1`,
+  `T = end_of_tail`, `report_included`, `tolerance` und die Abgrenzung `note` (VaR/TVaR/Quantile sind nicht
+  additiv und werden nicht addiert).
+- **Jahreszuordnung (`area = "jahreszuordnung"`)**: `claims_data` hat ganzzahlige Jahre, je `Claim_id`
+  genau ein `Origin_year`, eindeutige `(Claim_id, Calendar_year)`-Paare, `Origin_year <= Calendar_year <=
+  last_orig_year` und je Schaden aufsteigende Kalenderjahre; `historic_indices$Calendar_year` ist streng
+  aufsteigend, lückenlos und beginnt spätestens bei `first_orig_year` und endet bei `last_orig_year`;
+  `exposure` und `reinsurance` sind streng aufsteigend und enthalten genau `first_orig_year:last_orig_year`;
+  `index_year` ist ein ganzes Jahr zwischen dem ersten historischen Indexjahr und dem letzten zuzüglich
+  250 Jahren.
+- **Exposure-Vollständigkeit (`area = "exposure"`)**: `exposure` enthält genau die Jahre
+  `first_orig_year:last_orig_year` ohne Dubletten und ohne zusätzliche Jahre, mit endlichen positiven
+  Werten. `exposure = NULL` bleibt ausdrücklich zulässig (dann nimmt `sicr` wie bisher eine konstante
+  Exposure von 1 an; der Default bleibt unverändert) und wird als `info`-Zeile dokumentiert.
+- **G gegen RV-Priorität (`area = "g_vs_rv"`)**: `Priority` und `Limit` müssen endlich und nichtnegativ
+  sein. Für aktive XL-Jahre (`Limit > 0`) muss `G = threshold` unter der minimalen Priorität liegen
+  (Paper D.2.2, Empfehlung „sollte“); Jahre ohne XL (`Limit = 0`, etwa mit `Margin_type = "none"`) werden
+  nicht als Priorität gewertet. Ein Verstoß wird als `warning` mit der beobachteten minimalen Priorität
+  und ihrem `Origin_year` gemeldet und nicht korrigiert. Zusätzlich werden fehlende `Limit`-Spalten
+  (`E-F07`) und AAD/AAL-Spalten (von `sicr` 1.1.1 nicht angewendet) als `error` gemeldet.
+- **M/T-Konsistenz (`area = "m_t"`)**: `start_of_tail` und `end_of_tail` sind ganze Zahlen mit
+  `3 <= start_of_tail <= end_of_tail` (`M = start_of_tail - 1`) und `end_of_tail <= 250` (Zukunftshorizont
+  von `sicr`). Bei aktiver künftiger Rentenprognose (`pool_of_annuities` mit Zeilen, `age_shift` und
+  `mortality`) warnt die Prüfung bei `end_of_tail > 121`, weil neue Renten bis Abwicklungsjahr
+  `end_of_tail + 129` reichen und den 250-Jahres-Horizont überschreiten können.
+- **Bestehende Eingabeprüfungen (`area = "eingabe"`)**: `sicr::claims_data_ok()`,
+  `sicr::historic_indices_ok()`, `sicr::exposure_ok()`, `sicr::pool_of_annuities_ok()`,
+  `sicr::active_annuities_ok()`, `sicr::age_shift_ok()`, `sicr::mortality_ok()`, `sicr::indices_ok()` auf
+  den über `sicr::expand_historic_indices()` und `sicr::add_transition_factor()` erweiterten Indizes sowie
+  `sicr::reinsurance_ok()` werden unverändert aufgerufen; ihre Konsolenmeldungen landen im
+  `message`-Feld, nicht auf der Konsole. `area = "parameter"` prüft zusätzlich die direkt vom Standardlauf
+  benötigten Parameter (`first_orig_year`, `last_orig_year`, `threshold`, `reserve_classes`,
+  `expected_year_of_growing_large`, `index_gross_future`/`index_re_future`, Ausreißergrenzen,
+  `years_for_pools`/`years_for_ibnr_pools` und unbekannte Felder).
+- **Reconciliation (`area = "reconciliation"`)**: nur mit übergebenem `report` aus
+  `sicr_standard_report()` prüft `sicr_validate(base, report)` je Zeile `gross = ceded + net` sowie
+  `ceded = ceded_xl + ceded_quota` in `process_realisations` und `parameter_realisations`, `gross = ceded
+  + net` in den Mittelwerten `risk_measures`/`process`, `parameter_bootstrap` und `scenario_ensemble`.
+  Die relative Toleranz bezieht sich auf `max(1, |links|, |rechts|)` und ist standardmäßig `1e-8`; fehlende
+  Tabellen/Spalten, leere Tabellen oder nicht endliche Werte sind `error`. Die nicht additiven
+  VaR/TVaR-/Quantilgrößen werden bewusst nicht addiert; `note` hält das fest.
+- **Standardlauf**: `sicr_standard_report()` ruft `sicr_validate(base)` vor dem Aufbau der Pools und jeder
+  Simulation auf. Ein `error` bricht mit `"Eingabevalidierung fehlgeschlagen: ..."` ab; Warnungen bleiben
+  im Bericht. Nach dem Lauf wird `sicr_validate(base, report = report)` als `report$validation` und in
+  den `metadata`-Feldern abgelegt; `sicr_standard_write()` schreibt die Prüfzeilen als
+  `<prefix>_validation[_<suffix>].csv`. `sicr_validation_write()` schreibt für Einzelläufe
+  `<prefix>_checks[_<suffix>].csv` und `<prefix>_metadata[_<suffix>].csv`.
+- **Messung (R 4.3.3, `sicr` 1.1.1, 2026-12-15 UTC)**: `Rscript skripte/methode_validierung.R minimal`
+  und `... full` prüfen die Beispielbasis mit `n = 1`, `n_boot = 1`, `n_scenario = 1`, Seed 12345. Beide
+  Datensätze bestehen 43 Prüfungen (36 Eingabe-/Annahme-Prüfungen vor dem Lauf, davon 11 `eingabe`,
+  12 `parameter`, 5 `jahreszuordnung`, 4 `m_t`, 2 `exposure`, 2 `g_vs_rv`; nach dem Lauf 7
+  `reconciliation`-Prüfungen), ohne Fehler oder Warnungen; die Beispielbasis hat `G = 400.000` unter der
+  minimalen aktiven RV-Priorität `500.000`, `M = 16`, `T = 50`. Die Messlauf-Tabellen stehen unter
+  `ergebnisse/methode_validierung_checks_{minimal,full}.csv` und
+  `ergebnisse/methode_validierung_metadata_{minimal,full}.csv`; die Standardlauf-Tabellen unter
+  `ergebnisse/methode_standard_validation_{minimal,full}.csv` mit denselben 43 bestandenen Prüfungen und
+  den `validation_*`-Metadatenfeldern. Die Laufzeit des kleinen Validierungs-Messlaufs inklusive
+  Standardlauf und Reconciliation beträgt in der Messsitzung 2,9 s (`minimal`) bzw. 5,8 s (`full`).
 
 ## End-to-End-Validierung mit synthetischer Wahrheit (Punkt 2)
 
@@ -1482,7 +1565,7 @@ sowie `sicr_count_layer_calibration()` (IBNR-Zellen und Ist-Schäden im Vignette
 Poisson und Bootstrap, `negbin` nur bei Überdispersion, Wiederherstellung des
 Sitzungs-Zufallsseeds, Eingabeprüfungen).
 `tests/methode/test-Standard.R` prüft den Standardlauf in fünf Blöcken
-(143 Erwartungen): die getrennte Zusammenführung der M1/M1b-Komponenten und der
+(159 Erwartungen): die getrennte Zusammenführung der M1/M1b-Komponenten und der
 M2-Diagnose gegen die Einzelfunktionen bei identischen Seeds (inklusive
 gekoppelter Baseline, wiederhergestelltem Sitzungsseed und ohne
 `total`/`combined`), das Schreiben und Zurücklesen der CSV-Tabellen über
@@ -1491,7 +1574,17 @@ Szenarien und `thin_below`, die optionale Integration von M3/M5-Backtest und
 Zeitreihe (Coverage-/Drift-Spalten, Ultimate-Historie und -Zusammenfassung gegen
 `ultimate_backtest()`, `backtest_runs` ohne Laufzeit, Metadaten-Abgrenzung zur
 Signifikanz, Writer-Tabellen mit und ohne Dreiecke, wiederhergestellter
-Sitzungsseed) sowie die Ablehnung ungültiger `backtest`-Konfigurationen.
+Sitzungsseed) sowie die Ablehnung ungültiger `backtest`-Konfigurationen; seit
+Punkt 4 zusätzlich die Validierungsfelder im Standardbericht, die
+`validation`-CSV und die `validation_*`-Metadaten.
+`tests/methode/test-Validierung.R` prüft `sicr_validate()` in sieben Blöcken
+(166 Erwartungen): den maschinenlesbaren Gesamtbericht samt unverändertem
+`base`, Jahreszuordnungsfehler (unsortierte, lückenhafte, doppelte und falsch
+zugeordnete Jahre), Exposure-Vollständigkeit und -Werte, G gegen RV-Priorität
+inklusive inaktiver XL-Jahre und fehlender `Priority`/`Limit`/AAD-Spalten,
+M/T-Konsistenz und Annahme-Horizont, alle bestehenden `sicr`-Eingabeprüfungen,
+die Reconciliation-Identitäten inklusive Toleranz- und Fehlerfällen sowie
+Standardlauf-Abbruch, Writer-Rundlauf und Eingabeprüfungen der Writer-Funktionen.
 `tests/methode/test-E2E.R` prüft den synthetischen DGP (bekannte Wahrheit, Sichten brutto/zediert/
 netto, Reproduzierbarkeit, wiederhergestellter Sitzungsseed, Eingabeprüfungen), die Normalisierung
 und die Permutationsprüfung (zeilenweise gemischte Tabellen ergeben denselben Bericht), die
