@@ -43,13 +43,18 @@ von Varianzen oder Quantilen würde Annahmen still setzen und Streuung doppelt z
    aus einem Modellraum. Ohne ausdrücklich begründete und kalibrierte Gewichte gehen Szenarien
    nicht als Wahrscheinlichkeitsmischung in eine gemeinsame Verteilung ein, sondern bleiben
    Sensitivitäts- bzw. Stressband neben der Verteilung.
-6. **Annahmen offen ausweisen.** Für eine Mischung aus Prozess und Parameter-Bootstrap sind
-   mindestens zu dokumentieren: der Bootstrap approximiert die Parameterunsicherheit mit der
-   gewählten Resampling-Einheit; die Prozessziehung ist bedingt auf die Bootstrap-Parameter
-   unabhängig vom Ziehungsmechanismus des Bootstraps; jede Bootstrap-Replikation erhält das
-   empirische Bootstrap-Gewicht (bei Standard-Bootstrap gleich; Abweichungen nur mit Begründung);
-   nicht erfasste Quellen bleiben ausgeschlossen. Annahmen über Unabhängigkeit zwischen
-   Quellen sind zu begründen, nicht still zu setzen.
+6. **Annahmen und Seed-Kopplung offen ausweisen.** Für eine Mischung aus Prozess und
+   Parameter-Bootstrap sind mindestens zu dokumentieren: der Bootstrap approximiert die
+   Parameterunsicherheit mit der gewählten Resampling-Einheit; die Prozessziehung ist bedingt
+   auf die Bootstrap-Parameter unabhängig vom Ziehungsmechanismus des Bootstraps; jede
+   Bootstrap-Replikation erhält das empirische Bootstrap-Gewicht (bei Standard-Bootstrap gleich;
+   Abweichungen nur mit Begründung); nicht erfasste Quellen bleiben ausgeschlossen. `sicr_bootstrap()` ruft
+   `sicr_realisations()` in jeder Bootstrap-Replikation mit demselben `process_seed` auf
+   (`methode/M1b.R:313,327`); die Prozessziehungen sind über die Replikationen gekoppelt
+   (gemeinsame Zufallszahlen) und nicht je Replikation frisch gezogen. Für eine spätere Mischung
+   ist daher festzulegen und zu dokumentieren, ob diese Kopplung beibehalten oder je Replikation
+   ein frischer Prozessseed gezogen wird. Annahmen über Unabhängigkeit zwischen Quellen sind zu
+   begründen, nicht still zu setzen.
 7. **Kalibrierung vor Belastbarkeit.** Eine kombinierte Aussage bleibt als illustrativ
    gekennzeichnet, bis die Verteilung mit M3 (Intervallüberdeckung, PIT/CRPS) auf realen
    Beständen validiert und die Annahmen/Gewichte vom Owner freigegeben sind. Bis dahin ist sie
@@ -72,7 +77,8 @@ Buchstaben können später einzeln beantwortet werden.
   Dokumentation müssen mitgepflegt werden, obwohl die Kalibrierung noch aussteht.
 - **(C) Kombinierte Ausgabe als Default.** *Vorteil:* ein Kennwert für alle Nutzer; *Nachteil:*
   verdeckt die getrennten Quellen und widerspricht der Empfehlung, Komponenten nicht
-  stillschweigend zu addieren; wird nicht empfohlen.
+  stillschweigend zu addieren; wird nicht empfohlen. Setzt eine Wahl in E2 (A/B) und E3 voraus
+  und widerspricht E2 (C).
 
 ### E2 — Welche Quellen dürfen in eine gemeinsame Verteilung?
 
@@ -90,9 +96,12 @@ Buchstaben können später einzeln beantwortet werden.
   hergeben; wird ohne Kalibrierung nicht empfohlen.
 - **(C) Keine gemeinsame Verteilung, dauerhaft nur getrennte Komponenten.** *Vorteil:* maximale
   Vorsicht, kein Zusatzcode; *Nachteil:* beantwortet die Frage nach dem Zusammenhang der Quellen
-  nicht und lässt Nutzer die Kombination selbst und möglicherweise falsch vornehmen.
+  nicht und lässt Nutzer die Kombination selbst und möglicherweise falsch vornehmen. Wird E2 (C)
+  gewählt, entfallen E1 und E3 für eine kombinierte Ausgabe.
 
 ### E3 — Freigabe und Kalibrierung
+
+Gilt nur, falls E1/E2 eine kombinierte Ausgabe vorsehen.
 
 - **(A, empfohlen) Kombinierte Aussage erst nach Kalibrierung und Owner-Freigabe verbindlich.**
   Vorher höchstens illustrativ und ausdrücklich so beschriftet; verbindliche Nutzung erst nach
@@ -100,12 +109,10 @@ Buchstaben können später einzeln beantwortet werden.
   Scheingenauigkeit; *Nachteil:* braucht reale Daten und eine Owner-Entscheidung.
 - **(B) Illustrative kombinierte Ausgabe vor Kalibrierung erlauben.** *Vorteil:* früh nutzbar;
   *Nachteil:* Gefahr, dass die illustrative Zahl als belastbar gelesen wird.
-- **(C) Dauerhaft nur getrennte Ausgabe, unabhängig von der Kalibrierung.** *Vorteil:* kein
-  Pflegeaufwand; *Nachteil:* schließt eine spätere belastbare Gesamtaussage aus.
 
 ## Mindestangaben einer späteren optionalen Ausgabe
 
-Falls E1 nicht (A) oder (C) gewählt wird, muss eine kombinierte Ausgabe mindestens ausweisen:
+Für jede kombinierte Ausgabe (E1 (A) oder (B)) muss mindestens ausgewiesen werden:
 `components` (enthaltene Quellen), `target` (Zielgröße), `combination_method` (z. B. geschachtelte
 Mischung), `assumptions`, `weights`, `unit`, `n`, `n_boot`, `seed`-Bereiche,
 `calibration_status`/`illustrative` und die getrennten Komponenten daneben. Die kombinierten
@@ -115,9 +122,10 @@ Werte dürfen nicht in bestehende Felder der Einzelkomponenten geschrieben werde
 
 - Ohne Option bleiben `total`/`combined` und alle bestehenden Rückgabewerte unverändert; die
   vorhandenen Tests in [`tests/methode/test-M1b.R`](../tests/methode/test-M1b.R) sichern das ab.
-- Eine Mischung wird aus den vorhandenen Realisationen gebildet; die Sichten bleiben je
-  Realisation gekoppelt, und der Mittelwert der Mischung entspricht dem gewichteten Mittel der
-  bedingten Mittelwerte.
+- Eine Mischung kann aus den vorhandenen `parameter_realisations` gebildet werden oder je
+  Bootstrap-Replikation frische Prozessseeds ziehen; die gewählte Seed-Kopplung wird dokumentiert
+  und in den Metadaten ausgewiesen. Die Sichten bleiben je Realisation gekoppelt, und der
+  Mittelwert der Mischung entspricht dem gewichteten Mittel der bedingten Mittelwerte.
 - Tests decken mindestens ab: Default unverändert, Opt-in-Namen und Metadaten, Gewichte,
   Vergleich der Mischungsmittel mit den Komponentenmitteln, Ausschluss der Szenarien aus der
   Wahrscheinlichkeitsmischung ohne Gewichte, keine Veränderung der Sitzungs-Zufallsseed.
