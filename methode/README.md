@@ -12,7 +12,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 |---|---|---|
 | M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap und Szenario-Ensemble, Komponenten getrennt ausgewiesen | `M1.R`, `M1b.R` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
-| M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung der Benchmarks auf eigene Bestände | `M3.R` |
+| M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
 | M4 Poolstabilität | **umgesetzt (Schritte 1–2):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`) oder Mindestpoolgröße (`min_pool_size`) bündeln; ebenso dünne Pretail-/Nachlaufklassen mit `min_pool_size` (Pretail entlang Abwicklungsjahren je Reserveklasse, Nachlauf entlang Reserveklassen), Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; gekürzte Historien nach 3.2.7 geprüft; offen: Schwellen kalibrieren/validieren und 3.2.7-Schätzung des Jahres des Großwerdens prüfen | `M4.R` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung im Vignettenbeispiel und führt das historische Ultimate-Backtesting mit; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: Kalibrierung/Default-Entscheidung auf Realbeständen | `M5.R` |
 | M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; offen: Kalibrierung auf Realbeständen, nichtparametrischer Bootstrap der Faktoren, Validierung mit M3 | `M6.R` |
@@ -264,7 +264,7 @@ Poolstabilität (M4).
 
 ## M3 — Backtesting auf gleicher Preisbasis, Verteilungsabdeckung
 
-`source("methode/M3.R")` lädt drei Funktionen:
+`source("methode/M3.R")` lädt vier Funktionen:
 
 - **`ultimate_backtest(paid, reserved, benchmarks = NULL)`** erwartet Kalenderjahr-Dreiecke
   (Zeilen Anfalljahre, Spalten Kalenderjahre; Zahlungen inkrementell, Reserven am Ende des
@@ -277,6 +277,17 @@ Poolstabilität (M4).
   deren Abweichungen ausgewiesen; `summary` fasst Mittel/Median/Min/Max, Benchmark-Abstand und
   die Zahl der Jahre über Benchmark bzw. eigener Historie je Bestand zusammen. Das erste
   Bewertungsjahr hat keine Kennzahl; bei `BE_{t-1} = 0` bleibt sie `NA`.
+- **`ultimate_history_benchmark(backtest, statistic = c("mean", "median"), from = NULL,
+  to = NULL, min_years = 1L)`** kalibriert je Bestand eine Benchmark aus der eigenen
+  Ultimate-Historie: Mittelwert oder Median der endlichen `metric`-Werte aus der Ausgabe von
+  `ultimate_backtest()`, optional auf das Kalenderjahrfenster `from`..`to` begrenzt und mit
+  Mindestzahl `min_years`. Zurückgegeben werden `portfolio`, `calibration_from`,
+  `calibration_to`, `n_metric`, `mean_metric`, `median_metric`, `statistic`, `benchmark`,
+  `external_benchmark` (aus `summary`) und `origin` je Bestand; `attr(..., "origin")`
+  dokumentiert Fenster, Statistik, Mindestzahl und die Herkunft der externen Benchmark. Die
+  Kalibrierung über die Gesamthistorie ist retrospektiv und enthält das Bewertungsjahr; für die
+  rollierende Jahresbewertung ohne Look-ahead dient weiterhin `own_history_mean`/`own_history_diff`
+  aus `ultimate$series` (nur Vorjahre).
 - **`actual_payments_matrix(claims_data, claim_ids, calendar_years, columns = "Cl_payment_cal")`**
   baut die tatsächlichen nominalen Zahlungen je Schaden und Kalenderjahr (fehlende Zellen 0,
   mehrere Datensätze je Zelle werden summiert) passend zu `sicr_series()`.
@@ -294,7 +305,13 @@ Die **Benchmark-Herkunft** ist im Code und in `attr(..., "benchmark_origin")` fe
 9 % (KH-Bestände) bzw. 10 % (Feuer, Sach) nach DAV-Ergebnisbericht S. 22, 43, 49, dokumentiert
 in [`analyse/F_plots_backtesting.md`](../analyse/F_plots_backtesting.md) (F-H01). Der
 Beispielbestand ist keiner Sparte zugeordnet; im Beispielskript wird der Benchmark 10 % nur
-illustrativ gesetzt.
+illustrativ für die Gegenüberstellung gesetzt. Zusätzlich kalibriert
+`ultimate_history_benchmark()` je Bestand eine Benchmark aus der eigenen Ultimate-Historie
+(Mittelwert oder Median der endlichen Kennzahlen im optionalen Fenster `from`..`to`,
+`min_years`); `origin` je Zeile und `attr(..., "origin")` dokumentieren Fenster, Statistik,
+Anzahl und die externe Herkunft. Die Kalibrierung über die Gesamthistorie ist retrospektiv;
+für die rollierende Bewertung ohne Look-ahead bleibt `own_history_mean` in `ultimate$series`
+maßgeblich.
 
 ### Messung auf den Beispieldaten
 
@@ -314,7 +331,21 @@ illustrativ; Werte gerundet):
 | `annuities` | 1989–2023 | 29 | 0,101 | 0,072 | −0,011 | 0,607 | 8 | 3 |
 
 Die vollständigen Zeitreihen stehen unter `ergebnisse/methode_m3_ultimate.csv` und
-`ergebnisse/methode_m3_ultimate_summary.csv`.
+`ergebnisse/methode_m3_ultimate_summary.csv`. Die Kalibrierung aus der eigenen Historie
+(`ultimate_history_benchmark(ultimate)`, Statistik `mean`, volles Fenster) steht in
+`ergebnisse/methode_m3_benchmark_calibration.csv`:
+
+| Bestand | Fenster | n Kennzahlen | Mittel | Median | Benchmark (`mean`) | externer Benchmark |
+|---|---|---:|---:|---:|---:|---:|
+| `claims` | 1990–2023 | 34 | 0,363 | 0,197 | 0,363 | 0,10 |
+| `annuities` | 1995–2023 | 29 | 0,101 | 0,072 | 0,101 | 0,10 |
+
+Die eigene Historie liegt bei `claims` deutlich über dem illustrativen DAV-Benchmark 10 %
+(33/34 Jahre darüber; auch der Median 0,197 liegt darüber), bei `annuities` liegt der Mittelwert
+nahe 10 %, der Median darunter (8/29 Jahre über 10 %). Die Dreiecke sind Beispiel-/synthetische
+Daten; die Werte sind Illustration, keine Kalibrierung auf reale Bestände. Die Wahl von
+Statistik und Fenster bleibt eine Modellentscheidung; für die rollierende Bewertung ohne
+Look-ahead gilt weiterhin `own_history_mean` (laufender Mittelwert der Vorjahre).
 
 Verteilungsabdeckung im Vignettenbeispiel (Reservierung 2022, Ist 2023, Seed 12345; jeweils
 777 bzw. 15 Zellen/Schäden; CRPS in der Einheit der Zahlungen):
@@ -337,8 +368,9 @@ Zahl `n` ist klein, die Abdeckung damit verrauscht und keine Kalibrierung auf Re
 die PIT-Werte um 0,5 zeigen keine grobe Einseitigkeit, die Renten-Abdeckung liegt angesichts
 der kleinen Stichprobe hoch. Die Zeitreihe der Kennzahlen über Bewertungsstichtage und
 Versionssätze mit Drift-Hinweis ist in `M5.R` als
-`sicr_tail_scenario_timeseries()` umgesetzt und im M5-Abschnitt gemessen; offen
-bleibt die Kalibrierung der Benchmarks auf eigene Bestände.
+`sicr_tail_scenario_timeseries()` umgesetzt und im M5-Abschnitt gemessen; die Benchmark lässt
+sich je Bestand aus der eigenen Historie kalibrieren (`ultimate_history_benchmark()`), offen
+bleibt die Kalibrierung auf reale Bestände und die Festlegung von Statistik/Fenster.
 
 ## M4 — Poolstabilität
 

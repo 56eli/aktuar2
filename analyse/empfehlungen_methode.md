@@ -35,13 +35,14 @@ M1 gehen über den Bericht hinaus.
 - **M2:** umgesetzt in [`methode/M2.R`](../methode/M2.R); Poolbesetzung und -zusammensetzung,
   Parameterstand und Szenario-/Tornado-Hülle mit gekoppelten Seeds, Messung in
   [`methode/README.md`](../methode/README.md).
-- **M3 (erster Schritt):** umgesetzt in [`methode/M3.R`](../methode/M3.R): Ultimate-Kennzahl
-  aus vorhandenen Dreiecken gegen Benchmark/eigene Historie und Verteilungsabdeckung
-  (Intervallüberdeckung, PIT/CRPS) aus `sicr_series()`; Messung im Vignettenbeispiel in
+- **M3:** umgesetzt in [`methode/M3.R`](../methode/M3.R): Ultimate-Kennzahl aus vorhandenen
+  Dreiecken gegen Benchmark/eigene Historie, Kalibrierung der Benchmark je Bestand aus eigener
+  Historie (`ultimate_history_benchmark()`) und Verteilungsabdeckung (Intervallüberdeckung,
+  PIT/CRPS) aus `sicr_series()`; Messung im Vignettenbeispiel in
   [`methode/README.md`](../methode/README.md). Die Zeitreihe über Bewertungsstichtage und
   Versionssätze mit Drift-Hinweis ist mit `sicr_tail_scenario_timeseries()` in
-  [`methode/M5.R`](../methode/M5.R) umgesetzt; offen bleibt die Kalibrierung der Benchmarks
-  auf eigene Bestände.
+  [`methode/M5.R`](../methode/M5.R) umgesetzt; offen bleibt die Kalibrierung auf reale
+  Bestände und die Festlegung von Statistik/Fenster.
 - **M4 (Schritte 1–2):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
   IBNR-Abwicklungsjahre (`group_from`) und dünner Pools (`min_pool_size`) mit Anfalljahrsgrenze,
   Bündelung dünner Pretail-Zellen entlang Abwicklungsjahren und dünner Nachlaufklassen entlang
@@ -190,17 +191,24 @@ Benchmark-Herkunft dokumentieren.
 **Grenzen.** Backtesting validiert die Vergangenheit, nicht die Zukunft, und braucht ausreichende
 Historie. Parameter dürfen nicht so lange an das Backtesting angepasst werden, bis es gut aussieht.
 
-**Stand.** Der erste Schritt ist in [`methode/M3.R`](../methode/M3.R) umgesetzt:
+**Stand.** Der erste Schritt und die Benchmark-Kalibrierung sind in
+[`methode/M3.R`](../methode/M3.R) umgesetzt:
 `ultimate_backtest()` berechnet die Ultimate-Kennzahl aus vorhandenen Kalenderjahr-Dreiecken
-gegen Benchmark und eigene Historie je Bestand; `distribution_coverage()` wertet
+gegen Benchmark und eigene Historie je Bestand; `ultimate_history_benchmark()` kalibriert je
+Bestand eine Benchmark aus der eigenen Ultimate-Historie (Mittel oder Median der endlichen
+Kennzahlen, optionales Fenster `from`..`to`, `min_years`) und dokumentiert Fenster, Statistik
+und externe Herkunft; die retrospektive Kalibrierung ist von der rollierenden Bewertung ohne
+Look-ahead (`own_history_mean`) getrennt. `distribution_coverage()` wertet
 Intervallüberdeckung, PIT und CRPS aus `sicr_series()` je Reserveklasse, Anfalljahr und
 Abwicklungsjahr aus, `actual_payments_matrix()` baut die Ist-Zahlungen auf derselben nominalen
 Preisbasis. Beispiel- und Messlauf: `skripte/methode_m3.R`; Messung und Benchmark-Herkunft
-(9 % KH bzw. 10 % Feuer/Sach, S. 22, 43, 49) stehen in [`methode/README.md`](../methode/README.md).
+(9 % KH bzw. 10 % Feuer/Sach, S. 22, 43, 49; eigene Historie je Bestand in
+`ergebnisse/methode_m3_benchmark_calibration.csv`) stehen in
+[`methode/README.md`](../methode/README.md).
 Die Zeitreihe der Kennzahlen über Bewertungsstichtage und Versionssätze mit Drift-Hinweis
 ist mit `sicr_tail_scenario_timeseries()` in [`methode/M5.R`](../methode/M5.R) umgesetzt
 und in [`methode/README.md`](../methode/README.md) gemessen; offen bleibt die Kalibrierung
-der Benchmarks auf eigene Bestände.
+auf reale Bestände und die Festlegung von Statistik/Fenster.
 
 ### M4 — Poolstabilität: späte IBNR-Jahre bündeln, Mindestpoolgröße, gekürzte Historien nutzen
 

@@ -246,6 +246,132 @@ ultimate_backtest <- function(paid, reserved, benchmarks = NULL,
    out
 }
 
+# Kalibriert je Bestand eine Benchmark aus der eigenen Ultimate-Historie
+# (Mittelwert oder Median der endlichen Kennzahlen im gewaehlten Fenster).
+# Die Kalibrierung ist eine retrospektive Einordnung des Gesamtbestands; fuer
+# die rollierende Jahresbewertung ohne Look-ahead dient die Spalte
+# own_history_mean aus ultimate_backtest() (nur Vorjahre).
+ultimate_history_benchmark <- function(backtest,
+                                       statistic = c("mean", "median"),
+                                       from = NULL,
+                                       to = NULL,
+                                       min_years = 1L) {
+   if (!is.list(backtest) || !is.data.frame(backtest$series) ||
+       !all(c("portfolio", "valuation_year", "metric") %in%
+            names(backtest$series))) {
+      stop("backtest muss die Ausgabe von ultimate_backtest() mit series sein.",
+           call. = FALSE)
+   }
+   statistic <- match.arg(statistic)
+   if (!is.numeric(min_years) || length(min_years) != 1L ||
+       is.na(min_years) || !is.finite(min_years) ||
+       min_years != floor(min_years) || min_years < 1) {
+      stop("min_years muss eine positive ganze Zahl sein.", call. = FALSE)
+   }
+   min_years <- as.integer(min_years)
+   jahr_pruefen <- function(x, arg) {
+      if (is.null(x)) return(NULL)
+      if (!is.numeric(x) || length(x) != 1L || is.na(x) ||
+          !is.finite(x) || x != floor(x)) {
+         stop(arg, " muss NULL oder ein ganzes Kalenderjahr sein.",
+              call. = FALSE)
+      }
+      as.integer(x)
+   }
+   from <- jahr_pruefen(from, "from")
+   to <- jahr_pruefen(to, "to")
+   if (!is.null(from) && !is.null(to) && from > to) {
+      stop("from darf nicht nach to liegen.", call. = FALSE)
+   }
+
+   series <- backtest$series
+   portfolio <- as.character(series$portfolio)
+   jahre <- suppressWarnings(as.integer(as.character(series$valuation_year)))
+   if (anyNA(jahre)) {
+      stop("valuation_year in backtest$series muss ganze Jahre enthalten.",
+           call. = FALSE)
+   }
+   if (!is.numeric(series$metric)) {
+      stop("metric in backtest$series muss numerisch sein.", call. = FALSE)
+   }
+   if (any(!is.finite(series$metric) & !is.na(series$metric))) {
+      stop("metric in backtest$series darf nur endliche Werte oder NA enthalten.",
+           call. = FALSE)
+   }
+
+   ext <- rep(NA_real_, length(unique(portfolio)))
+   if (!is.null(backtest$summary) && is.data.frame(backtest$summary) &&
+       all(c("portfolio", "benchmark") %in% names(backtest$summary))) {
+      ext <- backtest$summary$benchmark[
+         match(unique(portfolio), as.character(backtest$summary$portfolio))
+      ]
+   }
+   ext <- stats::setNames(ext, unique(portfolio))
+
+   ext_origin <- attr(backtest, "benchmark_origin")
+   if (!is.character(ext_origin) || length(ext_origin) < 1L ||
+       any(!nzchar(ext_origin))) {
+      ext_origin <- .m3_benchmark_origin
+   }
+   ext_origin <- paste(ext_origin, collapse = " ")
+
+   ports <- unique(portfolio)
+   rows <- lapply(ports, function(p) {
+      keep <- portfolio == p & is.finite(series$metric)
+      if (!is.null(from)) keep <- keep & jahre >= from
+      if (!is.null(to)) keep <- keep & jahre <= to
+      n <- as.integer(sum(keep))
+      if (n < min_years) {
+         stop("Zu wenige Kennzahlen fuer Bestand '", p, "': ", n,
+              " (min_years = ", min_years, ").", call. = FALSE)
+      }
+      werte <- series$metric[keep]
+      jahre_keep <- jahre[keep]
+      mittel <- mean(werte)
+      med <- stats::median(werte)
+      data.frame(
+         portfolio = p,
+         calibration_from = min(jahre_keep),
+         calibration_to = max(jahre_keep),
+         n_metric = n,
+         mean_metric = mittel,
+         median_metric = med,
+         statistic = statistic,
+         benchmark = if (statistic == "mean") mittel else med,
+         external_benchmark = unname(ext[[p]]),
+         origin = paste0("eigene Historie ", min(jahre_keep), "-",
+                         max(jahre_keep), " (n = ", n, ", ", statistic, ")"),
+         stringsAsFactors = FALSE
+      )
+   })
+   if (length(rows)) {
+      out <- do.call(rbind, rows)
+      rownames(out) <- NULL
+   } else {
+      out <- data.frame(
+         portfolio = character(0),
+         calibration_from = integer(0),
+         calibration_to = integer(0),
+         n_metric = integer(0),
+         mean_metric = numeric(0),
+         median_metric = numeric(0),
+         statistic = character(0),
+         benchmark = numeric(0),
+         external_benchmark = numeric(0),
+         origin = character(0),
+         stringsAsFactors = FALSE
+      )
+   }
+   attr(out, "origin") <- paste(
+      "Kalibriert aus eigener Historie je Bestand (Ultimate-Kennzahl",
+      paste0("(", if (is.null(from)) "ab Beginn" else from, " bis ",
+             if (is.null(to)) "Ende" else to, ", Statistik '", statistic,
+             "', min_years = ", min_years, ")"),
+      "; externe Benchmark-Herkunft:", ext_origin
+   )
+   out
+}
+
 actual_payments_matrix <- function(claims_data, claim_ids, calendar_years,
                                    columns = "Cl_payment_cal") {
    if (!is.data.frame(claims_data)) {

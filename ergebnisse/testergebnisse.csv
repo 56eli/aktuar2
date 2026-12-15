@@ -92,6 +92,8 @@
 "tests/methode/test-M2.R","M2: sicr_scenario_run() koppelt Realisationen ueber den Seed",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M2.R","M2: sicr_scenarios(), sicr_tornado() und sicr_scenario_grid()",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M3.R","M3: ultimate_backtest() berechnet Ultimate, BE und Kennzahl",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M3.R","M3: ultimate_history_benchmark() kalibriert je Bestand aus eigener Historie",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M3.R","M3: ultimate_history_benchmark() auf den Beispieldreiecken",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M3.R","M3: ultimate_backtest() auf den Beispieldreiecken",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M3.R","M3: actual_payments_matrix() summiert und fuellt fehlende Zellen",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M3.R","M3: distribution_coverage() berechnet Ueberdeckung, PIT und CRPS",TRUE,FALSE,FALSE,FALSE

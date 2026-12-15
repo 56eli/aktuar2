@@ -81,6 +81,117 @@ test_that("M3: ultimate_backtest() berechnet Ultimate, BE und Kennzahl", {
    expect_true(is.na(r3$summary$n_above_benchmark))
 })
 
+test_that("M3: ultimate_history_benchmark() kalibriert je Bestand aus eigener Historie", {
+   jahre <- 2020:2023
+   paid <- matrix(0, 4, 4, dimnames = list(as.character(jahre),
+                                           as.character(jahre)))
+   reserved <- paid
+   paid["2020", ] <- c(100, 50, 25, 10)
+   reserved["2020", ] <- c(300, 200, 100, 0)
+   paid["2021", ] <- c(0, 80, 40, 20)
+   reserved["2021", ] <- c(0, 240, 120, 0)
+   paid["2022", ] <- c(0, 0, 60, 30)
+   reserved["2022", ] <- c(0, 0, 180, 0)
+   paid["2023", ] <- c(0, 0, 0, 50)
+   reserved["2023", ] <- c(0, 0, 0, 150)
+   r <- ultimate_backtest(paid, reserved, benchmarks = 0.10,
+                          benchmark_origin = "Test-Herkunft")
+   werte <- c(0.9, 85 / 440, -0.35)
+
+   kal <- ultimate_history_benchmark(r)
+   expect_equal(names(kal),
+                c("portfolio", "calibration_from", "calibration_to",
+                  "n_metric", "mean_metric", "median_metric", "statistic",
+                  "benchmark", "external_benchmark", "origin"))
+   expect_equal(kal$portfolio, "portfolio")
+   expect_equal(kal$calibration_from, 2021L)
+   expect_equal(kal$calibration_to, 2023L)
+   expect_equal(kal$n_metric, 3L)
+   expect_equal(kal$mean_metric, mean(werte))
+   expect_equal(kal$median_metric, stats::median(werte))
+   expect_equal(kal$statistic, "mean")
+   expect_equal(kal$benchmark, mean(werte))
+   expect_equal(kal$external_benchmark, 0.10)
+   expect_match(kal$origin, "eigene Historie 2021-2023 \\(n = 3, mean\\)")
+   expect_match(attr(kal, "origin"), "Kalibriert aus eigener Historie")
+   expect_match(attr(kal, "origin"), "Test-Herkunft")
+
+   kal_med <- ultimate_history_benchmark(r, statistic = "median")
+   expect_equal(kal_med$statistic, "median")
+   expect_equal(kal_med$benchmark, stats::median(werte))
+   expect_equal(kal_med$mean_metric, mean(werte))
+
+   kal_fenster <- ultimate_history_benchmark(r, from = 2022, to = 2023)
+   expect_equal(kal_fenster$calibration_from, 2022L)
+   expect_equal(kal_fenster$calibration_to, 2023L)
+   expect_equal(kal_fenster$n_metric, 2L)
+   expect_equal(kal_fenster$benchmark, mean(werte[2:3]))
+
+   kal_ab <- ultimate_history_benchmark(r, from = 2022)
+   expect_equal(kal_ab$n_metric, 2L)
+   kal_bis <- ultimate_history_benchmark(r, to = 2022)
+   expect_equal(kal_bis$n_metric, 2L)
+   expect_equal(kal_bis$benchmark, mean(werte[1:2]))
+
+   # Mehrere Bestaende, externe Benchmarks und zu wenige Beobachtungen
+   r2 <- ultimate_backtest(
+      list(KH = paid, Feuer = paid * 2),
+      list(KH = reserved, Feuer = reserved * 2),
+      benchmarks = c(KH = 0.09, Feuer = 0.10)
+   )
+   kal2 <- ultimate_history_benchmark(r2)
+   expect_equal(kal2$portfolio, c("KH", "Feuer"))
+   expect_equal(kal2$external_benchmark, c(0.09, 0.10))
+   expect_equal(kal2$benchmark, rep(mean(werte), 2L))
+
+   expect_error(ultimate_history_benchmark(r, statistic = "minimum"),
+                "arg")
+   expect_error(ultimate_history_benchmark(r, min_years = 0),
+                "min_years")
+   expect_error(ultimate_history_benchmark(r, from = 2023.5),
+                "from")
+   expect_error(ultimate_history_benchmark(r, from = 2023, to = 2022),
+                "from darf nicht")
+   expect_error(ultimate_history_benchmark(r, from = 2024),
+                "Zu wenige Kennzahlen")
+   expect_error(ultimate_history_benchmark(list(series = data.frame(x = 1))),
+                "backtest muss")
+
+   leer <- data.frame(portfolio = character(0), valuation_year = integer(0),
+                      metric = numeric(0), stringsAsFactors = FALSE)
+   kal_leer <- ultimate_history_benchmark(list(series = leer))
+   expect_equal(nrow(kal_leer), 0L)
+   expect_equal(names(kal_leer), names(kal))
+   expect_match(attr(kal_leer, "origin"), "Kalibriert aus eigener Historie")
+})
+
+test_that("M3: ultimate_history_benchmark() auf den Beispieldreiecken", {
+   r <- ultimate_backtest(
+      paid = list(claims = all_claims_paid_xmpl,
+                  annuities = all_annuities_paid_xmpl),
+      reserved = list(claims = all_claims_reserved_xmpl,
+                      annuities = all_annuities_reserved_xmpl),
+      benchmarks = c(claims = 0.10, annuities = 0.10)
+   )
+   kal <- ultimate_history_benchmark(r)
+   expect_equal(kal$portfolio, c("claims", "annuities"))
+   expect_equal(kal$n_metric, c(34L, 29L))
+   expect_equal(kal$calibration_from, c(1990L, 1995L))
+   expect_equal(kal$calibration_to, c(2023L, 2023L))
+   expect_equal(kal$mean_metric[1], 0.36282207169864, tolerance = 1e-10)
+   expect_equal(kal$median_metric[1], 0.197315104047747, tolerance = 1e-10)
+   expect_equal(kal$mean_metric[2], 0.100846269338242, tolerance = 1e-10)
+   expect_equal(kal$median_metric[2], 0.0722430133747512,
+                tolerance = 1e-10)
+   expect_equal(kal$external_benchmark, c(0.10, 0.10))
+   expect_equal(kal$benchmark, kal$mean_metric)
+   expect_match(kal$origin[1], "eigene Historie 1990-2023 \\(n = 34, mean\\)")
+   expect_match(kal$origin[2], "eigene Historie 1995-2023 \\(n = 29, mean\\)")
+
+   kal_med <- ultimate_history_benchmark(r, statistic = "median")
+   expect_equal(kal_med$benchmark, kal$median_metric)
+})
+
 test_that("M3: ultimate_backtest() auf den Beispieldreiecken", {
    r <- ultimate_backtest(
       paid = list(claims = all_claims_paid_xmpl,
