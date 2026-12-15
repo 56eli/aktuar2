@@ -893,7 +893,8 @@ sicr_tail_scenario_calibration <- function(base,
       stop("scenarios darf nicht leer sein.", call. = FALSE)
    }
    tail_names <- c("tail_form", "tail_shape", "tail_rate", "annuity_tail")
-   erlaubt <- c(.m2_config_fields(), tail_names)
+   szenario_names <- c("start_of_tail", "end_of_tail", "age_shift", "mortality")
+   erlaubt <- c(szenario_names, tail_names)
    if (length(scenarios)) {
       for (nm in names(scenarios)) {
          ov <- scenarios[[nm]]
@@ -908,22 +909,17 @@ sicr_tail_scenario_calibration <- function(base,
             }
             unbekannt <- setdiff(names(ov), erlaubt)
             if (length(unbekannt)) {
+               if (any(unbekannt %in% .m2_config_fields())) {
+                  stop("Szenario '", nm,
+                       "' darf Datenbasis und Bewertungsjahre im Backtest nicht aendern: ",
+                       paste(unbekannt, collapse = ", "), call. = FALSE)
+               }
                stop("Unbekannte Parameter in overrides: ",
                     paste(unbekannt, collapse = ", "), call. = FALSE)
-            }
-            if (any(c("claims_data", "first_orig_year", "last_orig_year") %in%
-                    names(ov))) {
-               stop("Szenario '", nm,
-                    "' darf Datenbasis und Bewertungsjahre im Backtest nicht aendern.",
-                    call. = FALSE)
             }
          }
       }
    }
-
-   baseline_case <- .m5_build_case(vignette_base, "linear", 1, 1)
-   actual <- .m5_vignette_actual(base, vignette_base, baseline_case,
-                                 backtest_year)
 
    had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
    old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
@@ -935,6 +931,10 @@ sicr_tail_scenario_calibration <- function(base,
          rm(".Random.seed", envir = .GlobalEnv)
       }
    }, add = TRUE)
+
+   baseline_case <- .m5_build_case(vignette_base, "linear", 1, 1)
+   actual <- .m5_vignette_actual(base, vignette_base, baseline_case,
+                                 backtest_year)
 
    start_time <- Sys.time()
    zeilen <- list()

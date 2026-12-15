@@ -655,8 +655,10 @@ Rscript skripte/methode_m5_backtest.R minimal 5
 Rscript skripte/methode_m5_backtest.R full 2
 ```
 
-Die Baseline-Abdeckung entspricht exakt der M3-Messung (kleine Abweichungen nur durch `n`);
-`delta_*` ist die Abweichung eines Szenarios von der paperkonformen Baseline. Auszug der
+Die Baseline-Abdeckung entspricht bei gleichem `n` der M3-Messung (die M3-CSV nutzt für
+`minimal` `n = 10`, hier `n = 5`, daher weichen die minimal-Werte dort ab; `full` mit `n = 2`
+stimmt mit der M3-CSV überein); `delta_*` ist die Abweichung eines Szenarios von der
+paperkonformen Baseline. Auszug der
 Abweichungen (vollständige Tabellen unter
 `ergebnisse/methode_m5_backtest_coverage_<datensatz>.csv` und
 `ergebnisse/methode_m5_backtest_groups_<datensatz>.csv`):
@@ -908,7 +910,8 @@ samt optionaler Variante `annuity_tail = "none"` (getrennte Renten-Komponente, S
 und nichtlineare Tail-Form unverändert), die Gleichheit der linearen Szenario-Hülle mit
 `sicr_scenario_run()` sowie Szenario-Raster, Seed-Kopplung und Tornados; für
 `sicr_tail_scenario_calibration()` prüft es die Sichten/Delta-Spalten gegen Baseline,
-die Übereinstimmung der linearen Serie mit `sicr_series()`, die Einbindung von
+die Übereinstimmung der linearen Serie mit `sicr_series()` für `n = 2`, die Ist-Matrizen
+(Schadenzahlungen, Renten, brutto, RV) des Vignettenfalls, die Einbindung von
 `ultimate_backtest()`, die Wirkung eines starken Overrides und die Eingabeprüfungen. `tests/methode/test-M6.R` prüft `ibnr_count_model()` (Erwartungsmatrix
 und deterministische Rundung aus `sicr`, Unabhängigkeit von der Exposure-Reihenfolge,
 Überdispersionskennzahlen und Methodenwahl Poissons/Negativ-Binomial/deterministisch,

@@ -528,10 +528,10 @@ test_that("M5: Kalibrierungsauswertung vergleicht Szenarien mit M3-Diagnosen", {
    # Linearer Default der Szenario-Serie stimmt mit sicr_series() ueberein.
    serien <- .m5_variant_series(
       case, vb, list(form = "linear", shape = 1, rate = 1), "shared",
-      n = 1L, seed = 77L, views = c("claims", "annuities", "gross", "rv")
+      n = 2L, seed = 77L, views = c("claims", "annuities", "gross", "rv")
    )
    gemeinsam <- list(
-      n = 1L, large_claims_list = case$large_claims_list,
+      n = 2L, large_claims_list = case$large_claims_list,
       first_orig_year = vb$first_orig_year,
       last_orig_year = vb$last_orig_year,
       pools = case$pools, indices = case$indices, history = case$history,
@@ -557,6 +557,27 @@ test_that("M5: Kalibrierungsauswertung vergleicht Szenarien mit M3-Diagnosen", {
    expect_equal(as.numeric(serien$gross),
                 as.numeric(serien$claims + serien$annuities))
 
+   # Ist-Matrizen des Vignettenfalls: Schadenzahlungen, Renten, brutto und RV.
+   base_full <- base
+   base_full$claims_data <- claims_data_xmpl
+   base_full$pool_of_annuities <- pool_of_annuities_xmpl
+   base_full$active_annuities <- active_annuities_xmpl
+   vb_full <- .m5_vignette_base(base_full, 2022L)
+   case_full <- .m5_build_case(vb_full, "linear", 1, 1)
+   act <- .m5_vignette_actual(base_full, vb_full, case_full, 2023L)
+   ids_full <- case_full$large_claims_list$Claim_id
+   expect_equal(act$claims,
+                actual_payments_matrix(base_full$claims_data, ids_full,
+                                       2023L, columns = "Cl_payment_cal"))
+   expect_equal(act$annuities,
+                actual_payments_matrix(base_full$claims_data, ids_full,
+                                       2023L, columns = "An_payment_cal"))
+   expect_equal(act$gross, act$claims + act$annuities)
+   expect_equal(sum(act$claims), 9326314, tolerance = 1)
+   expect_equal(sum(act$annuities), 1148289, tolerance = 1)
+   expect_equal(sum(act$rv), 1005092, tolerance = 1)
+   expect_gt(sum(act$rv), 0)
+
    # Ohne Baseline bleiben die Delta-Spalten NA; Eingaben werden geprueft.
    ohne <- sicr_tail_scenario_calibration(
       base, scenarios = list(tail_fast = list(tail_form = "power")),
@@ -575,6 +596,12 @@ test_that("M5: Kalibrierungsauswertung vergleicht Szenarien mit M3-Diagnosen", {
    expect_error(sicr_tail_scenario_calibration(
       base, scenarios = list(x = list(last_orig_year = 2020L))
    ), "Bewertungsjahre")
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(x = list(first_orig_year = 2000L))
+   ), "Datenbasis")
+   expect_error(sicr_tail_scenario_calibration(
+      base, scenarios = list(x = list(claims_data = base$claims_data))
+   ), "Datenbasis")
    expect_error(sicr_tail_scenario_calibration(
       base, scenarios = list(x = list(unbekannt = 1))
    ), "Unbekannte")
