@@ -43,6 +43,20 @@ cat("Ultimate-Backtesting (Formel: ",
     attr(ultimate, "formula"), ", Benchmark illustrativ ",
     benchmark_demo * 100, " %):\n", sep = "")
 print(ultimate$summary, row.names = FALSE)
+
+# Benchmark je Bestand aus der eigenen Ultimate-Historie kalibrieren
+# (retrospektiver Mittelwert/Median; rollierende Jahresbewertung ohne
+# Look-ahead bleibt own_history_mean in ultimate$series).
+kalibrierung <- ultimate_history_benchmark(ultimate)
+write.csv(kalibrierung,
+          file.path("ergebnisse", "methode_m3_benchmark_calibration.csv"),
+          row.names = FALSE)
+cat("Benchmark-Kalibrierung aus eigener Historie (retrospektiv):\n")
+print(kalibrierung[, c("portfolio", "calibration_from", "calibration_to",
+                       "n_metric", "mean_metric", "median_metric",
+                       "statistic", "benchmark", "external_benchmark")],
+      row.names = FALSE)
+
 cat("Letzte Bewertungsjahre (Auszug):\n")
 letzte <- do.call(rbind, lapply(split(ultimate$series,
                                      ultimate$series$portfolio),

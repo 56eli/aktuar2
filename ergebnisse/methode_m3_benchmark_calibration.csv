@@ -1,0 +1,3 @@
+"portfolio","calibration_from","calibration_to","n_metric","mean_metric","median_metric","statistic","benchmark","external_benchmark","origin"
+"claims",1990,2023,34,0.36282207169864,0.197315104047747,"mean",0.36282207169864,0.1,"eigene Historie 1990-2023 (n = 34, mean)"
+"annuities",1995,2023,29,0.100846269338242,0.0722430133747512,"mean",0.100846269338242,0.1,"eigene Historie 1995-2023 (n = 29, mean)"
