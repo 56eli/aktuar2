@@ -40,7 +40,9 @@ test_that("README: drei Stufen und Kernverweise sind vorhanden", {
                      "12 Verbesserungsvorschläge", "0 kritisch", "8 hoch",
                      "Realdaten_Anforderung.md", "M8_Evidenz.md",
                      "https://tanjaki.duckdns.org/sicr/",
-                     "methode/Realdaten.md", "freclaimset3fire9207")) {
+                     "methode/Realdaten.md", "freclaimset3fire9207",
+                     "FR/Proxy-only", "methode/Realdaten_Kalibrierung.R",
+                     "methode_kalibrierung_casdatasets.R")) {
       expect_true(grepl(begriff, text, fixed = TRUE), info = begriff)
    }
    for (ziel in c("methode/M1.R", "methode/M1b.R", "methode/M2.R",
@@ -78,7 +80,7 @@ test_that("README: relative Links und Anker sind auflösbar", {
    }
 })
 
-test_that("README: Änderungsliste nennt jeden gemergten PR seit #3", {
+test_that("README: Änderungsliste nennt jeden PR seit #3", {
    text <- lies(readme)
    start <- regexpr("### Vollständige Änderungsliste seit PR #3", text,
                     fixed = TRUE)[1L]
@@ -94,10 +96,37 @@ test_that("README: Änderungsliste nennt jeden gemergten PR seit #3", {
       gregexpr("https://github\\.com/56eli/aktuar2/pull/[0-9]+", abschnitt)
    )[[1L]]
    nummern <- as.integer(sub("^.*/pull/", "", treffer))
-   erwartet <- c(3:11, 13:24, 26:42, 44:48)
+   erwartet <- c(3:11, 13:24, 26:42, 44:50, 52, 53)
    fehlend <- setdiff(erwartet, nummern)
    expect_length(fehlend, 0L)
    for (n in erwartet) {
       expect_true(n %in% nummern, info = paste("PR", n))
    }
+})
+
+test_that("README: Kalibrierstatus und Testzahlen sind aktuell", {
+   text <- lies(readme)
+   for (alt in c("Kalibrierung der `methode/`-Diagnosen zurückgestellt",
+                 "163 `test_that`-Blöcke mit 2410 Erwartungen",
+                 "163 Blöcke/2410 Erwartungen")) {
+      expect_false(grepl(alt, text, fixed = TRUE), info = alt)
+   }
+   dateien <- c(
+      list.files(file.path(root, "befunde"), "^test-.*\\.R$", full.names = TRUE),
+      list.files(file.path(root, "tests", "verbesserungen"), "^test-.*\\.R$",
+                 full.names = TRUE),
+      list.files(file.path(root, "tests", "methode"), "^test-.*\\.R$",
+                 full.names = TRUE)
+   )
+   inhalt <- vapply(dateien, function(f) lies(f), character(1))
+   zaehle <- function(muster) {
+      sum(vapply(inhalt, function(x) {
+         length(regmatches(x, gregexpr(muster, x, perl = TRUE))[[1L]])
+      }, integer(1)))
+   }
+   bloecke <- zaehle("test_that\\(")
+   erwartungen <- zaehle("expect_[A-Za-z0-9_]+\\(")
+   expect_true(grepl(sprintf("%d `test_that`-Blöcke mit %d Erwartungen",
+                             bloecke, erwartungen), text, fixed = TRUE),
+               info = sprintf("Blöcke %d, Erwartungen %d", bloecke, erwartungen))
 })
