@@ -52,8 +52,8 @@ M1 gehen über den Bericht hinaus.
 - **End-to-End-Validierung (Punkt 2):** umgesetzt in [`methode/E2E.R`](../methode/E2E.R)
   (synthetischer Gamma-DGP mit bekannter Wahrheit und Quote-RV, kanonische Normalisierung,
   Permutationsprüfung, Failure-Injection, Kalibrierungslauf mit Bias, Intervallüberdeckung und
-  SBC-Mittelrang, Skript `skripte/methode_e2e.R`); Messung, Grenzen und offene Validierung auf
-  Realbeständen stehen in [`methode/README.md`](../methode/README.md).
+  SBC-Mittelrang, Skript `skripte/methode_e2e.R`); Messung, Grenzen und die zurückgestellte
+  Validierung auf Realbeständen stehen in [`methode/README.md`](../methode/README.md).
 - **Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4):** umgesetzt in
   [`methode/Validierung.R`](../methode/Validierung.R): `sicr_validate()` liefert einen
   maschinenlesbaren Bericht zu Jahreszuordnung, Exposure-Vollständigkeit, G gegen RV-Priorität,
@@ -70,8 +70,9 @@ M1 gehen über den Bericht hinaus.
   [`methode/README.md`](../methode/README.md). Die Zeitreihe über Bewertungsstichtage und
   Versionssätze mit Drift-Hinweis ist mit `sicr_tail_scenario_timeseries()` in
   [`methode/M5.R`](../methode/M5.R) umgesetzt und über das optionale `backtest`-Argument Teil
-  des Standardberichts (`methode_standard_backtest_*`); offen bleibt die Kalibrierung auf reale
-  Bestände und die Festlegung von Statistik/Fenster.
+  des Standardberichts (`methode_standard_backtest_*`); die Kalibrierung auf reale Bestände ist
+  zurückgestellt ([`methode/Realdaten.md`](../methode/Realdaten.md)), offen bleibt die
+  Festlegung von Statistik/Fenster.
 - **M4 (Schritte 1–2 + adaptive Schwellen + 3.2.7-Schätzung + EB-Pooling):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
   IBNR-Abwicklungsjahre (`group_from`), dünner Pools (`min_pool_size`) mit Anfalljahrsgrenze oder
   adaptiver Schwellen aus der beobachteten Poolstreuung (`adaptive_target_rel_se`,
@@ -277,7 +278,8 @@ ist mit `sicr_tail_scenario_timeseries()` in [`methode/M5.R`](../methode/M5.R) u
 in [`methode/README.md`](../methode/README.md) gemessen und über den optionalen
 `backtest`-Block im Standardlauf (`sicr_standard_report()`/`skripte/methode_standard.R`)
 maschinenlesbar ausgewiesen; der Drift-Hinweis ist eine Schwellenmarkierung, keine
-Signifikanzaussage. Offen bleibt die Kalibrierung auf reale Bestände und die Festlegung von
+Signifikanzaussage. Die Kalibrierung auf reale Bestände ist zurückgestellt
+([`methode/Realdaten.md`](../methode/Realdaten.md)), offen bleibt die Festlegung von
 Statistik/Fenster.
 
 ### M4 — Poolstabilität: späte IBNR-Jahre bündeln, Mindestpoolgröße, gekürzte Historien nutzen

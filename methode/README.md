@@ -726,8 +726,9 @@ Versionssätze mit Drift-Hinweis ist in `M5.R` als
 `sicr_tail_scenario_timeseries()` umgesetzt, im M5-Abschnitt gemessen und über den optionalen
 `backtest`-Block Teil des Standardlaufs (`Standard.R`/`skripte/methode_standard.R`, Tabellen
 `methode_standard_backtest_*`); die Benchmark lässt sich je Bestand aus der eigenen Historie
-kalibrieren (`ultimate_history_benchmark()`), offen bleibt die Kalibrierung auf reale Bestände
-und die Festlegung von Statistik/Fenster.
+kalibrieren (`ultimate_history_benchmark()`), die Kalibrierung auf reale Bestände ist
+zurückgestellt ([`Realdaten.md`](Realdaten.md)), offen bleibt die Festlegung von
+Statistik/Fenster.
 
 ## M4 — Poolstabilität
 
@@ -837,7 +838,8 @@ und die Festlegung von Statistik/Fenster.
   `growing_large_estimate` und `expected_year_of_growing_large` halten Schätzung und verwendetes
   Jahr fest; `sicr` 1.1.1 selbst bleibt unverändert. Der 3.2.7-Schätzer ist implementiert und in
   `tests/methode/test-M4.R` getestet (Median/Mittel/Modus, gekürzte vs. volle Jahrgänge,
-  `generate_pools()`-Wirkung); offen bleibt nur seine Kalibrierung auf Realbeständen.
+  `generate_pools()`-Wirkung); seine Kalibrierung auf Realbeständen ist zurückgestellt
+  ([`Realdaten.md`](Realdaten.md)).
 - **`sicr_pool_threshold_calibration(base, variants = NULL, n = 10L, seed = 12345L, valuation_year = NULL, include_baseline = TRUE, views = c("claims", "gross"), levels = c(0.5, 0.9, 0.95), groups = c("reserve_class", "origin_year", "dev_year"), progress = FALSE)`**
   validiert feste und adaptive Poolvarianten mit der M3-Verteilungsabdeckung
   (`distribution_coverage()`): im Vignettenbeispiel (Bewertung `valuation_year`, Ist
