@@ -42,7 +42,9 @@ test_that("README: drei Stufen und Kernverweise sind vorhanden", {
                      "https://tanjaki.duckdns.org/sicr/",
                      "methode/Realdaten.md", "freclaimset3fire9207",
                      "FR/Proxy-only", "methode/Realdaten_Kalibrierung.R",
-                     "methode_kalibrierung_casdatasets.R")) {
+                     "methode_kalibrierung_casdatasets.R",
+                     "Methodendiagnose", "CSV-Exporten", "Login-Bremse",
+                     "Realdaten-Uploads")) {
       expect_true(grepl(begriff, text, fixed = TRUE), info = begriff)
    }
    for (ziel in c("methode/M1.R", "methode/M1b.R", "methode/M2.R",
@@ -96,7 +98,7 @@ test_that("README: Änderungsliste nennt jeden PR seit #3", {
       gregexpr("https://github\\.com/56eli/aktuar2/pull/[0-9]+", abschnitt)
    )[[1L]]
    nummern <- as.integer(sub("^.*/pull/", "", treffer))
-   erwartet <- c(3:11, 13:24, 26:42, 44:50, 52, 53)
+   erwartet <- c(3:11, 13:24, 26:42, 44:50, 52, 53, 54)
    fehlend <- setdiff(erwartet, nummern)
    expect_length(fehlend, 0L)
    for (n in erwartet) {

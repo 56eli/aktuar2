@@ -437,7 +437,11 @@ Rechner, geschützter `/sicr`-Dienst, R-Hülle) und den getesteten CASdatasets-S
 PR [#52](https://github.com/56eli/aktuar2/pull/52) ergänzte den FR/Proxy-only-Kalibrierungslauf
 und die Ergebnis-CSVs; PR [#53](https://github.com/56eli/aktuar2/pull/53) aktualisiert dieses
 README auf den Entwicklungsstand durch #49, #50 und #52 (Status, Testzahlen,
-Änderungsliste).
+Änderungsliste). PR [#54](https://github.com/56eli/aktuar2/pull/54) beschreibt den aktuellen
+`/sicr`-Deploy-Stand (CSV-Uploads und -Exporte, optionale browser-adaptierte
+Methodendiagnose/Backtest-Schicht, Login-Bremse und Realdaten-Empfänger) in
+[`README.md`](README.md), [`docs/README.md`](docs/README.md), [`docs/index.html`](docs/index.html),
+[`methode/README.md`](methode/README.md) und [`methode/Realdaten.md`](methode/Realdaten.md).
 
 ### Vollständige Änderungsliste seit PR #3
 
@@ -514,7 +518,7 @@ und Tests stehen im jeweiligen PR).
 | [#47](https://github.com/56eli/aktuar2/pull/47) | README in drei Stufen (Methode, Audits und Befunde, Ergänzungen seit PR #3), vollständige Änderungsliste mit Referenzlinks, Methodenentwicklung, Link-/Anker- und Listen-Test | [`README.md`](README.md), [`tests/methode/test-README.R`](tests/methode/test-README.R) |
 | [#48](https://github.com/56eli/aktuar2/pull/48) | Statische, selbstenthaltene GitHub-Pages-Seite mit interaktivem, vereinfachtem Rechenmodell (M1-/M5-/M6-Motive), Presets, Abgrenzung zu `sicr`/R und Tests | [`docs/index.html`](docs/index.html), [`docs/methode.js`](docs/methode.js), [`docs/README.md`](docs/README.md), [`tests/methode/test-Seite.R`](tests/methode/test-Seite.R), [`tests/site/methode.test.cjs`](tests/site/methode.test.cjs) |
 
-#### Pages-Live-Status, `/sicr`-Dienst und FR/Proxy-only-Kalibrierung (PR #49–#53)
+#### Pages-Live-Status, `/sicr`-Dienst und FR/Proxy-only-Kalibrierung (PR #49–#54)
 
 | PR | Was geändert wurde | Belege im Repository |
 |---|---|---|
@@ -522,6 +526,7 @@ und Tests stehen im jeweiligen PR).
 | [#50](https://github.com/56eli/aktuar2/pull/50) | Geschützten `/sicr`-Dienst und getesteten CASdatasets-Realdatenstand (`freclaimset3fire9207`) integriert: drei Oberflächen, Proxy-Grenzen, Doku und Guards | [`methode/Realdaten.md`](methode/Realdaten.md), [`README.md`](README.md), [`docs/README.md`](docs/README.md), [`docs/index.html`](docs/index.html), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`tests/methode/test-Seite.R`](tests/methode/test-Seite.R) |
 | [#52](https://github.com/56eli/aktuar2/pull/52) | M3–M6 auf CASdatasets-Feuerdaten als FR/Proxy-only kalibriert: Kalibrierungshilfe, reproduzierbarer Lauf, 18 Ergebnis-CSVs mit Provenienz-Labels, `NULL`-Renten in M2/M5/Validierung, Doku und Tests | [`methode/Realdaten_Kalibrierung.R`](methode/Realdaten_Kalibrierung.R), [`skripte/methode_kalibrierung_casdatasets.R`](skripte/methode_kalibrierung_casdatasets.R), [`tests/methode/test-Realdaten-Kalibrierung.R`](tests/methode/test-Realdaten-Kalibrierung.R), [`methode/Realdaten.md`](methode/Realdaten.md), [`ergebnisse/methode_kalibrierung_casdatasets_fire_metadata.csv`](ergebnisse/methode_kalibrierung_casdatasets_fire_metadata.csv) |
 | [#53](https://github.com/56eli/aktuar2/pull/53) | README-Entwicklungsstand und PR-Trail durch #49, #50 und #52 aktualisiert: FR/Proxy-only-Kalibrierstatus statt zurückgestellter Kalibrierung, Testzahlen, Links und Testwächter | [`README.md`](README.md), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`docs/README.md`](docs/README.md) |
+| [#54](https://github.com/56eli/aktuar2/pull/54) | Doku: aktuellen `/sicr`-Deploy-Stand beschrieben (CSV-Uploads mit trennzeichengebundenem Dezimalzeichen, CSV-Exporte inklusive R-Hinweisen, optionale browser-adaptierte Methodendiagnose M1/M1b und Backtest/Zählschicht M3/M5/M6, HTTP-Basic-Auth-Login-Bremse, Realdaten-Empfänger mit 1-GiB-Volumen und Aufbewahrung bis Löschung) | [`README.md`](README.md), [`docs/README.md`](docs/README.md), [`docs/index.html`](docs/index.html), [`methode/README.md`](methode/README.md), [`methode/Realdaten.md`](methode/Realdaten.md), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`tests/methode/test-Seite.R`](tests/methode/test-Seite.R) |
 
 ### Owner-Entscheidungen und offene Punkte
 
