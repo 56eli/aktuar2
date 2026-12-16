@@ -1,0 +1,5 @@
+"dataset","test","method","residual","active_claims","n_units","n_years","calendar_years","statistic","p_value","n_perm","seed","between_year_sd","max_abs_year_mean","null_quantile_95","permutation_valid","use_as_evidence"
+"full","m3_cells_pit_residual_all","M3-Zellresiduen (PIT/normal_score)","pit_residual",FALSE,644,5,"2019;2020;2021;2022;2023",0.0443100465838509,0.671,999,12345,0.00414742149296582,0.00704037267080745,0.186974177018633,TRUE,TRUE
+"full","m3_cells_pit_residual_active","M3-Zellresiduen (PIT/normal_score)","pit_residual",TRUE,559,5,"2019;2020;2021;2022;2023",0.0510477101967799,0.715,999,12345,0.00477806697937386,0.00811091234347048,0.231216538461538,TRUE,TRUE
+"full","m3_cells_normal_score_all","M3-Zellresiduen (PIT/normal_score)","normal_score",FALSE,644,5,"2019;2020;2021;2022;2023",0.860629613970845,0.513,999,12345,0.0182782752752652,0.0298079207170808,2.59919657103894,TRUE,TRUE
+"full","m3_cells_normal_score_active","M3-Zellresiduen (PIT/normal_score)","normal_score",TRUE,559,5,"2019;2020;2021;2022;2023",0.991494582105946,0.563,999,12345,0.0210576194584451,0.0343404310228981,3.2218308672623,TRUE,TRUE
