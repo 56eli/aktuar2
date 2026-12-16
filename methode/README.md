@@ -13,9 +13,12 @@ statische, selbstenthaltene Seite für GitHub Pages
 von M1, M5 und M6 illustrativ auf und ist **kein Ersatz für `sicr` 1.1.1 oder die R-Hülle**;
 Annahmen, Formeln, Abgrenzung und Rechenbeispiele stehen in
 [`docs/README.md`](../docs/README.md). Einen vollständigen `sicr`-1.1.1-Lauf im Browser
-(webR/R) mit Parametern, CSV-Uploads und optionalem Realdaten-Empfänger bietet der geschützte
-Dienst [https://tanjaki.duckdns.org/sicr/](https://tanjaki.duckdns.org/sicr/) (HTTP Basic
-Auth, Zugang beim Betreiber); er ist getrennt von dieser Seite und der R-Hülle.
+(webR/R) mit Parametern, CSV-Uploads und -Exporten, optionaler browser-adaptierter
+Methodendiagnose (M1/M1b) und Backtest/Zählschicht (M3/M5/M6; illustrativ, nicht kalibriert,
+keine Default-Änderung) sowie optionalem Realdaten-Empfänger hinter HTTP Basic Auth
+(1 GiB Gesamtvolumen, Aufbewahrung bis zur Löschung durch den Betreiber) bietet der
+geschützte Dienst [https://tanjaki.duckdns.org/sicr/](https://tanjaki.duckdns.org/sicr/)
+(Zugang beim Betreiber); er ist getrennt von dieser Seite und der R-Hülle.
 
 ## Stand
 

@@ -15,9 +15,17 @@ bestätigten Owner-Entscheidungen werden nicht still geändert.
 **Drei getrennte Oberflächen:** Der öffentliche, vereinfachte Rechner liegt unter
 [56eli.github.io/aktuar2](https://56eli.github.io/aktuar2/) (GitHub Pages, rein
 clientseitig, keine Realdaten). Der geschützte Dienst
-[tanjaki.duckdns.org/sicr](https://tanjaki.duckdns.org/sicr/) (HTTP Basic Auth, Zugang
-beim Betreiber) führt die unveränderte `sicr`-1.1.1-Pipeline per webR/R im Browser aus
-und nimmt optional Realdaten-Uploads an; Servicevertrag und Teststand liegen im internen
+[tanjaki.duckdns.org/sicr](https://tanjaki.duckdns.org/sicr/) (HTTP Basic Auth mit
+per-IP-Login-Bremse, Zugang beim Betreiber) führt die unveränderte `sicr`-1.1.1-Pipeline
+per webR/R im Browser aus, mit Parametern, CSV-Uploads (Trennzeichen `,`/`;`/Tab,
+Dezimalzeichen passend zum Trennzeichen) und CSV-Exporten für Ergebnis, Methodendiagnose
+und Backtest. Optionale, browser-adaptierte Methodendiagnose (M1/M1b) und
+Backtest/Zählschicht (M3/M5/M6) aus diesem Repository sind illustrativ, nicht kalibriert,
+lassen die Defaults unverändert und weisen getrennte Komponenten ohne Gesamtzahl aus. Ein
+separater Empfänger nimmt optional echte Realdaten-Uploads an (hinter demselben Login-Gate,
+1 GiB Gesamtvolumen, Uploads stoppen vor weniger als 1 GiB freiem Speicher, Aufbewahrung
+bis zur manuellen Löschung durch den Betreiber, kein Backup); Rechen-Eingaben und
+CSV-Uploads bleiben sonst im Browser. Servicevertrag und Teststand liegen im internen
 botrunner-Betriebsrepo. Die in diesem Repository entwickelte Methode (M1–M6, M8-Evidenzprüfung,
 Validierung, Realdaten-Checkliste und FR/Proxy-only-Kalibrierung) steht als R-Hülle in
 [`methode/`](methode/README.md).
@@ -174,9 +182,20 @@ laufen mit `node --test tests/site/methode.test.cjs` und
 `Rscript skripte/einzeltest.R tests/methode/test-Seite.R`.
 
 Der geschützte Dienst [https://tanjaki.duckdns.org/sicr/](https://tanjaki.duckdns.org/sicr/)
-führt dagegen die unveränderte vendored `sicr`-1.1.1-Pipeline per webR/R im Browser aus
-(inklusive Parametern, CSV-Uploads und optionalem Realdaten-Empfänger); er ist kein Teil
-dieser statischen Seite und nicht mit dem öffentlichen GitHub-Pages-Rechner zu verwechseln.
+führt dagegen die unveränderte vendored `sicr`-1.1.1-Pipeline per webR/R im Browser aus:
+mit Parametern, CSV-Uploads (Semikolon bindet Dezimalkomma, Komma/Tab Dezimalpunkt;
+Werte außerhalb der Dateikonvention werden abgelehnt) und CSV-Exporten für Ergebnis,
+Methodendiagnose und Backtest (deutsches Excel-Format; das Ergebnis-CSV enthält auch die
+R-Hinweise). Optional laufen im Browser die aus diesem Repository adaptierte
+Methodendiagnose (M1/M1b: Prozessverteilung, Parameter-Bootstrap, Szenario-Ensemble und
+Tornado) und der opt-in Backtest mit Zählschicht (M3/M5/M6: Abdeckung, Ultimate-Vergleich,
+Überdispersionsprüfung und IBNR-Zellabdeckung) mit begrenzten Läufen; beide sind
+illustrativ und nicht kalibriert, ändern keine Defaults und weisen getrennte Komponenten
+ohne kombinierte Gesamtzahl aus. Realdaten-Uploads nimmt ein separater Empfänger hinter
+demselben HTTP-Basic-Auth-Gate an (10 Fehlversuche je 24 h und IP, 24-h-Bann, vierter Bann
+permanent; 1 GiB Gesamtvolumen, Uploads stoppen vor weniger als 1 GiB freiem Speicher,
+Aufbewahrung bis zur Löschung durch den Betreiber, kein Backup); er ist kein Teil dieser
+statischen Seite und nicht mit dem öffentlichen GitHub-Pages-Rechner zu verwechseln.
 Der geprüfte Realdatenstand (CASdatasets `freclaimset3fire9207`, französische kommerzielle
 Feuerdaten 1992–2007, Proxy-Indizes, ohne Renten/RV), der FR/Proxy-only-Kalibrierungslauf für
 M3–M6 und die offenen Grenzen stehen in [`methode/Realdaten.md`](methode/Realdaten.md).
@@ -525,7 +544,9 @@ statische GitHub-Pages-Seite liegt unter [`docs/index.html`](docs/index.html) un
 Abgrenzung zu `sicr`/R und Rechenbeispiele stehen in [`docs/README.md`](docs/README.md);
 der geschützte `/sicr`-Dienst unter
 [https://tanjaki.duckdns.org/sicr/](https://tanjaki.duckdns.org/sicr/) führt dagegen die
-vollständige vendored `sicr`-1.1.1-Pipeline per webR/R im Browser aus.
+vollständige vendored `sicr`-1.1.1-Pipeline per webR/R im Browser aus, ergänzt um
+CSV-Uploads und -Exporte sowie die optionale browser-adaptierte Methodendiagnose/Backtest-
+Schicht; Realdaten-Uploads laufen über einen separaten Empfänger hinter demselben Login-Gate.
 
 <a id="anhang-aufbau-reproduktion-und-hinweise"></a>
 ## Anhang: Aufbau, Reproduktion und Hinweise

@@ -39,7 +39,15 @@ bleiben daher ungeeignet.
 
 Im geschützten `/sicr`-Testdienst (botrunner, `docs/SICR.md`) wurde ein frei
 verfügbarer, schadenebener Bestand gefunden, auf das `claims_data`-Schema abgebildet
-und in einem echten `sicr()`-Lauf im Browser (webR 0.6.1 / R 4.6.0) getestet:
+und in einem echten `sicr()`-Lauf im Browser (webR 0.6.1 / R 4.6.0) getestet.
+Der ausgelieferte Dienst (Stand 2026-12-16) führt die unveränderte `sicr`-1.1.1-Pipeline
+im Browser mit Parametern, CSV-Uploads und -Exporten sowie der optionalen
+browser-adaptierten Methodendiagnose (M1/M1b) und Backtest/Zählschicht (M3/M5/M6;
+illustrativ, nicht kalibriert, keine Default-Änderung) aus; der Login ist durch HTTP Basic
+Auth mit per-IP-Bremse geschützt (10 Fehlversuche in 24 h je IP, 24-h-Bann, vierter Bann
+permanent), Realdaten-Uploads nimmt ein separater Empfänger mit 1 GiB Gesamtvolumen an und
+bewahrt sie bis zur Löschung durch den Betreiber auf (kein Backup; Uploads stoppen vor
+weniger als 1 GiB freiem Speicher).
 
 - **Quelle und Lizenz:** CASdatasets `freclaimset3fire9207` (und unterstützt
   `freclaimset3dam9207`), 58.056 anonymisierte/randomisierte französische
