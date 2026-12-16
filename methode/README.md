@@ -20,7 +20,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe + Kalibrierungsdiagnose mit Entscheidungsvorlage umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung (auch über mehrere Ist-Horizonte) und führt das historische Ultimate-Backtesting mit; `sicr_tail_calibration_diagnostic()` liefert Ranking, Themenbelege, Empfehlung und Entscheidungsvorlage (`M5_Entscheidung.md`), auf Beispieldaten gemessen mit dokumentierter Grenze; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); Owner-Entscheidung Option A für alle drei Themen bestätigt, reale Bestände zurückgestellt (`Realdaten.md`) | `M5.R`, `M5_Entscheidung.md` |
 | M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung + Kalibrierungsdiagnose umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; `sicr_count_calibration_diagnostic()` vergleicht Varianten von Überdispersionsschwelle, Zellbündelung und `alpha`-Schätzer samt Zählmethoden mit M3-Abdeckung und liefert Empfehlung/Entscheidungsvorlage (`M6_Kalibrierung.md`); `sicr_m6_synthetic_calibration()` kalibriert Größe/Power der Überdispersionsprüfung, Bias/RMSE der `alpha`-Schätzer und M3-Abdeckung gegen bekannte NB2-/Poisson-Wahrheit; Defaults unverändert; Owner-Entscheidung Option A für alle vier Themen bestätigt, Kalibrierung auf Realbeständen zurückgestellt (`Realdaten.md`) | `M6.R`, `M6_Kalibrierung.md` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
-| M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
+| M8 Gemeinsame Kalenderjahr-Schocks | **Evidenzprüfung umgesetzt, keine belastbare Evidenz:** M3-Zellresiduen (PIT/Normal-Score) je Schaden und Kalenderjahr, Permutationstest auf gemeinsame Kalenderjahr-Effekte, deskriptive Ultimate-Backtest-Sicht und synthetische Größen-/Power-Kontrolle; keine gemeinsamen Schocks/kein Block-Bootstrap implementiert, Punkte 9–11 aus Issue #25 zurückgestellt, Defaults unverändert (`M8_Evidenz.md`) | `M8.R`, `M8_Evidenz.md` |
 
 ## Owner-Entscheidungen und Realdaten (2026-12-16)
 
@@ -1896,6 +1896,66 @@ Abdeckung weitgehend wieder her (0,862–0,883, CRPS rund 252), gebündeltes NB2
 und `ergebnisse/methode_m6_synthetisch_{overdispersion,alpha,m3_coverage,metadata}.csv`.
 Empfehlung und Optionen A/B/C je Thema stehen in [`M6_Kalibrierung.md`](M6_Kalibrierung.md).
 
+## M8 — Evidenzprüfung gemeinsame Kalenderjahr-Effekte
+
+`source("methode/M8.R")` lädt die dünne Evidenzprüfung auf unverändertem `sicr` 1.1.1 und
+`M3.R`; sie implementiert keine gemeinsamen Schocks und ändert keine Defaults. Methode,
+Ergebnisse, Grenzen und die Schlussfolgerung zu Issue #25 Punkten 9–11 stehen in
+[`M8_Evidenz.md`](M8_Evidenz.md).
+
+- **`sicr_m3_cell_residuals(sim, actual, years = NULL)`** liefert je Schaden und
+  Kalenderjahr `claim_id`, `calendar_year`, `n_sim`, `actual`, `sim_mean`, `sim_sd`, `pit`
+  (Mid-Rank), `pit_residual = PIT - 0.5`, `normal_score = qnorm(PIT)` (gekappt) und
+  `informative` (Ist-Wert oder mindestens eine Simulationszahl ungleich null) aus
+  `sicr_series()` gegen die Ist-Matrix auf derselben nominalen Preisbasis.
+- **`sicr_m3_residual_matrix(cells, residual = c("pit_residual", "normal_score"),
+  active_claims = FALSE)`** baut das balancierte Schaden-Kalenderjahr-Panel; mit
+  `active_claims = TRUE` bleiben nur Schäden mit mindestens einer informativen Zelle.
+- **`sicr_calendar_year_test(residuals, n_perm = 999L, seed = 12345L)`** testet ein
+  balanciertes Panel (Matrix Einheiten × Jahre oder `data.frame` mit `claim_id`,
+  `calendar_year`, `residual`) auf gemeinsame Kalenderjahr-Effekte: nach Zentrierung je
+  Einheit ist `T = n * sum_t (Mittel_t)^2`; die Kalenderjahre werden innerhalb jeder Einheit
+  permutiert (Sitzungs-Zufallsseed wird wiederhergestellt). Rückgabe mit Klasse
+  `sicr_calendar_year_test`: `statistic`, `p_value`, `n_perm`, `seed`, `n_units`, `n_years`,
+  `years`, `between_year_sd`, `max_abs_year_mean`, `null_mean`, `null_quantile_95`,
+  `year_summary` und Abgrenzungs-`note`.
+- **`sicr_m8_synthetic_panel(...)`** erzeugt reproduzierbare Panels mit bekanntem
+  Kalenderjahr-Effekt `year_sd` zur Größen-/Power-Kontrolle.
+- **`sicr_m8_backtest_panel(backtest, residual = c("benchmark_diff", "own_history_diff"))`**
+  baut das Residualpanel aus `ultimate_backtest()` für mehrere Bestände und gemeinsame
+  Bewertungsjahre (im Beispiel nur zwei Bestände, daher deskriptiv).
+
+Messlauf aus der Repo-Wurzel (Beispielbestände, Bewertung 2018, Ist 2019–2023, `n = 100`,
+Seed 12345; R 4.3.3, `sicr` 1.1.1, 2026-12-16 UTC):
+
+```sh
+Rscript skripte/methode_m8.R minimal 100
+Rscript skripte/methode_m8.R full 100
+```
+
+| Datensatz | Test | Schäden | T | p (999 Perm.) | p 95 %-Nullquantil |
+|---|---|---|---:|---:|---:|
+| `full` | `pit_residual` alle | 644 | 0,0443 | 0,671 | 0,187 |
+| `full` | `pit_residual` informativ | 559 | 0,0510 | 0,715 | 0,231 |
+| `full` | `normal_score` alle | 644 | 0,8606 | 0,513 | 2,599 |
+| `full` | `normal_score` informativ | 559 | 0,9915 | 0,563 | 3,222 |
+| `minimal` | `pit_residual` alle | 12 | 0,1208 | 0,540 | 0,308 |
+| `minimal` | `pit_residual` informativ | 9 | 0,1611 | 0,471 | 0,378 |
+| `minimal` | `normal_score` alle | 12 | 3,1928 | 0,359 | 6,334 |
+| `minimal` | `normal_score` informativ | 9 | 4,2571 | 0,340 | 8,080 |
+
+Die synthetische Kontrolle (100 Schäden × 4 Jahre, 100 Wiederholungen, `n_perm = 199`)
+hält das Niveau (Ablehnungsrate 0,04 bei `year_sd = 0`) und hat bei gemeinsamer
+Jahresstreuung `year_sd = 0,1` Power 0,83 (`0,2`: 0,96; `0,4`: 1,00). Die
+Ultimate-Backtest-Sicht der Beispieldreiecke (2 Bestände, 29 bzw. 28 gemeinsame Jahre) ist
+mit p = 0,007/0,009 wegen des ausgeprägten Frühjahres-Verlaufs und der nur zwei verbundenen
+Bestände ausdrücklich deskriptiv und nicht als Evidenz verwendbar. Auf den vorhandenen
+Beispiel-/synthetischen Daten gibt es daher keine belastbare Evidenz für gemeinsame
+Kalenderjahr-Effekte; Punkte 9–11 aus Issue #25 bleiben ohne Default-Änderung zurückgestellt.
+Die Tabellen stehen unter `ergebnisse/methode_m8_{cells,tests,year_summary,metadata}_{minimal,full}.csv`,
+`ergebnisse/methode_m8_ultimate_{residuals,summary}.csv` und
+`ergebnisse/methode_m8_synthetic.csv`.
+
 ## Tests
 
 `tests/methode/test-M1.R` prüft die Übereinstimmung von `sicr_realisations()` mit `sicr(n = 1)` je
@@ -1992,4 +2052,10 @@ absichtlich falsche Erwartung schlägt fehl, kürzbare Fehlermeldungen) sowie de
 Kalibrierungslauf (Bias-, Abdeckungs- und SBC-Kennzahlen stimmen mit den Replikaten überein,
 Reproduzierbarkeit, wiederhergestellter Sitzungsseed in `sicr_e2e_process()`, getrennte
 Komponenten, Eingabeprüfungen).
+`tests/methode/test-M8.R` prüft die M3-Zellresiduen und Residualmatrix (PIT/Normal-Score,
+informative Filterung, balanciertes Panel, Eingabeprüfungen), den Permutationstest
+(Statistik, data.frame-/Matrix-Eingabe, Reproduzierbarkeit, Seed-Wiederherstellung,
+Nullhypothese vs. starke gemeinsame Wirkung, Eingabeprüfungen), das synthetische Panel
+(Reproduzierbarkeit, Effekte, Seed-Wiederherstellung), das Ultimate-Backtest-Panel sowie die
+M8-Evidenzdoku und ihre Verlinkung.
 Der Testlauf ist in `skripte/tests_ausfuehren.R` eingebunden.

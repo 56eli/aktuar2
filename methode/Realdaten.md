@@ -41,7 +41,10 @@ IBNR-Zellen und Ist-Schäden der Folgejahre) liefert oder ein frei verfügbarer,
 lizenzkompatibler Bestand mit dem benötigten Schema vorliegt. Die bestehenden
 Diagnosen bleiben mit `data_origin = "example"` bzw. `"synthetic"` illustrativ;
 die paperkonformen Defaults und die bestätigten Owner-Entscheidungen (Option A
-für M1 E1–E3, Alt-Schäden, M5 und M6) bleiben unverändert. Sobald passende
+für M1 E1–E3, Alt-Schäden, M5 und M6) bleiben unverändert. Auch die
+[M8-Evidenzprüfung](M8_Evidenz.md) auf den Beispiel-/synthetischen Daten findet
+keine belastbare gemeinsame Kalenderjahr-Wirkung; Punkte 9–11 aus Issue #25
+bleiben ohne Default-Änderung zurückgestellt. Sobald passende
 Realdaten vorliegen, werden dieselben Aufrufe mit `data_origin = "real"`,
 `portfolio_label`, passenden `base`-Daten und mehreren Horizonten ausgeführt. Die
 notwendigen Felder, Schemata, Preisbasis- und Statistikvorgaben sowie Lizenz-/

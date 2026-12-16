@@ -131,7 +131,12 @@ M1 gehen über den Bericht hinaus.
   `alpha`-Schätzer, Bootstrap und Validierung auf Realbeständen ist zurückgestellt
   ([`methode/Realdaten.md`](../methode/Realdaten.md)).
 - **M7, M8:** zurückgestellt; sie hängen von Materialität (M7) bzw. Residualevidenz nach M1/M3 (M8)
-  ab und sollen die Methode nur bei Bedarf erweitern.
+  ab und sollen die Methode nur bei Bedarf erweitern. Für M8 liegt die reproduzierbare
+  Evidenzprüfung auf den vorhandenen Beispiel-/synthetischen Daten vor
+  ([`methode/M8_Evidenz.md`](../methode/M8_Evidenz.md), `methode/M8.R`,
+  `skripte/methode_m8.R`): die M3-Zellresiduen zeigen keine belastbare gemeinsame
+  Kalenderjahr-Wirkung (alle p-Werte ≥ 0,34), und die synthetische Kontrolle belegt Niveau und
+  Power des Tests. Punkte 9–11 aus Issue #25 bleiben daher ohne Default-Änderung zurückgestellt.
 
 ## Übersicht (Best Value zuerst)
 
@@ -491,6 +496,10 @@ testen.
 **Grenzen.** Pfadabhängige Aggregateigenschaften brechen die bisherige Unabhängigkeit je Schaden und
 erhöhen die Komplexität deutlich; ohne wesentliche Verträge ist der Nutzen gering.
 
+**Stand.** Keine Materialitäts- oder Bedarfs-Evidenz auf den vorhandenen Beispiel-/synthetischen
+Daten und kein konkreter Owner-Bedarf; Punkt 10 aus Issue #25 bleibt daher zurückgestellt, ohne
+Default- oder Methodenänderung.
+
 ### M8 — Gemeinsame Kalenderjahr-Schocks und Abhängigkeit zwischen Schäden
 
 **Heute.** Das Sampling zieht jeden Schadenpfad unabhängig; innerhalb eines Schadens bleiben Zahlung,
@@ -512,6 +521,22 @@ Wirkung auf Quantile und RV-Spitze berichten.
 
 **Grenzen.** Die Identifikation braucht viele Schäden und Jahre; als optionale Sensitivität führen,
 nicht als Default, und nicht an einzelnen Kalenderjahren überanpassen.
+
+**Stand (Evidenzprüfung, Punkt 9).** Die reproduzierbare Prüfung auf den vorhandenen
+Beispiel-/synthetischen Daten ist in [`methode/M8_Evidenz.md`](../methode/M8_Evidenz.md)
+dokumentiert (`sicr_m3_cell_residuals()`, `sicr_calendar_year_test()` in
+[`methode/M8.R`](../methode/M8.R), Messlauf `skripte/methode_m8.R`, Tabellen
+`ergebnisse/methode_m8_*.csv`). Im M3-Zellresidualpanel (Bewertung 2018, Ist 2019–2023, 644
+Schäden × 5 Jahre, `n = 100`) findet der Permutationstest keine gemeinsame
+Kalenderjahr-Wirkung (p = 0,34–0,72 je Residuum und Schadenauswahl); die synthetische
+Kontrolle hält das Niveau (0,04 bei 0,05) und hat bei gemeinsamer Jahresstreuung 0,1 Power
+0,83. Die Ultimate-Backtest-Sicht der Beispieldreiecke ist mit zwei Beständen und
+Frühjahres-Verlauf nur deskriptiv. Ohne belastbare Evidenz bleiben Punkt 9 (M8) sowie die
+Punkte 10–11 aus [Issue #25](https://github.com/56eli/aktuar2/issues/25) zurückgestellt bzw.
+geschlossen; keine gemeinsamen Schocks, kein Block-Bootstrap und keine Default-Änderung. Eine
+Wiederaufnahme braucht reale Mehrjahres-/Mehrstichtagsdaten
+([`methode/Realdaten_Anforderung.md`](../methode/Realdaten_Anforderung.md)) oder einen
+konkreten Owner-Auftrag.
 
 ## Bewusst zurückgestellt (nicht zuerst)
 

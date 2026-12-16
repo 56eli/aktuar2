@@ -132,6 +132,12 @@
 "tests/methode/test-M6.R","M6: Kalibrierung nutzt negbin bei Ueberdispersion",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M6.R","M6: Kalibrierungsdiagnose vergleicht Varianten mit M3-Abdeckung",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M6.R","M6: synthetische Kalibrierung prueft Groesse, Power, alpha und M3",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M8.R","M8: sicr_m3_cell_residuals() berechnet PIT- und Normal-Score-Residuen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M8.R","M8: sicr_m3_residual_matrix() baut balancierte Panels und filtert informative Schaeden",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M8.R","M8: sicr_calendar_year_test() testet gemeinsame Kalenderjahr-Effekte per Permutation",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M8.R","M8: sicr_m8_synthetic_panel() erzeugt reproduzierbare Panels mit bekanntem Effekt",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M8.R","M8: sicr_m8_backtest_panel() baut Residualpanel aus ultimate_backtest()",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M8.R","M8: Evidenzdoku und Verlinkung sind vorhanden",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: Checkliste deckt Schema und Vorgaben ab",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: verlinkt aus Realdaten, methode/README und README",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: relative Markdown-Links existieren",TRUE,FALSE,FALSE,FALSE
