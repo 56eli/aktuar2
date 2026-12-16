@@ -1,6 +1,6 @@
 library(testthat)
 
-root <- Sys.getenv("AKTUAR_ROOT", ".")
+root <- Sys.getenv("AKTUAR_ROOT", "../..")
 checkliste <- file.path(root, "methode", "Realdaten_Anforderung.md")
 lies <- function(pfad) {
    paste(readLines(pfad, warn = FALSE, encoding = "UTF-8"), collapse = "\n")

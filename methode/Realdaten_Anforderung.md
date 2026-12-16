@@ -87,9 +87,12 @@ Für Bestände mit Renten (M5/M6, Langlebigkeit, Generationstafel) erforderlich:
 - [ ] `mortality`: exakt `Gender` (character, nur `m`/`f`), `Age` (integer),
       `Probability` (numeric); `(Gender, Age)` eindeutig; je Geschlecht lückenlose
       ganzzahlige Altersfolge von Minimum bis Maximum (Beispiel: -10 bis 121);
-      `0 <= Probability <= 1`, Maximum je Geschlecht 1. Hinweis: `sicr` 1.1.1 prüft die
-      Wertebereichsgrenze wegen `E-F06` nicht wirksam — die Datenqualität muss hier geliefert
-      werden, `sicr_validate()` meldet nur die Struktur-/Lückenprüfung.
+      `0 <= Probability <= 1`, Maximum je Geschlecht 1. Hinweis: `sicr_validate()` meldet
+      über `sicr::mortality_ok()` Struktur, Dubletten, `Gender` und Lücken sowie das Maximum
+      nur als Produkt `max(f) * max(m) == 1` (nicht je Geschlecht); die
+      Wertebereichsprüfung (`0 <= Probability <= 1`) ist in `sicr` 1.1.1 wegen `E-F06`
+      wirkungslos. Die Wertequalität (`Probability` in [0, 1], Maximum 1 je Geschlecht) muss
+      daher mit den gelieferten Daten sichergestellt werden.
 - [ ] `age_shift`: exakt `Gender` (character, nur `m`/`f`), `Birth_year` (integer),
       `Age_shift` (integer); `(Gender, Birth_year)` eindeutig; je Geschlecht lückenlose
       Geburtsjahresfolge; die Geburtsjahrgänge aller Renten in `pool_of_annuities`/
