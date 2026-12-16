@@ -102,11 +102,15 @@ ohne Evidenz bzw. Bedarf zurückgestellt.
 ### Die Methode in R nutzen
 
 Die Korrekturen lassen sich gebündelt laden; die Methodenbausteine werden wie in
-[`methode/README.md`](methode/README.md) beschrieben geladen. Ein Minimalbeispiel aus der
-Repo-Wurzel:
+[`methode/README.md`](methode/README.md) beschrieben geladen. `base` ist die benannte
+Eingabeliste mit den in [`methode/README.md`](methode/README.md) und der
+[Datenanforderungs-Checkliste](methode/Realdaten_Anforderung.md) beschriebenen Feldern; ein
+vollständiges Beispiel steht in [`skripte/methode_standard.R`](skripte/methode_standard.R).
+Ein Minimalbeispiel aus der Repo-Wurzel:
 
 ```r
-# Korrekturen für sicr 1.1.1 laden (kein Fork, nur laufende Korrekturen)
+# Paket und Korrekturen für sicr 1.1.1 laden (kein Fork, nur laufende Korrekturen)
+library(sicr)
 source("verbesserungen/laden.R")
 lade_korrekturen()
 

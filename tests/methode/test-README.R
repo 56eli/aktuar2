@@ -78,8 +78,18 @@ test_that("README: relative Links und Anker sind auflösbar", {
 
 test_that("README: Änderungsliste nennt jeden gemergten PR seit #3", {
    text <- lies(readme)
+   start <- regexpr("### Vollständige Änderungsliste seit PR #3", text,
+                    fixed = TRUE)[1L]
+   ende <- regexpr("### Owner-Entscheidungen und offene Punkte", text,
+                   fixed = TRUE)[1L]
+   abschnitt <- if (start > 0L && ende > start) {
+      substr(text, start, ende - 1L)
+   } else {
+      ""
+   }
    treffer <- regmatches(
-      text, gregexpr("https://github\\.com/56eli/aktuar2/pull/[0-9]+", text)
+      abschnitt,
+      gregexpr("https://github\\.com/56eli/aktuar2/pull/[0-9]+", abschnitt)
    )[[1L]]
    nummern <- as.integer(sub("^.*/pull/", "", treffer))
    erwartet <- c(3:11, 13:24, 26:42, 44:46)
