@@ -18,8 +18,9 @@ clientseitig, keine Realdaten). Der geschützte Dienst
 [tanjaki.duckdns.org/sicr](https://tanjaki.duckdns.org/sicr/) (HTTP Basic Auth, Zugang
 beim Betreiber) führt die unveränderte `sicr`-1.1.1-Pipeline per webR/R im Browser aus
 und nimmt optional Realdaten-Uploads an; Servicevertrag und Teststand liegen im internen
-botrunner-Betriebsrepo. Die in diesem Repository entwickelte Methode (M1–M6,
-Validierung, Realdaten-Checkliste) steht als R-Hülle in [`methode/`](methode/README.md).
+botrunner-Betriebsrepo. Die in diesem Repository entwickelte Methode (M1–M6, M8-Evidenzprüfung,
+Validierung, Realdaten-Checkliste und FR/Proxy-only-Kalibrierung) steht als R-Hülle in
+[`methode/`](methode/README.md).
 
 Dieses README führt in drei Stufen durch das Repository:
 
@@ -43,8 +44,8 @@ Reproduktionsbefehle, Kennungen und Lizenzhinweise.
 | Befunde | 30 belegt: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
 | Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
 | Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Absicherung | 163 `test_that`-Blöcke mit 2410 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
-| Methode | M1–M6 und Validierung als optionale Hülle um sicr 1.1.1; paperkonforme Defaults, bestätigte Owner-Entscheidungen; öffentlicher CASdatasets-Feuerbestand im geschützten `/sicr` getestet, Kalibrierung der `methode/`-Diagnosen zurückgestellt |
+| Absicherung | 168 `test_that`-Blöcke mit 2504 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render-, Wächter- und Seitenprüfungen |
+| Methode | M1–M6, M8-Evidenzprüfung und Validierung als optionale Hülle um sicr 1.1.1; paperkonforme Defaults, bestätigte Owner-Entscheidungen; M3–M6 auf dem öffentlichen CASdatasets-Feuerbestand als FR/Proxy-only kalibriert, deutsche Realdaten weiterhin zurückgestellt |
 
 **→ [Vollständiger Prüfbericht](bericht/bericht.md)** ·
 **[Präsentation (HTML, offline nutzbar)](artefakt/sicr_methode.html)** ·
@@ -102,12 +103,19 @@ in [`methode/README.md`](methode/README.md), die Priorisierung in
 | **Validierung** | `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz, bestehende Eingabeprüfungen und Reconciliation Brutto = Zediert + Netto | [`methode/Validierung.R`](methode/Validierung.R) |
 | **E2E-Validierung** | synthetischer Gamma-DGP mit bekannter Wahrheit, Normalisierung, Permutations- und Failure-Injection-Prüfung, Bias-/Abdeckungs-/SBC-Lauf | [`methode/E2E.R`](methode/E2E.R) |
 | **M8-Evidenzprüfung** | Prüfung auf gemeinsame Kalenderjahr-Effekte in M1-/M3-Residuen; keine belastbare Evidenz auf Beispiel-/synthetischen Daten, daher keine gemeinsamen Schocks und keine Default-Änderung | [`methode/M8.R`](methode/M8.R), [`methode/M8_Evidenz.md`](methode/M8_Evidenz.md) |
-| **Realdaten** | Status der zurückgestellten Realbestand-Kalibrierung, geprüfter CASdatasets-Feuerbestand im `/sicr`-Testdienst und Datenanforderungs-Checkliste | [`methode/Realdaten.md`](methode/Realdaten.md), [`methode/Realdaten_Anforderung.md`](methode/Realdaten_Anforderung.md) |
+| **Realdaten** | FR/Proxy-only-Kalibrierungslauf M3–M6 auf dem öffentlichen CASdatasets-Feuerbestand, deutsche Realkalibrierung zurückgestellt, geprüfter `/sicr`-Testdienst und Datenanforderungs-Checkliste | [`methode/Realdaten.md`](methode/Realdaten.md), [`methode/Realdaten_Kalibrierung.R`](methode/Realdaten_Kalibrierung.R), [`methode/Realdaten_Anforderung.md`](methode/Realdaten_Anforderung.md) |
 
 Owner-Entscheidungen vom 2026-12-16: M1 E1–E3, M4 Alt-Schäden, M5 und M6 sind jeweils mit
 Option A bestätigt; die paperkonformen Defaults bleiben unverändert, eine kombinierte
-Unsicherheitsausgabe ist nicht implementiert. Reale Bestände sind zurückgestellt, bis der
-Owner geeignete Bestände liefert oder ein lizenzkompatibler Bestand vorliegt; die
+Unsicherheitsausgabe ist nicht implementiert. Der öffentliche CASdatasets-Feuerbestand
+(`freclaimset3fire9207`, 58.056 französische kommerzielle Schäden 1992–2007) wurde im
+geschützten `/sicr`-Dienst konvertiert und mit deutschen CPI-/GDV-Proxy-Indizes/-Exposure
+sowie deaktivierten Renten/RV getestet; für M3–M6 liegt ein reproduzierbarer
+**FR/Proxy-only**-Kalibrierungslauf mit 18 kleinen Ergebnis-CSVs vor
+([`methode/Realdaten.md`](methode/Realdaten.md); Rohdaten werden nicht committet). Das ist
+keine deutsche Realkalibrierung: deutsche Einzelschäden, individuelle Renten/Sterblichkeit
+und echte Rückversicherung bleiben zurückgestellt, bis der Owner geeignete Bestände liefert
+oder ein lizenzkompatibler Bestand vorliegt; die
 [Datenanforderungs-Checkliste](methode/Realdaten_Anforderung.md) nennt Felder, Schemata und
 Vorgaben. Punkte 9–11 aus [Issue #25](https://github.com/56eli/aktuar2/issues/25) bleiben
 ohne Evidenz bzw. Bedarf zurückgestellt.
@@ -144,8 +152,9 @@ Für die Diagnosen M3–M6 und M8 stehen eigene Skripte bereit: `skripte/methode
 `skripte/methode_m5.R`, `skripte/methode_m5_backtest.R`,
 `skripte/methode_m5_kalibrierung.R`, `skripte/methode_m6.R`,
 `skripte/methode_m6_backtest.R`, `skripte/methode_m6_kalibrierung.R` und
-`skripte/methode_m8.R`; die vollständigen Befehle stehen im
-[Anhang](#reproduzieren). Die Both-ways-Rohdaten wertet
+`skripte/methode_m8.R`; der FR/Proxy-only-Kalibrierungslauf liegt in
+`skripte/methode_kalibrierung_casdatasets.R` (Eingaben nicht im Repository). Die
+vollständigen Befehle stehen im [Anhang](#reproduzieren). Die Both-ways-Rohdaten wertet
 `gegenpruefung/skripte/both_ways_auswerten.R` in reinem R aus.
 
 ### Interaktive Methodenseite (GitHub Pages)
@@ -169,8 +178,8 @@ führt dagegen die unveränderte vendored `sicr`-1.1.1-Pipeline per webR/R im Br
 (inklusive Parametern, CSV-Uploads und optionalem Realdaten-Empfänger); er ist kein Teil
 dieser statischen Seite und nicht mit dem öffentlichen GitHub-Pages-Rechner zu verwechseln.
 Der geprüfte Realdatenstand (CASdatasets `freclaimset3fire9207`, französische kommerzielle
-Feuerdaten 1992–2007, Proxy-Indizes, ohne Renten/RV) und die offenen Grenzen stehen in
-[`methode/Realdaten.md`](methode/Realdaten.md).
+Feuerdaten 1992–2007, Proxy-Indizes, ohne Renten/RV), der FR/Proxy-only-Kalibrierungslauf für
+M3–M6 und die offenen Grenzen stehen in [`methode/Realdaten.md`](methode/Realdaten.md).
 
 <a id="stufe-2-audits-und-befunde"></a>
 ## Stufe 2: Audits und Befunde
@@ -243,7 +252,7 @@ illustrieren den Mechanismus.
   prüft – wo vorhanden – zusätzlich die Korrektur. Die Both-ways-Prüfung hat alle 30 Fehler gegen
   Original, Korrektur und Mutant geprüft (30/30), die Nachprüfung wiederholte das mit eigenen
   Mutanten für 10 der 30 Fehler (10/10) und prüfte alle 12 Verbesserungen mit einem falschen
-  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 163 `test_that`-Blöcke mit 2410
+  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 168 `test_that`-Blöcke mit 2504
   Erwartungen, alle grün; die GitHub-Action
   [`r-tests.yml`](.github/workflows/r-tests.yml) führt Tests, Wächterprüfungen, das
   Rendern und die Node-Tests der Methodenseite bei jedem Push aus.
@@ -298,7 +307,8 @@ illustrieren den Mechanismus.
 
 Die Entwicklung lässt sich in vier Stände fassen. Jeder Stand beantwortet eine andere Frage:
 Was rechnet `sicr`? Wo rechnet es falsch? Welche Unsicherheit und Diagnostik fehlt? Was hat
-der Owner entschieden und was braucht reale Daten?
+der Owner entschieden, was liefert ein öffentlicher Proxy-Bestand und was braucht weiterhin
+reale deutsche Daten?
 
 **1. Ausgangsstand — sicr 1.1.1 (Commit `c0ad2ad`).** Das Paket implementiert die
 Skowasch-Methode paperkonform im Kern, aber nur als Punkt- und Realisationsrechnung mit
@@ -369,37 +379,53 @@ umgesetzt und gemessen:
   [#31](https://github.com/56eli/aktuar2/pull/31), [#33](https://github.com/56eli/aktuar2/pull/33))
   ersetzte verwaiste Quellcode-Zeilenverweise durch stabile Paketfunktionen.
 
-**4. Owner-Entscheidungen, Realdaten und Issue-#43-Meilensteine (PRs #42–#48).** Am
+**4. Owner-Entscheidungen, Realdaten und Kalibrierung (PRs #42–#52).** Am
 2026-12-16 bestätigte der Owner die empfohlenen Optionen („1-4 sounds good“) für M1 E1–E3,
 den Alt-Schäden-Ausschluss in M4, M5 und M6; die paperkonformen Defaults bleiben unverändert,
-eine kombinierte Unsicherheitsausgabe ist nicht implementiert. Reale Bestände sind
-zurückgestellt („5 dont know where to get. either acquire them if freely available or
-defer“), weil die geprüften öffentlichen Dreiecke nicht das nötige schadenebene Schema
-haben; die Checkliste aus PR [#44](https://github.com/56eli/aktuar2/pull/44) beschreibt, was
+eine kombinierte Unsicherheitsausgabe ist nicht implementiert. Auf die Realdatenfrage
+antwortete er („5 dont know where to get. either acquire them if freely available or
+defer“): Die Prüfung aggregierter öffentlicher Dreiecke ergab kein passendes schadenebenes
+Schema; die Checkliste aus PR [#44](https://github.com/56eli/aktuar2/pull/44) beschreibt, was
 ein Realbestand mitbringen muss. Ein öffentlicher schadenebener CASdatasets-Feuerbestand
-(`freclaimset3fire9207`, französische kommerzielle Schäden 1992–2007) wurde inzwischen im
-geschützten `/sicr`-Dienst konvertiert und mit Proxy-Indizes/-Exposure sowie deaktivierten
-Renten/RV getestet ([`methode/Realdaten.md`](methode/Realdaten.md)); er deckt deutsche
-Einzelschäden, individuelle Renten und echte Rückversicherung nicht ab, daher bleibt die
-Kalibrierung der `methode/`-Diagnosen zurückgestellt. Die M8-Evidenzprüfung (PR
-[#45](https://github.com/56eli/aktuar2/pull/45)) findet in den M3-Residuen der Beispieldaten
-keine belastbare gemeinsame Kalenderjahr-Wirkung (p = 0,34–0,72; synthetische Kontrolle
-hält das Niveau 0,04 und hat bei `year_sd = 0,1` Power 0,83); Punkte 9–11 aus Issue #25
-bleiben ohne Default-Änderung zurückgestellt. Die Both-ways-Auswertung erfolgt seit PR
-[#46](https://github.com/56eli/aktuar2/pull/46) kanonisch in R
-(`gegenpruefung/skripte/both_ways_auswerten.R`) und reproduziert `gegenpruefung/both_ways.csv`
-byte-identisch. Die Testsuite wuchs damit von 76 Blöcken/200 Erwartungen am Anfang auf
-163 Blöcke/2410 Erwartungen. PR [#47](https://github.com/56eli/aktuar2/pull/47) gliederte
-dieses README in die drei Stufen und ergänzte die vollständige Änderungsliste; PR
+(`freclaimset3fire9207`, 58.056 französische kommerzielle Schäden 1992–2007) wurde im
+geschützten `/sicr`-Dienst konvertiert und mit deutschen Proxy-Indizes/-Exposure sowie
+deaktivierten Renten/RV getestet; PR [#52](https://github.com/56eli/aktuar2/pull/52)
+kalibrierte darauf M3–M6 reproduzierbar als ausdrücklich **FR/Proxy-only** (18 kleine
+Ergebnis-CSVs unter `ergebnisse/methode_kalibrierung_casdatasets_fire_*.csv`, keine Rohdaten
+im Repository; M3: 15 Kennzahljahre 1993–2007, Mittel 0,8704; M4: Baseline Rang 7 von 9;
+M5: Ein-Jahres-Horizont 2006→2007, alle sieben Szenarien wie Baseline; M6: Überdispersion
+2,5693, `negbin`, 58 Zellen), ohne Defaults zu ändern. Deutsche Einzelschäden, individuelle
+Renten/Sterblichkeit und echte Rückversicherung deckt der Bestand nicht ab; diese deutsche
+Realkalibrierung bleibt zurückgestellt ([`methode/Realdaten.md`](methode/Realdaten.md)). Die
+M8-Evidenzprüfung (PR [#45](https://github.com/56eli/aktuar2/pull/45)) findet in den
+M3-Residuen der Beispieldaten keine belastbare gemeinsame Kalenderjahr-Wirkung
+(p = 0,34–0,72; synthetische Kontrolle hält das Niveau 0,04 und hat bei `year_sd = 0,1`
+Power 0,83); Punkte 9–11 aus Issue #25 bleiben ohne Default-Änderung zurückgestellt. Die
+Both-ways-Auswertung erfolgt seit PR [#46](https://github.com/56eli/aktuar2/pull/46)
+kanonisch in R (`gegenpruefung/skripte/both_ways_auswerten.R`) und reproduziert
+`gegenpruefung/both_ways.csv` byte-identisch.
+
+Die Testsuite wuchs von 76 Blöcken/200 Erwartungen am Anfang auf 168 Blöcke/2504 Erwartungen.
+PR [#47](https://github.com/56eli/aktuar2/pull/47) gliederte dieses README in die drei Stufen
+und ergänzte die vollständige Änderungsliste; PR
 [#48](https://github.com/56eli/aktuar2/pull/48) ergänzte die statische, selbstenthaltene
-GitHub-Pages-Seite unter [`docs/`](docs/index.html), die inzwischen unter
-https://56eli.github.io/aktuar2/ erreichbar ist.
+GitHub-Pages-Seite unter [`docs/`](docs/index.html), die seit PR
+[#49](https://github.com/56eli/aktuar2/pull/49) unter
+[https://56eli.github.io/aktuar2/](https://56eli.github.io/aktuar2/) live ist (Quelle
+`main`/`docs`, byte-identisch ausgeliefert) und lesbare Live-Formulierungen trägt. PR
+[#50](https://github.com/56eli/aktuar2/pull/50) machte die drei Oberflächen (öffentlicher
+Rechner, geschützter `/sicr`-Dienst, R-Hülle) und den getesteten CASdatasets-Stand explizit;
+PR [#52](https://github.com/56eli/aktuar2/pull/52) ergänzte den FR/Proxy-only-Kalibrierungslauf
+und die Ergebnis-CSVs; PR [#53](https://github.com/56eli/aktuar2/pull/53) aktualisiert dieses
+README auf den Entwicklungsstand durch #49, #50 und #52 (Status, Testzahlen,
+Änderungsliste).
 
 ### Vollständige Änderungsliste seit PR #3
 
-Die folgenden Tabellen nennen jeden seit PR #3 gemergten Pull Request, chronologisch nach
-Themen gruppiert; die PR-Nummer verlinkt den Pull Request, die Dateispalte die wichtigsten
-Belege im Repository (weitere Dateien, Ergebnisse und Tests stehen im jeweiligen PR).
+Die folgenden Tabellen nennen jeden seit PR #3 gemergten Pull Request und den der
+README-Aktualisierung (#53), chronologisch nach Themen gruppiert; die PR-Nummer verlinkt den
+Pull Request, die Dateispalte die wichtigsten Belege im Repository (weitere Dateien, Ergebnisse
+und Tests stehen im jeweiligen PR).
 
 #### Prüfrunden, Artefakt und Konsolidierung (PR #3–#9)
 
@@ -469,6 +495,15 @@ Belege im Repository (weitere Dateien, Ergebnisse und Tests stehen im jeweiligen
 | [#47](https://github.com/56eli/aktuar2/pull/47) | README in drei Stufen (Methode, Audits und Befunde, Ergänzungen seit PR #3), vollständige Änderungsliste mit Referenzlinks, Methodenentwicklung, Link-/Anker- und Listen-Test | [`README.md`](README.md), [`tests/methode/test-README.R`](tests/methode/test-README.R) |
 | [#48](https://github.com/56eli/aktuar2/pull/48) | Statische, selbstenthaltene GitHub-Pages-Seite mit interaktivem, vereinfachtem Rechenmodell (M1-/M5-/M6-Motive), Presets, Abgrenzung zu `sicr`/R und Tests | [`docs/index.html`](docs/index.html), [`docs/methode.js`](docs/methode.js), [`docs/README.md`](docs/README.md), [`tests/methode/test-Seite.R`](tests/methode/test-Seite.R), [`tests/site/methode.test.cjs`](tests/site/methode.test.cjs) |
 
+#### Pages-Live-Status, `/sicr`-Dienst und FR/Proxy-only-Kalibrierung (PR #49–#53)
+
+| PR | Was geändert wurde | Belege im Repository |
+|---|---|---|
+| [#49](https://github.com/56eli/aktuar2/pull/49) | GitHub Pages live (`https://56eli.github.io/aktuar2/`, Quelle `main`/`docs`, byte-identisch ausgeliefert), Live-Formulierungen in README/Methodendoku/Seitendoku, lesbarere README und `methode/README.md`; Test erwartet PRs #3–#48 | [`README.md`](README.md), [`docs/README.md`](docs/README.md), [`methode/README.md`](methode/README.md), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`tests/methode/test-Seite.R`](tests/methode/test-Seite.R) |
+| [#50](https://github.com/56eli/aktuar2/pull/50) | Geschützten `/sicr`-Dienst und getesteten CASdatasets-Realdatenstand (`freclaimset3fire9207`) integriert: drei Oberflächen, Proxy-Grenzen, Doku und Guards | [`methode/Realdaten.md`](methode/Realdaten.md), [`README.md`](README.md), [`docs/README.md`](docs/README.md), [`docs/index.html`](docs/index.html), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`tests/methode/test-Seite.R`](tests/methode/test-Seite.R) |
+| [#52](https://github.com/56eli/aktuar2/pull/52) | M3–M6 auf CASdatasets-Feuerdaten als FR/Proxy-only kalibriert: Kalibrierungshülfe, reproduzierbarer Lauf, 18 Ergebnis-CSVs mit Provenienz-Labels, `NULL`-Renten in M2/M5/Validierung, Doku und Tests | [`methode/Realdaten_Kalibrierung.R`](methode/Realdaten_Kalibrierung.R), [`skripte/methode_kalibrierung_casdatasets.R`](skripte/methode_kalibrierung_casdatasets.R), [`tests/methode/test-Realdaten-Kalibrierung.R`](tests/methode/test-Realdaten-Kalibrierung.R), [`methode/Realdaten.md`](methode/Realdaten.md), [`ergebnisse/methode_kalibrierung_casdatasets_fire_metadata.csv`](ergebnisse/methode_kalibrierung_casdatasets_fire_metadata.csv) |
+| [#53](https://github.com/56eli/aktuar2/pull/53) | README-Entwicklungsstand und PR-Trail durch #49, #50 und #52 aktualisiert: FR/Proxy-only-Kalibrierstatus statt zurückgestellter Kalibrierung, Testzahlen, Links und Testwächter | [`README.md`](README.md), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`docs/README.md`](docs/README.md) |
+
 ### Owner-Entscheidungen und offene Punkte
 
 | Thema | Stand (2026-12-16) | Link |
@@ -477,14 +512,14 @@ Belege im Repository (weitere Dateien, Ergebnisse und Tests stehen im jeweiligen
 | M4 Alt-Schäden-Ausschluss | Option A bestätigt: paperkonformer Ausschluss bleibt Default, keine stille Änderung | [`methode/M4_AltSchaeden.md`](methode/M4_AltSchaeden.md) |
 | M5 (Tail-Form, `annuity_tail`, Sterblichkeit/Generationstafel) | Option A bestätigt: paperkonforme Defaults beibehalten | [`methode/M5_Entscheidung.md`](methode/M5_Entscheidung.md) |
 | M6 (Überdispersionsprüfung, Zellbündelung, `alpha`, Zählmethode) | Option A bestätigt: paperkonforme Defaults beibehalten | [`methode/M6_Kalibrierung.md`](methode/M6_Kalibrierung.md) |
-| Realdaten-Kalibrierung | zurückgestellt; aggregierte Dreiecke passen nicht, öffentlicher CASdatasets-Feuerbestand im `/sicr` getestet (französisch, Proxy-Indizes, ohne Renten/RV); deutsche Einzelschäden/Renten/echte RV offen; Checkliste liegt vor | [`methode/Realdaten.md`](methode/Realdaten.md), [`methode/Realdaten_Anforderung.md`](methode/Realdaten_Anforderung.md) |
+| Realdaten-Kalibrierung | FR/Proxy-only-Kalibrierungslauf M3–M6 auf dem öffentlichen CASdatasets-Feuerbestand abgeschlossen (PR #52; französisch, Proxy-Indizes, ohne Renten/RV, keine Rohdaten im Repo); deutsche Realkalibrierung zurückgestellt: deutsche Einzelschäden, Renten/Sterblichkeit und echte RV fehlen (Owner-Upload oder Versichererkooperation/NDA); Checkliste liegt vor | [`methode/Realdaten.md`](methode/Realdaten.md), [`methode/Realdaten_Anforderung.md`](methode/Realdaten_Anforderung.md) |
 | M8/Punkte 9–11 (gemeinsame Kalenderjahr-Schocks, AAD/AAL, unterjährige Sichten) | ohne belastbare Evidenz bzw. Owner-Bedarf zurückgestellt; keine Default-Änderung | [`methode/M8_Evidenz.md`](methode/M8_Evidenz.md), [`analyse/empfehlungen_methode.md`](analyse/empfehlungen_methode.md) |
 
 Die [Datenanforderungs-Checkliste](methode/Realdaten_Anforderung.md) bleibt die Vorlage für
-künftige Bestände; die Realdaten-Kalibrierung selbst bleibt zurückgestellt, bis der Owner
-geeignete reale Bestände liefert oder ein passender lizenzkompatibler Bestand vorliegt.
-Der getestete öffentliche CASdatasets-Feuerbestand und die Wege nach vorn stehen in
-[`methode/Realdaten.md`](methode/Realdaten.md). Die
+künftige deutsche Bestände; die deutsche Realkalibrierung bleibt zurückgestellt, bis der
+Owner geeignete Bestände liefert oder Versichererkooperation/NDA möglich ist. Der
+FR/Proxy-only-Kalibrierungslauf M3–M6 auf dem öffentlichen CASdatasets-Feuerbestand, seine
+Grenzen und die Wege nach vorn stehen in [`methode/Realdaten.md`](methode/Realdaten.md). Die
 statische GitHub-Pages-Seite liegt unter [`docs/index.html`](docs/index.html) und ist unter
 [https://56eli.github.io/aktuar2/](https://56eli.github.io/aktuar2/) veröffentlicht. Annahmen,
 Abgrenzung zu `sicr`/R und Rechenbeispiele stehen in [`docs/README.md`](docs/README.md);
@@ -505,13 +540,13 @@ vollständige vendored `sicr`-1.1.1-Pipeline per webR/R im Browser aus.
 | [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, die [Paperabgleich-Matrix](analyse/paper_abgleich.md) und die [Empfehlungen zur Methode](analyse/empfehlungen_methode.md) |
 | [`befunde/`](befunde/) | `test-<ID>.R`: ein Test je Fehler; grün heißt, der Fehler besteht in sicr 1.1.1 |
 | [`verbesserungen/`](verbesserungen/) | `<ID>.R`: Korrekturen und Verbesserungen als Funktionen `<name>_v()`; gemeinsame Fassung je Funktion, Laden über `laden.R`, Übersicht in [`README.md`](verbesserungen/README.md) |
-| [`methode/`](methode/) | Lauffähige Umsetzungen der methodischen Empfehlungen (M1/M1b, M2, Standardlauf, E2E, Validierung, M3–M6, M8-Evidenzprüfung, Realdaten-Status und -Checkliste), Übersicht in [`README.md`](methode/README.md) |
+| [`methode/`](methode/) | Lauffähige Umsetzungen der methodischen Empfehlungen (M1/M1b, M2, Standardlauf, E2E, Validierung, M3–M6, M8-Evidenzprüfung, Realdaten-Status, FR/Proxy-only-Kalibrierung und -Checkliste), Übersicht in [`README.md`](methode/README.md) |
 | [`tests/verbesserungen/`](tests/verbesserungen/), [`tests/methode/`](tests/methode/) | Gleichheits-, Kombinations- und Validierungstests gegen das Original; Tests der methodischen Umsetzungen |
 | [`bench/`](bench/) | Benchmarks der Effizienzvorschläge (`bench::mark`) |
 | [`gegenpruefung/`](gegenpruefung/) | Unabhängige Gegenprüfung (Runde 2), Both-ways-Nachweise, Urteile und Handoff `upstream.md` |
 | [`nachpruefung/`](nachpruefung/) | Unabhängige Nachprüfung (Runde 3): Mutanten, Wirkungs- und Benchmark-Spannen |
 | [`archiv/`](archiv/) | Historische Arbeitsdokumente und Protokolle früherer Prüfrunden |
-| [`daten/`](daten/), [`ergebnisse/`](ergebnisse/) | Zuordnung Befund–Methodenschritt; Testergebnisse, Benchmarks, Mess- und Ergebnis-CSVs |
+| [`daten/`](daten/), [`ergebnisse/`](ergebnisse/) | Zuordnung Befund–Methodenschritt; Testergebnisse, Benchmarks, Mess- und Ergebnis-CSVs (inklusive der kleinen FR/Proxy-only-Kalibrierungs-CSVs) |
 | [`skripte/`](skripte/), [`docker/`](docker/) | Testlauf, Benchmarks, Metriken, Grafiken, Rendern, Methoden-Messläufe; Image mit R 4.4.2 und sicr 1.1.1 |
 
 **IDs:** `<Gruppe>-F<nn>` Fehler · `-V<nn>` Verbesserung · `-H<nn>` Hinweis ·
@@ -554,6 +589,10 @@ Baustein:
 - **Validierung, E2E und M8:** `Rscript skripte/methode_validierung.R minimal` (oder `full`);
   `Rscript skripte/methode_e2e.R` (optional `R n`);
   `Rscript skripte/methode_m8.R minimal 100` (oder `full 100`).
+- **Realdaten-Kalibrierung (FR/Proxy-only):**
+  `Rscript skripte/methode_kalibrierung_casdatasets.R <sicr-claims-fire.csv> <historic_indices_1992_2007.csv> <exposure_1992_2007.csv> ergebnisse 2 42`
+  (Eingaben nicht im Repository; Herkunft, Hashes und Grenzen in
+  [`methode/Realdaten.md`](methode/Realdaten.md)).
 
 Die vollständigen Befehle für Metriken, Benchmarks, Wirkungs- und Mutantenprüfungen stehen im
 Abschnitt [Reproduktion](bericht/bericht.md#reproduktion) des Berichts, in

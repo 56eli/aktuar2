@@ -32,7 +32,8 @@ Browser aus, einschließlich Parametern, CSV-Uploads und optionalem Realdaten-Em
 getrennt von dieser statischen Seite und der R-Hülle in `methode/`. Im `/sicr`-Testdienst wurde
 der öffentliche CASdatasets-Feuerbestand `freclaimset3fire9207` (französische kommerzielle
 Schäden 1992–2007) mit deutschen Proxy-Indizes/-Exposure und deaktivierten Renten/RV getestet;
-Grenzen, Messwerte und Wege nach vorn stehen in
+auf ihm liegt ein reproduzierbarer FR/Proxy-only-Kalibrierungslauf für M3–M6 vor. Grenzen,
+Messwerte und Wege nach vorn stehen in
 [`methode/Realdaten.md`](../methode/Realdaten.md). Diese Seite selbst nutzt weiterhin keine
 Realdaten.
 

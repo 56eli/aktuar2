@@ -140,7 +140,8 @@
 "tests/methode/test-M8.R","M8: Evidenzdoku und Verlinkung sind vorhanden",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-README.R","README: drei Stufen und Kernverweise sind vorhanden",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-README.R","README: relative Links und Anker sind auflösbar",TRUE,FALSE,FALSE,FALSE
-"tests/methode/test-README.R","README: Änderungsliste nennt jeden gemergten PR seit #3",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-README.R","README: Änderungsliste nennt jeden PR seit #3",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-README.R","README: Kalibrierstatus und Testzahlen sind aktuell",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: Checkliste deckt Schema und Vorgaben ab",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: verlinkt aus Realdaten, methode/README und README",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: relative Markdown-Links existieren",TRUE,FALSE,FALSE,FALSE
