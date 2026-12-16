@@ -1,0 +1,2 @@
+"datensatz","data_origin","portfolio_label","proxy_only","portfolio","calibration_from","calibration_to","n_metric","mean_metric","median_metric","statistic","benchmark","external_benchmark","origin"
+"casdatasets_fire_proxy","real","CASdatasets freclaimset3fire9207 (FR/Proxy-only: DE-CPI/GDV-Proxy-Indizes und -Exposure, Renten/RV deaktiviert)",TRUE,"claims",1993,2007,15,0.87043513192217,0.781871721156345,"mean",0.87043513192217,0.1,"eigene Historie 1993-2007 (n = 15, mean)"
