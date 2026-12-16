@@ -38,7 +38,9 @@ test_that("README: drei Stufen und Kernverweise sind vorhanden", {
 
    for (begriff in c("sicr", "1.1.1", "c0ad2ad", "GPL-3",
                      "12 Verbesserungsvorschläge", "0 kritisch", "8 hoch",
-                     "Realdaten_Anforderung.md", "M8_Evidenz.md")) {
+                     "Realdaten_Anforderung.md", "M8_Evidenz.md",
+                     "https://tanjaki.duckdns.org/sicr/",
+                     "methode/Realdaten.md", "freclaimset3fire9207")) {
       expect_true(grepl(begriff, text, fixed = TRUE), info = begriff)
    }
    for (ziel in c("methode/M1.R", "methode/M1b.R", "methode/M2.R",
