@@ -71,7 +71,7 @@ M1 gehen über den Bericht hinaus.
   [`methode/M5.R`](../methode/M5.R) umgesetzt und über das optionale `backtest`-Argument Teil
   des Standardberichts (`methode_standard_backtest_*`); offen bleibt die Kalibrierung auf reale
   Bestände und die Festlegung von Statistik/Fenster.
-- **M4 (Schritte 1–2 + adaptive Schwellen + 3.2.7-Schätzung):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
+- **M4 (Schritte 1–2 + adaptive Schwellen + 3.2.7-Schätzung + EB-Pooling):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
   IBNR-Abwicklungsjahre (`group_from`), dünner Pools (`min_pool_size`) mit Anfalljahrsgrenze oder
   adaptiver Schwellen aus der beobachteten Poolstreuung (`adaptive_target_rel_se`,
   `adaptive_max_pool_size`, `adaptive_pool_threshold()`),
@@ -80,12 +80,16 @@ M1 gehen über den Bericht hinaus.
   `sicr()` (`sicr_pool_stability()`), Messung der Wirkung auf Poolgrößen, Best Estimate und
   Verteilung, M3-Validierung fester und adaptiver Varianten im Vignettenbeispiel
   (`sicr_pool_threshold_calibration()`, `distribution_coverage()`, Skript
-  `skripte/methode_m4_adaptive.R`) sowie Schätzung des
+  `skripte/methode_m4_adaptive.R`), optionales hierarchisches/empirisches-Bayes-Pooling über
+  Jahre und Reserveklassen mit ausgewiesener Pooling-Unsicherheit als Prototyp
+  (`eb_pool_shrinkage()`, `eb_pooling` in `sicr_pool_stability()` und in der Kalibrierung,
+  Skript `skripte/methode_m4_eb.R`) sowie Schätzung des
   Jahres des Großwerdens aus den vollständigen Jahrgängen als optionale Hülle
   (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`, implementiert und getestet)
-  in [`methode/README.md`](../methode/README.md). Offen: Kalibrierung/Validierung der Schwellen und
-  des Schätzers auf Realbeständen; Alt-Schäden-Ausschluss als Entscheidungsvorlage in
-  [`methode/M4_AltSchaeden.md`](../methode/M4_AltSchaeden.md) (keine stille Änderung).
+  in [`methode/README.md`](../methode/README.md). Offen: Kalibrierung/Validierung der Schwellen,
+  des EB-Poolings und des Schätzers auf Realbeständen; Alt-Schäden-Ausschluss als
+  Entscheidungsvorlage in [`methode/M4_AltSchaeden.md`](../methode/M4_AltSchaeden.md) (keine
+  stille Änderung).
 - **M5 (erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel +
   Kalibrierungsdiagnose mit Entscheidungsvorlage):** umgesetzt
   in [`methode/M5.R`](../methode/M5.R):
@@ -315,8 +319,12 @@ behält nur für ganz leere Gruppen eine Dummy-Zeile; `sicr_pool_stability()` is
 um `sicr()` (mit festen oder adaptiven IBNR-/Seitenoptionen). `sicr_pool_threshold_calibration()`
 validiert feste und adaptive Varianten mit der M3-Verteilungsabdeckung (bekannte Schäden und im
 Ist-Jahr groß werdende IBNR-Zellen) im Vignettenbeispiel; die gemessenen Rangfolgen sind
-illustrativ, Defaults bleiben paperkonform, und die hierarchische/empirische-Bayes-Variante mit
-Pooling-Unsicherheit (Punkt 8) bleibt ein eigener Schritt.
+illustrativ und Defaults bleiben paperkonform. Die hierarchische/empirische-Bayes-Variante mit
+ausgewiesener Pooling-Unsicherheit (Punkt 8) ist als optionaler Prototyp über
+`eb_pool_shrinkage()` und `eb_pooling` in `sicr_pool_stability()` bzw. der Kalibrierung
+umgesetzt (DerSimonian-Laird-Schrumpfung über Abwicklungsjahre/Reserveklassen, Posterior-SD/CI
+getrennt und optional je Realisation in die Verteilung), in `skripte/methode_m4_eb.R` gegen die
+harte Bündelung gemessen und ohne Default-Wirkung.
 `estimate_year_of_growing_large()` schätzt das Jahr des Großwerdens (Default Median, alternativ
 Mittel oder Modus) aus den Großschäden mit voller Historie, und `prepare_data_growing_large()` ist
 die optionale Hülle um `sicr::prepare_data()`, die diese Schätzung für die gekürzte Historie

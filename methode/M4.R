@@ -350,12 +350,127 @@ sicr_pool_stability <- function(n,
                                 min_pretail_tail_pool_size = NULL,
                                 adaptive_target_rel_se = NULL,
                                 adaptive_pretail_tail_target_rel_se = NULL,
-                                adaptive_max_pool_size = NULL) {
+                                adaptive_max_pool_size = NULL,
+                                eb_pooling = NULL) {
    if (!is.null(adaptive_max_pool_size) &&
        is.null(adaptive_target_rel_se) &&
        is.null(adaptive_pretail_tail_target_rel_se)) {
       stop("adaptive_max_pool_size erfordert adaptive_target_rel_se oder adaptive_pretail_tail_target_rel_se.",
            call. = FALSE)
+   }
+   eb_opts <- .m4_eb_options(eb_pooling)
+   if (!is.null(eb_opts) &&
+       (!is.null(min_pool_size) || !is.null(group_from) ||
+        !is.null(min_pretail_tail_pool_size) ||
+        !is.null(adaptive_target_rel_se) ||
+        !is.null(adaptive_pretail_tail_target_rel_se) ||
+        !is.null(adaptive_max_pool_size))) {
+      stop("eb_pooling ist eine eigene Variante und nicht mit festen oder adaptiven Pooloptionen kombinierbar.",
+           call. = FALSE)
+   }
+   if (!is.null(eb_opts)) {
+      if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
+          !is.finite(seed)) {
+         stop("seed muss eine endliche Zahl sein.", call. = FALSE)
+      }
+      seed <- as.integer(seed)
+      fit <- eb_pool_shrinkage(
+         large_claims_list = large_claims_list,
+         pools = pools,
+         first_orig_year = first_orig_year,
+         last_orig_year = last_orig_year,
+         exposure = exposure,
+         years_for_ibnr_pools = years_for_ibnr_pools
+      )
+      eb_seed <- if (is.null(eb_opts$seed)) seed + 100000L else eb_opts$seed
+      summed <- NULL
+      first_sim <- NULL
+      for (i in seq_len(n)) {
+         cells_i <- .m4_eb_draw_effects(
+            fit$cells, eb_seed + i - 1L, eb_opts$uncertainty
+         )
+         pools_i <- .m4_eb_scale_pools(fit$pools, cells_i)
+         factors_i <- .m4_eb_ibnr_factors(fit$ibnr_scale, cells_i)
+         lauf <- sicr::sicr
+         if (!is.null(fit$ibnr_pools)) {
+            env <- new.env(parent = asNamespace("sicr"))
+            env$prepare_ibnr <- function(...) {
+               list(fit$ibnr_list, fit$ibnr_pools)
+            }
+            environment(lauf) <- env
+         }
+         sim <- lauf(
+            n = 1L,
+            large_claims_list = large_claims_list,
+            first_orig_year = first_orig_year,
+            last_orig_year = last_orig_year,
+            pools = pools_i,
+            indices = indices,
+            history = history,
+            exposure = exposure,
+            years_for_ibnr_pools = years_for_ibnr_pools,
+            active_annuities = active_annuities,
+            age_shift = age_shift,
+            mortality = mortality,
+            reinsurance = reinsurance,
+            seed = seed + i - 1L,
+            progress = progress,
+            summary = summary,
+            detailed_export = detailed_export
+         )
+         if (!is.null(factors_i) && any(factors_i$factor != 1)) {
+            ib <- attr(sim, "ibnr_list")
+            if (!is.null(ib) && NROW(ib) > 0L) {
+               known_n <- NROW(large_claims_list)
+               ibnr_rows <- seq.int(known_n + 1L, NROW(sim))
+               if (length(ibnr_rows) == NROW(ib)) {
+                  fac <- factors_i$factor[
+                     match(as.integer(ib$Dev_year_of_growing_large),
+                           factors_i$dev_year)
+                  ]
+                  fac[!is.finite(fac) | fac <= 0] <- 1
+                  cols <- intersect(
+                     c("Gross_sum", "Reinsurance_sum", "Claim_payments",
+                       "Active_annuities_payments",
+                       "Future_annuities_payments",
+                       "Reinsurance_xl", "Reinsurance_quota_share"),
+                     dimnames(sim)[[3L]]
+                  )
+                  for (j in seq_len(NROW(ib))) {
+                     if (fac[j] == 1) next
+                     for (col in cols) {
+                        sim[ibnr_rows[j], , col] <-
+                           sim[ibnr_rows[j], , col] * fac[j]
+                     }
+                  }
+               }
+            }
+         }
+         if (is.null(first_sim)) first_sim <- sim
+         summed <- if (is.null(summed)) sim else summed + sim
+      }
+      out <- summed / n
+      dimnames(out) <- dimnames(first_sim)
+      attr(out, "ibnr_list") <- attr(first_sim, "ibnr_list")
+      attr(out, "eb_pooling_cells") <- fit$cells
+      attr(out, "eb_pooling_groups") <- fit$groups
+      attr(out, "eb_pooling_metadata") <- c(
+         fit$metadata,
+         list(
+            uncertainty = eb_opts$uncertainty,
+            seed_start = eb_seed,
+            seed_end = eb_seed + n - 1L,
+            n = as.integer(n),
+            note = paste(
+               fit$metadata$note,
+               "Bei uncertainty = TRUE wird je Realisation ein",
+               "log-normaler Zellfaktor mit posterior_sd_log gezogen und",
+               "auf die Zellpools bzw. IBNR-Zeilen angewandt; bei",
+               "uncertainty = FALSE werden nur die EB-Punktmittel verwendet."
+            )
+         )
+      )
+      return(out)
    }
    grouping <- NULL
    side_grouping <- NULL
@@ -893,6 +1008,591 @@ prepare_data_growing_large <- function(claims_data,
    out
 }
 
+# --- Hierarchisches/empirisches-Bayes-Pooling (M4-Erweiterung, Punkt 8) -------
+#
+# Optionale Prototyp-Variante zu den festen/adaptiven M4-Schwellen: Zellmittel
+# der Poolzahlungen (log-Skala) werden je Pool-Familie mit einem
+# Normal-Normal-Random-Effects-Modell geschrumpft (DerSimonian-Laird):
+#   * IBNR: Abwicklungsjahre (Log-Cl_reserve der historischen Poolschaeden),
+#   * Pretail: Abwicklungsjahre innerhalb jeder Reserveklasse,
+#   * Nachlauf: Reserveklassen.
+# Die Pool-Unsicherheit (posterior_sd_log, Konfidenzintervall, tau) wird
+# getrennt ausgewiesen und in sicr_pool_stability(..., eb_pooling = ...)
+# optional je Realisation als log-normaler Zellfaktor in die Verteilung
+# gegeben. Defaults, sicr 1.1.1 und Paper-Konformitaet bleiben unveraendert.
+
+.m4_eb_options <- function(eb_pooling) {
+   if (is.null(eb_pooling)) return(NULL)
+   if (isTRUE(eb_pooling)) eb_pooling <- list()
+   if (!is.list(eb_pooling) ||
+       (length(eb_pooling) &&
+           (is.null(names(eb_pooling)) || any(!nzchar(names(eb_pooling)))))) {
+      stop("eb_pooling muss TRUE oder eine benannte Liste sein.",
+           call. = FALSE)
+   }
+   erlaubt <- c("uncertainty", "seed")
+   unbekannt <- setdiff(names(eb_pooling), erlaubt)
+   if (length(unbekannt)) {
+      stop("Unbekannte Parameter in eb_pooling: ",
+           paste(unbekannt, collapse = ", "), call. = FALSE)
+   }
+   uncertainty <- if (is.null(eb_pooling$uncertainty)) {
+      TRUE
+   } else {
+      if (!is.logical(eb_pooling$uncertainty) ||
+          length(eb_pooling$uncertainty) != 1L ||
+          is.na(eb_pooling$uncertainty)) {
+         stop("eb_pooling$uncertainty muss TRUE oder FALSE sein.",
+              call. = FALSE)
+      }
+      eb_pooling$uncertainty
+   }
+   seed <- eb_pooling$seed
+   if (!is.null(seed)) {
+      if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
+          !is.finite(seed)) {
+         stop("eb_pooling$seed muss eine endliche Zahl sein.", call. = FALSE)
+      }
+      seed <- as.integer(seed)
+   }
+   list(uncertainty = uncertainty, seed = seed)
+}
+
+.m4_eb_cell_stats <- function(values) {
+   values <- as.numeric(values)
+   values <- values[is.finite(values) & values > 0]
+   n <- length(values)
+   if (!n) {
+      return(list(n_positive = 0L, mean_log = NA_real_,
+                  within_var = NA_real_, values = numeric(0)))
+   }
+   lv <- log(values)
+   list(
+      n_positive = as.integer(n),
+      mean_log = mean(lv),
+      within_var = if (n >= 2L) stats::var(lv) else NA_real_,
+      values = lv
+   )
+}
+
+.m4_eb_fit_group <- function(stats_list) {
+   npos <- vapply(stats_list, `[[`, integer(1), "n_positive")
+   means <- vapply(stats_list, `[[`, numeric(1), "mean_log")
+   within <- vapply(stats_list, `[[`, numeric(1), "within_var")
+   informative <- npos > 0L & is.finite(means)
+   k <- sum(informative)
+   if (!k) {
+      return(list(
+         tau2 = NA_real_, mu = NA_real_, mu_var = NA_real_, s2 = NA_real_,
+         shrinkage_weight = rep(NA_real_, length(stats_list)),
+         eb_mean_log = rep(NA_real_, length(stats_list)),
+         posterior_sd_log = rep(NA_real_, length(stats_list)),
+         scale_factor = rep(NA_real_, length(stats_list))
+      ))
+   }
+   df <- sum(pmax(npos - 1L, 0L))
+   all_lv <- unlist(lapply(stats_list, `[[`, "values"), use.names = FALSE)
+   if (df > 0L) {
+      ss <- sum(within * pmax(npos - 1L, 0L), na.rm = TRUE)
+      s2 <- ss / df
+   } else if (length(all_lv) >= 2L) {
+      # Ohne Zelle mit >= 2 Beobachtungen ist keine echte Within-Streuung
+      # schaetzbar; die Streuung aller positiven Log-Werte dient als Naeherung.
+      s2 <- stats::var(all_lv)
+   } else {
+      s2 <- 0
+   }
+   if (!is.finite(s2) || s2 <= 0) {
+      s2 <- if (length(all_lv) >= 2L) {
+         max(stats::var(all_lv), 1e-12)
+      } else {
+         1e-12
+      }
+   }
+   se2 <- rep(Inf, length(stats_list))
+   se2[informative] <- s2 / npos[informative]
+   tau2 <- 0
+   if (k >= 2L) {
+      w <- 1 / se2[informative]
+      mbar <- sum(w * means[informative]) / sum(w)
+      Q <- sum(w * (means[informative] - mbar)^2)
+      C <- sum(w) - sum(w^2) / sum(w)
+      if (is.finite(C) && C > 0) {
+         tau2 <- max(0, (Q - (k - 1)) / C)
+      }
+   }
+   wt <- 1 / (se2[informative] + tau2)
+   mu <- sum(wt * means[informative]) / sum(wt)
+   mu_var <- 1 / sum(wt)
+   B <- rep(0, length(stats_list))
+   post <- rep(mu, length(stats_list))
+   post_var <- rep(tau2 + mu_var, length(stats_list))
+   scale <- rep(NA_real_, length(stats_list))
+   for (i in seq_along(stats_list)) {
+      if (!informative[i]) next
+      denom <- tau2 + se2[i]
+      B[i] <- if (is.finite(denom) && denom > 0) tau2 / denom else 0
+      post[i] <- B[i] * means[i] + (1 - B[i]) * mu
+      post_var[i] <- B[i] * se2[i] + (1 - B[i])^2 * mu_var
+      scale[i] <- exp(post[i] - means[i])
+   }
+   list(
+      tau2 = tau2, mu = mu, mu_var = mu_var, s2 = s2,
+      shrinkage_weight = B,
+      eb_mean_log = post,
+      posterior_sd_log = sqrt(pmax(post_var, 0)),
+      scale_factor = scale
+   )
+}
+
+.m4_eb_group_donors <- function(pools, cells, group_id) {
+   rows <- list()
+   start_of_tail <- as.integer(attr(pools, "start_of_tail"))
+   for (i in which(cells$group_id == group_id)) {
+      pt <- cells$pool_type[i]
+      rc <- cells$reserve_class[i]
+      if (pt == "pretail") {
+         df <- pools[[1L]][[rc + 1L]][[cells$dev_year[i] - 1L]]
+      } else if (pt == "tail") {
+         df <- pools[[2L]][[rc + 1L]]
+      } else {
+         next
+      }
+      if (NROW(df) < 1L) next
+      real <- df[!.m4_is_dummy_row(df, rc), , drop = FALSE]
+      if (NROW(real)) rows[[length(rows) + 1L]] <- real
+   }
+   if (!length(rows)) return(NULL)
+   out <- do.call(rbind, rows)
+   rownames(out) <- NULL
+   out
+}
+
+# Schrumpft die Poolzahlungen hierarchisch/empirisch-Bayes. Liefert die
+# Zell- und Gruppentabellen mit ausgewiesener Pooling-Unsicherheit sowie die
+# punktuell geschrumpften Pool-Objekte fuer sicr_pool_stability().
+eb_pool_shrinkage <- function(large_claims_list = NULL,
+                              pools = NULL,
+                              first_orig_year = NULL,
+                              last_orig_year = NULL,
+                              exposure = NULL,
+                              years_for_ibnr_pools = NULL) {
+   if (is.null(pools) && is.null(large_claims_list)) {
+      stop("pools oder large_claims_list muss angegeben sein.", call. = FALSE)
+   }
+   if (!is.null(pools)) {
+      if (!is.list(pools) || length(pools) < 3L ||
+          is.null(attr(pools, "reserve_classes")) ||
+          is.null(attr(pools, "start_of_tail"))) {
+         stop("pools muss die Ausgabe von generate_pools() sein.",
+              call. = FALSE)
+      }
+   }
+   cells_defs <- list()
+   stats_list <- list()
+   add_cell <- function(pool_type, group_id, reserve_class, dev_year,
+                        n_rows, n_real, values) {
+      st <- .m4_eb_cell_stats(values)
+      cells_defs[[length(cells_defs) + 1L]] <<- data.frame(
+         pool_type = pool_type, group_id = group_id,
+         reserve_class = as.integer(reserve_class),
+         dev_year = as.integer(dev_year),
+         n_rows = as.integer(n_rows), n_real = as.integer(n_real),
+         n_positive = as.integer(st$n_positive),
+         stringsAsFactors = FALSE
+      )
+      stats_list[[length(stats_list) + 1L]] <<- st
+   }
+   if (!is.null(pools)) {
+      reserve_classes <- attr(pools, "reserve_classes")
+      n_classes <- length(reserve_classes) + 1L
+      pretail <- pools[[1L]]
+      tail <- pools[[2L]]
+      if (!is.list(pretail) || !is.list(tail) ||
+          length(pretail) != n_classes || length(tail) != n_classes) {
+         stop("pools hat nicht die erwartete Pretail-/Nachlaufstruktur.",
+              call. = FALSE)
+      }
+      for (ci in seq_len(n_classes)) {
+         rc <- ci - 1L
+         m <- length(pretail[[ci]])
+         for (d in seq_len(m)) {
+            df <- pretail[[ci]][[d]]
+            real <- if (NROW(df)) {
+               df[!.m4_is_dummy_row(df, rc), , drop = FALSE]
+            } else {
+               df
+            }
+            vals <- if (NROW(real) && "Ind_cl_payment_cal" %in% names(real)) {
+               as.numeric(real$Ind_cl_payment_cal)
+            } else {
+               numeric(0)
+            }
+            add_cell("pretail", paste0("pretail_rc_", rc), rc, d + 1L,
+                     NROW(df), NROW(real), vals)
+         }
+      }
+      for (ci in seq_len(n_classes)) {
+         rc <- ci - 1L
+         df <- tail[[ci]]
+         real <- if (NROW(df)) {
+            df[!.m4_is_dummy_row(df, rc), , drop = FALSE]
+         } else {
+            df
+         }
+         vals <- if (NROW(real) && "Ind_cl_payment_cal" %in% names(real)) {
+            as.numeric(real$Ind_cl_payment_cal)
+         } else {
+            numeric(0)
+         }
+         add_cell("tail", "tail_all", rc, NA_integer_,
+                  NROW(df), NROW(real), vals)
+      }
+   }
+   ig <- NULL
+   if (!is.null(large_claims_list)) {
+      if (!is.data.frame(large_claims_list)) {
+         stop("large_claims_list muss ein data.frame sein.", call. = FALSE)
+      }
+      if (is.null(first_orig_year) || is.null(last_orig_year)) {
+         stop("first_orig_year und last_orig_year werden fuer IBNR benoetigt.",
+              call. = FALSE)
+      }
+      ig <- ibnr_pool_groups(
+         large_claims_list = large_claims_list,
+         first_orig_year = first_orig_year,
+         last_orig_year = last_orig_year,
+         exposure = exposure,
+         years_for_ibnr_pools = years_for_ibnr_pools
+      )
+      for (k in seq_along(ig$base_pools)) {
+         idx <- ig$base_pools[[k]]
+         vals <- if (length(idx) && "Cl_reserve" %in% names(large_claims_list)) {
+            as.numeric(large_claims_list$Cl_reserve[idx])
+         } else {
+            numeric(0)
+         }
+         add_cell("ibnr", "ibnr_all", NA_integer_, k + 1L,
+                  length(idx), length(idx), vals)
+      }
+   }
+   if (!length(cells_defs)) {
+      stop("Keine Poolzellen fuer das EB-Pooling gefunden.", call. = FALSE)
+   }
+   cells <- do.call(rbind, cells_defs)
+   rownames(cells) <- NULL
+   group_ids <- unique(cells$group_id)
+   fit_by_group <- list()
+   for (gid in group_ids) {
+      idx <- which(cells$group_id == gid)
+      fit_by_group[[gid]] <- .m4_eb_fit_group(stats_list[idx])
+   }
+   cells$observed_mean_log <- NA_real_
+   cells$within_var <- NA_real_
+   cells$se_log <- NA_real_
+   cells$shrinkage_weight <- NA_real_
+   cells$eb_mean_log <- NA_real_
+   cells$posterior_sd_log <- NA_real_
+   cells$ci_low_log <- NA_real_
+   cells$ci_high_log <- NA_real_
+   cells$scale_factor <- NA_real_
+   groups_rows <- list()
+   for (gid in group_ids) {
+      idx <- which(cells$group_id == gid)
+      fg <- fit_by_group[[gid]]
+      for (j in seq_along(idx)) {
+         i <- idx[j]
+         st <- stats_list[[i]]
+         cells$observed_mean_log[i] <- st$mean_log
+         cells$within_var[i] <- st$within_var
+         cells$se_log[i] <- if (st$n_positive > 0L && is.finite(fg$s2)) {
+            sqrt(fg$s2 / st$n_positive)
+         } else {
+            NA_real_
+         }
+         cells$shrinkage_weight[i] <- fg$shrinkage_weight[j]
+         cells$eb_mean_log[i] <- fg$eb_mean_log[j]
+         cells$posterior_sd_log[i] <- fg$posterior_sd_log[j]
+         if (is.finite(fg$eb_mean_log[j]) &&
+             is.finite(fg$posterior_sd_log[j])) {
+            cells$ci_low_log[i] <- fg$eb_mean_log[j] -
+               1.959964 * fg$posterior_sd_log[j]
+            cells$ci_high_log[i] <- fg$eb_mean_log[j] +
+               1.959964 * fg$posterior_sd_log[j]
+         }
+         cells$scale_factor[i] <- fg$scale_factor[j]
+      }
+      groups_rows[[length(groups_rows) + 1L]] <- data.frame(
+         pool_type = cells$pool_type[idx[1L]],
+         group_id = gid,
+         n_cells = length(idx),
+         n_informative = sum(vapply(stats_list[idx], `[[`, integer(1),
+                                    "n_positive") > 0L),
+         n_rows = sum(cells$n_rows[idx]),
+         n_real = sum(cells$n_real[idx]),
+         n_positive = sum(vapply(stats_list[idx], `[[`, integer(1),
+                                 "n_positive")),
+         mu_log = fg$mu,
+         between_sd_log = sqrt(fg$tau2),
+         within_sd_log = sqrt(fg$s2),
+         mu_sd_log = sqrt(fg$mu_var),
+         method = "DerSimonian-Laird",
+         stringsAsFactors = FALSE
+      )
+   }
+   groups <- do.call(rbind, groups_rows)
+   rownames(groups) <- NULL
+   pools_eb <- pools
+   if (!is.null(pools)) {
+      donors <- list()
+      side_groups <- unique(cells$group_id[cells$pool_type %in%
+                                              c("pretail", "tail")])
+      for (gid in side_groups) {
+         donors[[gid]] <- .m4_eb_group_donors(pools, cells, gid)
+      }
+      for (i in which(cells$pool_type %in% c("pretail", "tail"))) {
+         pt <- cells$pool_type[i]
+         rc <- cells$reserve_class[i]
+         pm <- cells$eb_mean_log[i]
+         if (!is.finite(pm)) next
+         if (pt == "pretail") {
+            d <- cells$dev_year[i] - 1L
+            ci <- rc + 1L
+            df <- pools[[1L]][[ci]][[d]]
+            real <- if (NROW(df)) {
+               df[!.m4_is_dummy_row(df, rc), , drop = FALSE]
+            } else {
+               df
+            }
+            own_ok <- NROW(real) > 0L && cells$n_positive[i] > 0L
+            if (own_ok) {
+               new <- real
+               pos <- is.finite(new$Ind_cl_payment_cal) &
+                  new$Ind_cl_payment_cal > 0
+               new$Ind_cl_payment_cal[pos] <- new$Ind_cl_payment_cal[pos] *
+                  cells$scale_factor[i]
+            } else {
+               donor <- donors[[cells$group_id[i]]]
+               if (!is.null(donor)) {
+                  new <- donor
+                  pos <- is.finite(new$Ind_cl_payment_cal) &
+                     new$Ind_cl_payment_cal > 0
+                  if (any(pos)) {
+                     dmean <- mean(log(new$Ind_cl_payment_cal[pos]))
+                     new$Ind_cl_payment_cal[pos] <-
+                        new$Ind_cl_payment_cal[pos] * exp(pm - dmean)
+                  }
+               } else {
+                  new <- if (NROW(real)) real else df
+               }
+            }
+            rownames(new) <- NULL
+            pools_eb[[1L]][[ci]][[d]] <- new
+         } else {
+            ci <- rc + 1L
+            df <- pools[[2L]][[ci]]
+            real <- if (NROW(df)) {
+               df[!.m4_is_dummy_row(df, rc), , drop = FALSE]
+            } else {
+               df
+            }
+            own_ok <- NROW(real) > 0L && cells$n_positive[i] > 0L
+            if (own_ok) {
+               new <- real
+               pos <- is.finite(new$Ind_cl_payment_cal) &
+                  new$Ind_cl_payment_cal > 0
+               new$Ind_cl_payment_cal[pos] <- new$Ind_cl_payment_cal[pos] *
+                  cells$scale_factor[i]
+            } else {
+               donor <- donors[[cells$group_id[i]]]
+               if (!is.null(donor)) {
+                  new <- donor
+                  pos <- is.finite(new$Ind_cl_payment_cal) &
+                     new$Ind_cl_payment_cal > 0
+                  if (any(pos)) {
+                     dmean <- mean(log(new$Ind_cl_payment_cal[pos]))
+                     new$Ind_cl_payment_cal[pos] <-
+                        new$Ind_cl_payment_cal[pos] * exp(pm - dmean)
+                  }
+               } else {
+                  new <- if (NROW(real)) real else df
+               }
+            }
+            rownames(new) <- NULL
+            pools_eb[[2L]][[ci]] <- new
+         }
+      }
+   }
+   ibnr_pools <- NULL
+   ibnr_scale <- NULL
+   if (!is.null(ig)) {
+      ibnr_pools <- vector("list", length(ig$base_pools))
+      scale_rows <- list()
+      cells_ibnr <- cells[cells$pool_type == "ibnr", , drop = FALSE]
+      for (k in seq_along(ig$base_pools)) {
+         cell <- cells_ibnr[cells_ibnr$dev_year == k + 1L, , drop = FALSE]
+         own <- as.integer(ig$pools[[k]])
+         min_origin <- if (k <= NROW(ig$groups)) {
+            ig$groups$min_expected_origin[k]
+         } else {
+            NA_integer_
+         }
+         expected <- if (k <= NROW(ig$groups)) {
+            ig$groups$expected_claims[k]
+         } else {
+            0L
+         }
+         donor <- unlist(ig$base_pools, use.names = FALSE)
+         donor <- as.integer(donor)
+         if (is.finite(expected) && expected > 0L &&
+             !is.na(min_origin)) {
+            donor <- donor[as.integer(
+               large_claims_list$Origin_year[donor]) <= min_origin]
+         }
+         own <- unique(own)
+         donor <- unique(donor)
+         B <- if (NROW(cell)) cell$shrinkage_weight[1L] else 0
+         if (!is.finite(B)) B <- 0
+         mix_size <- 20L
+         if (!length(own)) {
+            mix <- donor
+         } else if (!length(donor) || B >= 0.999) {
+            mix <- own
+         } else {
+            n_own <- if (B <= 0) 0L else {
+               max(1L, min(mix_size - 1L,
+                           as.integer(floor(B * mix_size + 0.5))))
+            }
+            n_don <- mix_size - n_own
+            mix <- c(
+               if (n_own > 0L) rep_len(own, n_own) else integer(0),
+               if (n_don > 0L) rep_len(donor, n_don) else integer(0)
+            )
+         }
+         ibnr_pools[[k]] <- as.integer(mix)
+         vals_mix <- if (length(mix) &&
+                          "Cl_reserve" %in% names(large_claims_list)) {
+            as.numeric(large_claims_list$Cl_reserve[mix])
+         } else {
+            numeric(0)
+         }
+         pos <- vals_mix[is.finite(vals_mix) & vals_mix > 0]
+         m_mix <- if (length(pos)) mean(log(pos)) else NA_real_
+         pm <- if (NROW(cell)) cell$eb_mean_log[1L] else NA_real_
+         scale <- if (is.finite(m_mix) && is.finite(pm)) {
+            exp(pm - m_mix)
+         } else {
+            1
+         }
+         scale_rows[[length(scale_rows) + 1L]] <- data.frame(
+            dev_year = k + 1L,
+            n_mix = length(mix), own_n = length(own), donor_n = length(donor),
+            mix_log_mean = m_mix,
+            eb_mean_log = pm,
+            scale_factor = scale,
+            shrinkage_weight = B,
+            posterior_sd_log = if (NROW(cell)) {
+               cell$posterior_sd_log[1L]
+            } else {
+               NA_real_
+            },
+            stringsAsFactors = FALSE
+         )
+      }
+      ibnr_scale <- do.call(rbind, scale_rows)
+      rownames(ibnr_scale) <- NULL
+   }
+   metadata <- list(
+      method = "DerSimonian-Laird (log-Skala)",
+      pool_families = c(if (!is.null(pools)) c("pretail", "tail"),
+                        if (!is.null(ig)) "ibnr"),
+      n_cells = nrow(cells),
+      n_groups = nrow(groups),
+      ibnr_mixture_size = 20L,
+      default_changed = FALSE,
+      note = paste(
+         "Empirisches-Bayes-Pooling ueber Jahre (IBNR, Pretail) und",
+         "Reserveklassen (Nachlauf); Pooling-Unsicherheit wird als",
+         "posterior_sd_log/CI je Zelle ausgewiesen und optional ueber",
+         "eb_pooling in sicr_pool_stability() je Realisation in die",
+         "Verteilung gegeben. Prototyp auf Beispieldaten, keine",
+         "Default-Aenderung, sicr 1.1.1 und Paper-Defaults unveraendert."
+      )
+   )
+   out <- list(
+      cells = cells,
+      groups = groups,
+      pools = pools_eb,
+      ibnr_pools = ibnr_pools,
+      ibnr_list = if (!is.null(ig)) ig$ibnr_list else NULL,
+      ibnr_scale = ibnr_scale,
+      metadata = metadata
+   )
+   class(out) <- "m4_eb_pool_fit"
+   out
+}
+
+.m4_eb_draw_effects <- function(cells, seed, uncertainty = TRUE) {
+   out <- cells
+   out$delta_log <- 0
+   if (!uncertainty) return(out)
+   had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+   old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
+                                 inherits = FALSE) else NULL
+   on.exit({
+      if (had_seed) {
+         assign(".Random.seed", old_seed, envir = .GlobalEnv)
+      } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+         rm(".Random.seed", envir = .GlobalEnv)
+      }
+   }, add = TRUE)
+   set.seed(as.integer(seed))
+   sdv <- out$posterior_sd_log
+   sdv[!is.finite(sdv) | sdv < 0] <- 0
+   out$delta_log <- stats::rnorm(nrow(out), 0, sdv)
+   out
+}
+
+.m4_eb_scale_pools <- function(pools, cells) {
+   if (is.null(pools)) return(pools)
+   out <- pools
+   for (i in which(cells$pool_type %in% c("pretail", "tail"))) {
+      delta <- cells$delta_log[i]
+      if (!is.finite(delta) || delta == 0) next
+      factor <- exp(delta)
+      rc <- cells$reserve_class[i]
+      if (cells$pool_type[i] == "pretail") {
+         ci <- rc + 1L
+         d <- cells$dev_year[i] - 1L
+         df <- out[[1L]][[ci]][[d]]
+      } else {
+         ci <- rc + 1L
+         df <- out[[2L]][[ci]]
+      }
+      if (!NROW(df) || !("Ind_cl_payment_cal" %in% names(df))) next
+      pos <- is.finite(df$Ind_cl_payment_cal) & df$Ind_cl_payment_cal > 0
+      if (!any(pos)) next
+      df$Ind_cl_payment_cal[pos] <- df$Ind_cl_payment_cal[pos] * factor
+      if (cells$pool_type[i] == "pretail") {
+         out[[1L]][[ci]][[d]] <- df
+      } else {
+         out[[2L]][[ci]] <- df
+      }
+   }
+   out
+}
+
+.m4_eb_ibnr_factors <- function(ibnr_scale, cells) {
+   if (is.null(ibnr_scale) || !NROW(ibnr_scale)) return(NULL)
+   ci <- cells[cells$pool_type == "ibnr", , drop = FALSE]
+   delta <- ci$delta_log[match(ibnr_scale$dev_year, ci$dev_year)]
+   delta[!is.finite(delta)] <- 0
+   factor <- ibnr_scale$scale_factor * exp(delta)
+   factor[!is.finite(factor) | factor <= 0] <- 1
+   data.frame(dev_year = ibnr_scale$dev_year, factor = factor,
+              stringsAsFactors = FALSE)
+}
+
 # --- M3-Validierung und Kalibrierung fester/adaptiver Schwellen ---------------
 
 .m4_base_to_year <- function(base, year) {
@@ -1037,7 +1737,7 @@ prepare_data_growing_large <- function(claims_data,
 .m4_calibration_variant_fields <- function() {
    c("min_pool_size", "group_from", "min_pretail_tail_pool_size",
      "adaptive_target_rel_se", "adaptive_pretail_tail_target_rel_se",
-     "adaptive_max_pool_size")
+     "adaptive_max_pool_size", "eb_pooling")
 }
 
 .m4_check_calibration_variants <- function(variants, include_baseline) {
@@ -1067,6 +1767,15 @@ prepare_data_growing_large <- function(claims_data,
          if (length(unbekannt)) {
             stop("Unbekannte Parameter in Variante '", nm, "': ",
                  paste(unbekannt, collapse = ", "), call. = FALSE)
+         }
+         if (!is.null(ov$eb_pooling)) {
+            .m4_eb_options(ov$eb_pooling)
+            hard <- intersect(setdiff(names(ov), "eb_pooling"), erlaubt)
+            if (length(hard)) {
+               stop("eb_pooling ist eine eigene Variante und nicht mit ",
+                    paste(hard, collapse = ", "), " kombinierbar.",
+                    call. = FALSE)
+            }
          }
       }
    }
@@ -1262,7 +1971,8 @@ sicr_pool_threshold_calibration <- function(base,
          adaptive_target_rel_se = ov$adaptive_target_rel_se,
          adaptive_pretail_tail_target_rel_se =
             ov$adaptive_pretail_tail_target_rel_se,
-         adaptive_max_pool_size = ov$adaptive_max_pool_size
+         adaptive_max_pool_size = ov$adaptive_max_pool_size,
+         eb_pooling = ov$eb_pooling
       )
       ig <- ibnr_pool_groups(
          large_claims_list = case$large_claims_list,
@@ -1295,6 +2005,21 @@ sicr_pool_threshold_calibration <- function(base,
          }
       )
       pool_groups[[nm]] <- list(ibnr = ig, side = sg)
+      if (!is.null(opts$eb_pooling)) {
+         eb_fit <- eb_pool_shrinkage(
+            large_claims_list = case$large_claims_list,
+            pools = case$pools,
+            first_orig_year = vignette_base$first_orig_year,
+            last_orig_year = vignette_base$last_orig_year,
+            exposure = vignette_base$exposure,
+            years_for_ibnr_pools = vignette_base$years_for_ibnr_pools
+         )
+         pool_groups[[nm]]$eb <- list(
+            cells = eb_fit$cells, groups = eb_fit$groups,
+            ibnr_scale = eb_fit$ibnr_scale,
+            metadata = eb_fit$metadata
+         )
+      }
       igs <- ig$summary
       ibnr_below <- if (!is.null(igs$adaptive_required_max)) {
          sum(igs$pool_n < igs$adaptive_required_max)
@@ -1415,7 +2140,8 @@ sicr_pool_threshold_calibration <- function(base,
             adaptive_target_rel_se = opts$adaptive_target_rel_se,
             adaptive_pretail_tail_target_rel_se =
                opts$adaptive_pretail_tail_target_rel_se,
-            adaptive_max_pool_size = opts$adaptive_max_pool_size
+            adaptive_max_pool_size = opts$adaptive_max_pool_size,
+            eb_pooling = opts$eb_pooling
          )
          hole <- function(cols) {
             rowSums(sim[seq_len(n_known), , cols, drop = FALSE], dims = 2)
@@ -1580,6 +2306,33 @@ sicr_pool_threshold_calibration <- function(base,
    rownames(ranking) <- NULL
    pool_summary <- do.call(rbind, pool_summary_rows)
    rownames(pool_summary) <- NULL
+   has_eb <- any(vapply(variants, function(v) !is.null(v$eb_pooling),
+                        logical(1)))
+   if (has_eb) {
+      eb_cols <- lapply(names(variants), function(nm) {
+         eb <- pool_groups[[nm]]$eb
+         if (is.null(eb)) {
+            return(data.frame(
+               eb_pooling = FALSE, eb_cells = NA_integer_,
+               eb_groups = NA_integer_,
+               eb_ibnr_between_sd_log = NA_real_,
+               eb_tail_between_sd_log = NA_real_,
+               stringsAsFactors = FALSE
+            ))
+         }
+         gi <- eb$groups[eb$groups$pool_type == "ibnr", , drop = FALSE]
+         gt <- eb$groups[eb$groups$pool_type == "tail", , drop = FALSE]
+         data.frame(
+            eb_pooling = TRUE,
+            eb_cells = nrow(eb$cells),
+            eb_groups = nrow(eb$groups),
+            eb_ibnr_between_sd_log = if (nrow(gi)) gi$between_sd_log[1L] else NA_real_,
+            eb_tail_between_sd_log = if (nrow(gt)) gt$between_sd_log[1L] else NA_real_,
+            stringsAsFactors = FALSE
+         )
+      })
+      pool_summary <- cbind(pool_summary, do.call(rbind, eb_cols))
+   }
 
    list(
       coverage = coverage,
@@ -1602,7 +2355,7 @@ sicr_pool_threshold_calibration <- function(base,
                                              units = "secs")),
       note = paste(
          "M3-Verteilungsabdeckung (Intervallueberdeckung, PIT, CRPS) fuer",
-         "feste und adaptive M4-Poolvarianten im Vignettenbeispiel",
+         "feste, adaptive und EB-M4-Poolvarianten im Vignettenbeispiel",
          "(Bewertung valuation_year, Ist backtest_year): bekannte Schaeden",
          "je Sicht und IBNR-Zellen, die im backtest_year gross werden",
          "(brutto). ranking$score ist eine illustrative",
