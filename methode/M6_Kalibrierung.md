@@ -1,4 +1,4 @@
-# M6 — Kalibrierung, Diagnose und Default-Entscheidungen (Empfehlung / Entscheidungsvorlage)
+# M6 — Kalibrierung, Diagnose und Default-Entscheidungen (Empfehlung / Entscheidungsvorlage, Owner bestätigt)
 
 Diese Vorlage hält das Kalibrierungs-/Diagnosewerkzeug für die M6-Zählschicht
 (Überdispersionsprüfung, Zellbündelung, `alpha`-Schätzer sowie die Zählmethoden
@@ -8,8 +8,9 @@ an den Owner fest. Sie ändert weder Code noch Defaults: `sicr` 1.1.1 bleibt
 unberührt; die deterministische Fassung bleibt der paperkonforme Standard, die
 Zählschicht bleibt eine optionale Hülle, und `alpha_method = "moments"`,
 `cell_pooling = "none"`, `dispersion_alpha = 0.05` sowie die bestehende
-`"auto"`-Regel bleiben unveränderte Defaults. Die Optionen sind Empfehlungen von
-oc1, keine bereits getroffenen Owner-Entscheidungen.
+`"auto"`-Regel bleiben unveränderte Defaults. Der Owner hat am 2026-12-16 für
+alle vier Themen **Option (A)** bestätigt („1-4 sounds good“); reale Bestände
+sind zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 
 ## Werkzeuge und Datenherkunft
 
@@ -152,11 +153,13 @@ und senkt den CRPS; gebündelte `alpha`-Schätzer unterdecken wegen der
 Dämpfung (0,650–0,689). Die vollständigen Tabellen stehen unter
 `ergebnisse/methode_m6_synthetisch_{overdispersion,alpha,m3_coverage,metadata}.csv`.
 
-## Empfehlung und Entscheidungsvorlage (Option A jeweils empfohlen)
+## Empfehlung und Entscheidungsvorlage (Option A jeweils empfohlen, Owner bestätigt)
 
 Die Messung ändert keinen Default. Auf Beispiel- und synthetischen Daten
 empfiehlt oc1, die paperkonformen Defaults beizubehalten und die optionalen
-Varianten nur nach Realbestand-Validierung und Owner-Freigabe einzusetzen:
+Varianten nur nach Realbestand-Validierung und Owner-Freigabe einzusetzen; der
+Owner hat am 2026-12-16 für alle vier Themen Option **(A)** bestätigt
+(„1-4 sounds good“). Die Optionen bleiben zur Nachvollziehbarkeit stehen:
 
 - **Überdispersionsprüfung (`overdispersion_check`):**
   - **(A, empfohlen)** Pearson-Prüfung mit `dispersion_alpha = 0.05` und die
@@ -207,11 +210,12 @@ Varianten nur nach Realbestand-Validierung und Owner-Freigabe einzusetzen:
 
 ## Grenzen und offene Punkte
 
-- Keine Kalibrierung auf Realbeständen: Beispiel- und synthetische Daten
-  illustrieren Verfahren, ersetzen aber keine echte Reserve. Für eine
-  belastbare Kalibrierung braucht oc1 reale Dreiecke/Bestandsdaten
+- Keine Kalibrierung auf Realbeständen (zurückgestellt): Beispiel- und
+  synthetische Daten illustrieren Verfahren, ersetzen aber keine echte Reserve.
+  Die Suche nach frei verfügbaren passenden Realbeständen blieb ohne Ergebnis;
+  für eine belastbare Kalibrierung braucht oc1 reale Dreiecke/Bestandsdaten
   (einschließlich der IBNR-Zellen und Ist-Schäden des Folgejahres) und
-  Vorgaben zu Statistik/Fenstern.
+  Vorgaben zu Statistik/Fenstern ([`Realdaten.md`](Realdaten.md)).
 - Auf den Beispieldaten ist `alpha = 0` und die Überdispersion nicht
   signifikant; die Varianten unterscheiden sich dort in der M3-Abdeckung
   nicht. Größe/Power und `alpha`-Güte werden deshalb zusätzlich synthetisch

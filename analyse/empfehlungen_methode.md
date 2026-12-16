@@ -33,9 +33,10 @@ M1 gehen über den Bericht hinaus.
   Szenario-Ensemble, Komponenten getrennt ausgewiesen); Regeln für eine kombinierte
   Unsicherheitsaussage als Entscheidungsvorlage in
   [`methode/M1_Regeln.md`](../methode/M1_Regeln.md), Messung und Einordnung in
-  [`methode/README.md`](../methode/README.md). Offen bleiben die Owner-Entscheidungen E1–E3,
-  eine optionale kombinierte Ausgabe, weitere Resampling-Einheiten und die Kalibrierung der
-  Szenariobreiten.
+  [`methode/README.md`](../methode/README.md). Der Owner hat E1–E3 am 2026-12-16 jeweils als
+  Option (A) bestätigt; eine optionale kombinierte Ausgabe ist nicht implementiert. Offen bzw.
+  zurückgestellt bleiben weitere Resampling-Einheiten und die Kalibrierung der Szenariobreiten
+  auf Realbeständen ([`methode/Realdaten.md`](../methode/Realdaten.md)).
 - **M2:** umgesetzt in [`methode/M2.R`](../methode/M2.R); Poolbesetzung und -zusammensetzung,
   Parameterstand und Szenario-/Tornado-Hülle mit gekoppelten Seeds, Messung in
   [`methode/README.md`](../methode/README.md).
@@ -51,8 +52,8 @@ M1 gehen über den Bericht hinaus.
 - **End-to-End-Validierung (Punkt 2):** umgesetzt in [`methode/E2E.R`](../methode/E2E.R)
   (synthetischer Gamma-DGP mit bekannter Wahrheit und Quote-RV, kanonische Normalisierung,
   Permutationsprüfung, Failure-Injection, Kalibrierungslauf mit Bias, Intervallüberdeckung und
-  SBC-Mittelrang, Skript `skripte/methode_e2e.R`); Messung, Grenzen und offene Validierung auf
-  Realbeständen stehen in [`methode/README.md`](../methode/README.md).
+  SBC-Mittelrang, Skript `skripte/methode_e2e.R`); Messung, Grenzen und die zurückgestellte
+  Validierung auf Realbeständen stehen in [`methode/README.md`](../methode/README.md).
 - **Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4):** umgesetzt in
   [`methode/Validierung.R`](../methode/Validierung.R): `sicr_validate()` liefert einen
   maschinenlesbaren Bericht zu Jahreszuordnung, Exposure-Vollständigkeit, G gegen RV-Priorität,
@@ -69,8 +70,9 @@ M1 gehen über den Bericht hinaus.
   [`methode/README.md`](../methode/README.md). Die Zeitreihe über Bewertungsstichtage und
   Versionssätze mit Drift-Hinweis ist mit `sicr_tail_scenario_timeseries()` in
   [`methode/M5.R`](../methode/M5.R) umgesetzt und über das optionale `backtest`-Argument Teil
-  des Standardberichts (`methode_standard_backtest_*`); offen bleibt die Kalibrierung auf reale
-  Bestände und die Festlegung von Statistik/Fenster.
+  des Standardberichts (`methode_standard_backtest_*`); die Kalibrierung auf reale Bestände ist
+  zurückgestellt ([`methode/Realdaten.md`](../methode/Realdaten.md)), offen bleibt die
+  Festlegung von Statistik/Fenster.
 - **M4 (Schritte 1–2 + adaptive Schwellen + 3.2.7-Schätzung + EB-Pooling):** umgesetzt in [`methode/M4.R`](../methode/M4.R): optionale Bündelung später
   IBNR-Abwicklungsjahre (`group_from`), dünner Pools (`min_pool_size`) mit Anfalljahrsgrenze oder
   adaptiver Schwellen aus der beobachteten Poolstreuung (`adaptive_target_rel_se`,
@@ -86,10 +88,10 @@ M1 gehen über den Bericht hinaus.
   Skript `skripte/methode_m4_eb.R`) sowie Schätzung des
   Jahres des Großwerdens aus den vollständigen Jahrgängen als optionale Hülle
   (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`, implementiert und getestet)
-  in [`methode/README.md`](../methode/README.md). Offen: Kalibrierung/Validierung der Schwellen,
-  des EB-Poolings und des Schätzers auf Realbeständen; Alt-Schäden-Ausschluss als
-  Entscheidungsvorlage in [`methode/M4_AltSchaeden.md`](../methode/M4_AltSchaeden.md) (keine
-  stille Änderung).
+  in [`methode/README.md`](../methode/README.md). Der Owner hat den Alt-Schäden-Ausschluss am
+  2026-12-16 als Option (A) bestätigt ([`methode/M4_AltSchaeden.md`](../methode/M4_AltSchaeden.md),
+  keine stille Änderung); die Kalibrierung/Validierung der Schwellen, des EB-Poolings und des
+  Schätzers auf Realbeständen ist zurückgestellt ([`methode/Realdaten.md`](../methode/Realdaten.md)).
 - **M5 (erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel +
   Kalibrierungsdiagnose mit Entscheidungsvorlage):** umgesetzt
   in [`methode/M5.R`](../methode/M5.R):
@@ -108,8 +110,9 @@ M1 gehen über den Bericht hinaus.
   `generation_table()` als kohortenspezifische Altersverschiebung über die vorhandene
   `age_shift`-Struktur, Messung in Zeitreihe über mehrere Bewertungsstichtage/Versionssätze mit
   Drift-Hinweis (`sicr_tail_scenario_timeseries()`), Messung in
-  [`methode/README.md`](../methode/README.md). Offen: Kalibrierung auf Realbeständen und
-  Default-Entscheidungen des Owners (keine Default-Änderung ohne Validierung).
+  [`methode/README.md`](../methode/README.md). Der Owner hat am 2026-12-16 für alle drei Themen
+  Option (A) bestätigt (keine Default-Änderung); die Kalibrierung auf Realbeständen ist
+  zurückgestellt ([`methode/Realdaten.md`](../methode/Realdaten.md)).
 - **M6 (erster Schritt + Varianten + M3-Validierung):** umgesetzt in [`methode/M6.R`](../methode/M6.R):
   Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit
   Überdispersionsprüfung (Pearson-Statistik je historischer Zelle), deterministischer Fassung als
@@ -123,8 +126,10 @@ M1 gehen über den Bericht hinaus.
   PIT, CRPS) der im Ist-Jahr groß werdenden IBNR-Zellen wird über
   `sicr_count_layer_calibration()` und `skripte/methode_m6_backtest.R` im Vignetten-/Beispielszenario
   verglichen (Anzahl und Bruttoschaden, keine Default-Änderung); Messung in
-  [`methode/README.md`](../methode/README.md). Offen: Kalibrierung von Überdispersionsprüfung,
-  Zellbündelung, `alpha`-Schätzer, Bootstrap und Validierung auf Realbeständen.
+  [`methode/README.md`](../methode/README.md). Der Owner hat am 2026-12-16 für alle vier Themen
+  Option (A) bestätigt; die Kalibrierung von Überdispersionsprüfung, Zellbündelung,
+  `alpha`-Schätzer, Bootstrap und Validierung auf Realbeständen ist zurückgestellt
+  ([`methode/Realdaten.md`](../methode/Realdaten.md)).
 - **M7, M8:** zurückgestellt; sie hängen von Materialität (M7) bzw. Residualevidenz nach M1/M3 (M8)
   ab und sollen die Methode nur bei Bedarf erweitern.
 
@@ -183,13 +188,13 @@ Prozessseeds, `sicr_uncertainty_report()` weist Prozessverteilung, Parameter-Boo
 Szenario-Ensemble über G, M, T, Reserveklassen, Indexierung und Historienfenster getrennt aus, ohne
 die Komponenten zu addieren. Die Regeln für eine kombinierte Unsicherheitsaussage
 (Default getrennt, keine Additions-/Mischannahmen ohne Begründung, Szenarien nur deterministisch)
-und die offenen Owner-Entscheidungen E1–E3 stehen als Entscheidungsvorlage in
+und die am 2026-12-16 bestätigten Owner-Entscheidungen E1–E3 (jeweils Option A) stehen in
 [`methode/M1_Regeln.md`](../methode/M1_Regeln.md); eine optionale kombinierte Ausgabe ist noch
 nicht implementiert. Der gemeinsame Standardlauf mit M2 ist in
 [`methode/Standard.R`](../methode/Standard.R) umgesetzt (`sicr_standard_report()`,
 `sicr_standard_write()`, `skripte/methode_standard.R`). Laufzeit-, Speicher- und
-Komponentenmessung in [`methode/README.md`](../methode/README.md); offen bleiben die
-Owner-Entscheidungen E1–E3, eine solche optionale Ausgabe und weitere Resampling-Einheiten.
+Komponentenmessung in [`methode/README.md`](../methode/README.md); offen bleiben eine
+optionale kombinierte Ausgabe und weitere Resampling-Einheiten.
 
 ### M2 — Pool- und Parameterdiagnostik als Pflichtausgabe
 
@@ -273,7 +278,8 @@ ist mit `sicr_tail_scenario_timeseries()` in [`methode/M5.R`](../methode/M5.R) u
 in [`methode/README.md`](../methode/README.md) gemessen und über den optionalen
 `backtest`-Block im Standardlauf (`sicr_standard_report()`/`skripte/methode_standard.R`)
 maschinenlesbar ausgewiesen; der Drift-Hinweis ist eine Schwellenmarkierung, keine
-Signifikanzaussage. Offen bleibt die Kalibrierung auf reale Bestände und die Festlegung von
+Signifikanzaussage. Die Kalibrierung auf reale Bestände ist zurückgestellt
+([`methode/Realdaten.md`](../methode/Realdaten.md)), offen bleibt die Festlegung von
 Statistik/Fenster.
 
 ### M4 — Poolstabilität: späte IBNR-Jahre bündeln, Mindestpoolgröße, gekürzte Historien nutzen
@@ -329,11 +335,12 @@ harte Bündelung gemessen und ohne Default-Wirkung.
 Mittel oder Modus) aus den Großschäden mit voller Historie, und `prepare_data_growing_large()` ist
 die optionale Hülle um `sicr::prepare_data()`, die diese Schätzung für die gekürzte Historie
 einspeist, ohne volle Jahrgänge oder `sicr` zu verändern. Beispiel- und Messläufe stehen in
-[`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung/Validierung der
-Schwellen und des Schätzers auf Realbeständen (inklusive rechtszensierter junger Jahrgänge) und
-die Owner-Entscheidung zum Ausschluss der Alt-Schäden aus `large_claims_list`/IBNR-Pools; die
-Optionen samt Messbelegen stehen in [`methode/M4_AltSchaeden.md`](../methode/M4_AltSchaeden.md)
-(keine stille Änderung).
+[`methode/README.md`](../methode/README.md). Die Kalibrierung/Validierung der Schwellen und des
+Schätzers auf Realbeständen (inklusive rechtszensierter junger Jahrgänge) ist zurückgestellt
+([`methode/Realdaten.md`](../methode/Realdaten.md)); der Owner hat den Ausschluss der
+Alt-Schäden aus `large_claims_list`/IBNR-Pools am 2026-12-16 als Option (A) bestätigt (keine
+stille Änderung; Optionen und Messbelege in
+[`methode/M4_AltSchaeden.md`](../methode/M4_AltSchaeden.md)).
 
 ### M5 — Nachlauf kalibrieren, Renten-Nachlauf trennen, Langlebigkeit stressen
 
@@ -390,19 +397,19 @@ und Sterblichkeit/Generationstafel, Empfehlung, Entscheidungsvorlage (Optionen A
 Grenzen; `data_origin` (`"synthetic"`, `"example"`, `"real"`) muss ausdrücklich genannt werden,
 damit Beispieldaten nicht als Realbestand gelten. Auf den Beispieldaten (Bewertung 2020, drei
 Horizonte, `n = 5`/`2`) sind die Score-Unterschiede klein und verrauscht; die Messung ist als
-illustrativ dokumentiert und ändert keinen Default. Die Entscheidungsvorlage
-[`methode/M5_Entscheidung.md`](../methode/M5_Entscheidung.md) empfiehlt für alle drei Themen
-Option (A): paperkonforme Defaults beibehalten und erst nach Realbestand-Validierung und
-Owner-Freigabe ändern. `generation_table()` ergänzt die optionale Generationstafel als
+illustrativ dokumentiert und ändert keinen Default. Der Owner hat am 2026-12-16 für alle drei
+Themen Option (A) bestätigt: paperkonforme Defaults beibehalten und erst nach
+Realbestand-Validierung und neuer Owner-Freigabe ändern
+([`methode/M5_Entscheidung.md`](../methode/M5_Entscheidung.md)). `generation_table()` ergänzt die optionale Generationstafel als
 kohortenspezifische Altersverschiebung über die vorhandene `age_shift`-Struktur (lineare Neigung
 je Geburtsjahr, Default 0 = unverändert); das Szenario-Raster enthält dafür
 `generation_longevity`/`generation_adverse`. Die Abweichungen gegen die paperkonforme Baseline
 werden nur dokumentiert; keine Default-Änderung ohne Evidenz. Die Zeitreihe über
 Bewertungsstichtage/Versionssätze mit Drift-Hinweis ist über das optionale `backtest`-Argument
 auch Teil des Standardberichts (`methode/Standard.R`); Messung und offene Teile stehen in
-[`methode/README.md`](../methode/README.md). Offen bleiben die Kalibrierung von M/T/Tail-Form,
-Renten-Nachlauf und Sterblichkeitstrend auf Realbeständen (mehrere Horizonte,
-Nachlaufdiagnosen) und die Default-Entscheidungen des Owners.
+[`methode/README.md`](../methode/README.md). Die Kalibrierung von M/T/Tail-Form, Renten-Nachlauf
+und Sterblichkeitstrend auf Realbeständen (mehrere Horizonte, Nachlaufdiagnosen) ist
+zurückgestellt ([`methode/Realdaten.md`](../methode/Realdaten.md)).
 
 ### M6 — Spätgroßschadenzahlen stochastisch modellieren
 
@@ -457,8 +464,9 @@ synthetischen NB2-/Poisson-Daten mit bekanntem `alpha` und validiert die prädik
 M3-Abdeckung gegen die bekannte Wahrheit (`skripte/methode_m6_kalibrierung.R`, Messung in
 [`methode/README.md`](../methode/README.md)). Auf den Beispieldaten ist keine Überdispersion
 signifikant; die synthetische Kalibrierung zeigt Niveau nahe `dispersion_level`, hohe Power
-und eine systematische `alpha`-Dämpfung durch Zellbündelung. Defaults bleiben unverändert;
-offen bleiben die Kalibrierung auf Realbeständen und die Default-Entscheidungen des Owners.
+und eine systematische `alpha`-Dämpfung durch Zellbündelung. Der Owner hat am 2026-12-16 für
+alle vier Themen Option (A) bestätigt; Defaults bleiben unverändert, die Kalibrierung auf
+Realbeständen ist zurückgestellt ([`methode/Realdaten.md`](../methode/Realdaten.md)).
 
 ### M7 — AAD/AAL und weitere RV-Konstrukte bei Materialität
 
@@ -526,12 +534,13 @@ nicht als Default, und nicht an einzelnen Kalenderjahren überanpassen.
 
 ## Offene methodische Fragen vor dem Ausbau
 
-- **M5-Kalibrierung/Default-Entscheidungen (Owner, /plainexplain):** Das
-  Kalibrierungs-/Diagnosewerkzeug ist umgesetzt und auf Beispieldaten illustrativ gemessen;
-  reale Bestände/Dreiecke und Vorgaben für Statistik/Fenster fehlen. Die Optionen für
-  M/T/Tail-Form, `annuity_tail` und Sterblichkeit/Generationstafel stehen in
-  [`methode/M5_Entscheidung.md`](../methode/M5_Entscheidung.md); bis zur Owner-Entscheidung
-  und Validierung auf Realbeständen bleiben die paperkonformen Defaults unverändert.
+- **M5-Kalibrierung (zurückgestellt):** Das Kalibrierungs-/Diagnosewerkzeug ist umgesetzt und
+  auf Beispieldaten illustrativ gemessen; reale Bestände/Dreiecke und Vorgaben für
+  Statistik/Fenster fehlen. Der Owner hat am 2026-12-16 für M/T/Tail-Form, `annuity_tail` und
+  Sterblichkeit/Generationstafel jeweils Option (A) bestätigt
+  ([`methode/M5_Entscheidung.md`](../methode/M5_Entscheidung.md)); bis zur Validierung auf
+  Realbeständen bleiben die paperkonformen Defaults unverändert. Die Realdaten-Kalibrierung
+  ist zurückgestellt ([`methode/Realdaten.md`](../methode/Realdaten.md)).
 - **C-H01 (Verdacht, unbelegt):** Der Cashflow der Sonderschäden wird in `compute_special_claims()`
   nicht auf die Auszahlungsjahre indexiert, obwohl 2.1 (S. 10) die Hochrechnung aller Zahlungen auf
   das Auszahlungsjahr verlangt. Vor einer methodischen Erweiterung klären, ob die Doku

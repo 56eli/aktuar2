@@ -1,10 +1,11 @@
-# M4 — Alt-Schäden-Ausschluss (`Origin_year < first_orig_year`) (Entscheidungsvorlage)
+# M4 — Alt-Schäden-Ausschluss (`Origin_year < first_orig_year`) (Entscheidungsvorlage, Owner bestätigt)
 
 Diese Vorlage hält die Ausgangslage, Messbelege und Optionen zum Ausschluss der Alt-Schäden
 (`Origin_year < first_orig_year`) aus `large_claims_list` und den IBNR-Pools fest. Sie ändert
 weder Code noch Defaults: `sicr` 1.1.1 und die Hülle in [`M4.R`](M4.R) bleiben unverändert, und
-der aktuelle Ausschluss wird nicht still aufgehoben. Die folgenden Optionen sind Empfehlungen von
-oc1, keine bereits getroffenen Owner-Entscheidungen.
+der aktuelle Ausschluss wird nicht still aufgehoben. Die Optionen waren Empfehlungen von oc1; der
+Owner hat am 2026-12-16 **Option (A)** bestätigt („1-4 sounds good“). Reale Bestände für eine
+Kalibrierung sind zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 
 ## Ausgangslage und Messung
 
@@ -32,13 +33,14 @@ Die Schätzung des Jahres des Großwerdens nach 3.2.7 (`estimate_year_of_growing
 (`tests/methode/test-M4.R`; Messung `ergebnisse/methode_m4_growing_large_*.csv`): Median-Schätzung
 2 in beiden Beispielen (`minimal`: 15 volle Schäden, Mittel 4,27; `full`: 788 volle Schäden,
 Mittel 2,79). Sie ändert nur die `Large_since` der gekürzten Historien, nicht die Aufnahme in
-`large_claims_list`/IBNR-Pools. Offen bleibt ihre Kalibrierung auf Realbeständen, insbesondere
-bei jungen, rechtszensierten Jahrgängen.
+`large_claims_list`/IBNR-Pools. Die Kalibrierung auf Realbeständen, insbesondere bei jungen,
+rechtszensierten Jahrgängen, ist zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 
 Der aktuelle Ausschluss ist außerdem in der Verhaltensbeschreibung von `sicr` und im
 Paperabgleich (3.2.7, S. 57) als Datenaufbereitung dokumentiert; eine Änderung würde bekannte
 Schäden, additive IBNR-Erwartung, Pools und damit Best Estimate und Verteilung gleichzeitig
-verschieben. Er ist deshalb keine stille Default-Optimierung, sondern eine Owner-Entscheidung.
+verschieben. Er ist deshalb keine stille Default-Optimierung, sondern eine bestätigte
+Owner-Entscheidung.
 
 ## Entscheidungsvorlage (Owner)
 
@@ -52,8 +54,8 @@ verschieben. Er ist deshalb keine stille Default-Optimierung, sondern eine Owner
   *Vorteile:* keine Änderung an `sicr` 1.1.1 oder den Paper-Defaults; keine Doppelzählung der
   bereits in den Pools vertretenen Alt-Schäden; bestehende Tests, Vergleiche und Reserven bleiben
   unverändert; die 3.2.7-Schätzung ist bereits nutzbar. *Nachteile:* die Information aus
-  Alt-Schäden fließt nicht direkt in bekannte Schäden/IBNR-Pools ein; die Frage bleibt als
-  Option offen, bis reale Bestände und eine Validierung vorliegen.
+  Alt-Schäden fließt nicht direkt in bekannte Schäden/IBNR-Pools ein; eine spätere Option (B)
+  bleibt nur nach Realbestand-Validierung und neuer Owner-Freigabe verfügbar.
 - **(B) Alt-Schäden optional in `large_claims_list`/IBNR-Pools aufnehmen (Opt-in-Variante).**
   Eine neue optionale Hülle würde Schäden mit `Origin_year < first_orig_year` mit der nach 3.2.7
   geschätzten `Large_since` in `large_claims_list` und die IBNR-Pools aufnehmen; Default bleibt
@@ -69,9 +71,9 @@ verschieben. Er ist deshalb keine stille Default-Optimierung, sondern eine Owner
   vorgesehene Nutzung gekürzter Historien, verkleinert die ohnehin dünnen Pools weiter und
   verlässt die Paper-Grundlage; wird nicht empfohlen.
 
-### Empfehlung
+### Empfehlung und Entscheidung
 
-Option **(A)** beibehalten: keine Code- oder Default-Änderung aus dieser Vorlage; die Frage
-bleibt als dokumentierte Owner-Entscheidung sichtbar. Falls der Owner (B) wünscht, ist das ein
-eigener optionaler Schritt mit Realbestand-Validierung (3.2.7-Schätzer, M3-Abdeckung/Backtesting,
-Can-fail-Tests) und ausdrücklicher Freigabe.
+Option **(A)** ist seit dem 2026-12-16 vom Owner bestätigt: keine Code- oder Default-Änderung aus
+dieser Vorlage; der paperkonforme Ausschluss bleibt Default und die Entscheidung dokumentiert.
+Eine Option (B) bliebe ein eigener optionaler Schritt mit Realbestand-Validierung
+(3.2.7-Schätzer, M3-Abdeckung/Backtesting, Can-fail-Tests) und neuer ausdrücklicher Freigabe.
