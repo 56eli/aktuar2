@@ -3,7 +3,9 @@
 Die Kalibrierungsdiagnosen aus M3, M4, M5, M6 und dem EB-Pooling sind auf den
 Beispiel- und synthetischen Daten des Repositories lauffähig und dort als
 illustrativ gekennzeichnet. Für eine belastbare Kalibrierung fehlen reale
-Bestände/Dreiecke im für `sicr` erforderlichen Schema.
+Bestände/Dreiecke im für `sicr` erforderlichen Schema. Welche Felder, Schemata und
+Vorgaben ein realer Bestand mitbringen muss, steht in der
+[Datenanforderungs-Checkliste](Realdaten_Anforderung.md).
 
 ## Owner-Entscheidung (2026-12-16)
 
@@ -41,4 +43,7 @@ Diagnosen bleiben mit `data_origin = "example"` bzw. `"synthetic"` illustrativ;
 die paperkonformen Defaults und die bestätigten Owner-Entscheidungen (Option A
 für M1 E1–E3, Alt-Schäden, M5 und M6) bleiben unverändert. Sobald passende
 Realdaten vorliegen, werden dieselben Aufrufe mit `data_origin = "real"`,
-`portfolio_label`, passenden `base`-Daten und mehreren Horizonten ausgeführt.
+`portfolio_label`, passenden `base`-Daten und mehreren Horizonten ausgeführt. Die
+notwendigen Felder, Schemata, Preisbasis- und Statistikvorgaben sowie Lizenz-/
+Datenschutzpunkte fasst die
+[Datenanforderungs-Checkliste](Realdaten_Anforderung.md) zusammen.

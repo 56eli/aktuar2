@@ -140,7 +140,9 @@ M5 Option A für alle drei Themen ([`methode/M5_Entscheidung.md`](methode/M5_Ent
 und M6 Option A für alle vier Themen ([`methode/M6_Kalibrierung.md`](methode/M6_Kalibrierung.md));
 die paperkonformen Defaults bleiben unverändert. Reale Bestände für die Kalibrierung sind
 zurückgestellt, da die Prüfung frei verfügbarer Abwicklungsdreiecks-Datensätze kein passendes
-`sicr`-fähiges Schema ergab ([`methode/Realdaten.md`](methode/Realdaten.md)).
+`sicr`-fähiges Schema ergab ([`methode/Realdaten.md`](methode/Realdaten.md)); die
+[`Datenanforderungs-Checkliste`](methode/Realdaten_Anforderung.md) nennt die benötigten
+Felder, Schemata und Vorgaben für reale Bestände.
 
 ## Paperkonformität
 
@@ -169,7 +171,7 @@ jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 | [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, die [Paperabgleich-Matrix](analyse/paper_abgleich.md) und die [Empfehlungen zur Methode](analyse/empfehlungen_methode.md) |
 | [`befunde/`](befunde/) | `test-<ID>.R`: ein Test je Fehler; grün heißt, der Fehler besteht in sicr 1.1.1 |
 | [`verbesserungen/`](verbesserungen/) | `<ID>.R`: Korrekturen und Verbesserungen als Funktionen `<name>_v()`; gemeinsame Fassung je Funktion, Laden über `laden.R`, Übersicht in [`README.md`](verbesserungen/README.md) |
-| [`methode/`](methode/) | Lauffähige Umsetzungen der methodischen Empfehlungen (M1 in `M1.R`/`M1b.R`, M2 in `M2.R`, Standardlauf M1 + M2 mit optionalem M3/M5-Backtest in `Standard.R`, End-to-End-Validierung in `E2E.R`, Eingabe-/Annahme-Prüfung und Reconciliation in `Validierung.R`, M3 in `M3.R`, M4 in `M4.R` mit Entscheidungsvorlage `M4_AltSchaeden.md`, M5 in `M5.R` mit Entscheidungsvorlage `M5_Entscheidung.md`, M6 in `M6.R` mit Kalibrierung/Entscheidungsvorlage `M6_Kalibrierung.md`, Realdaten-Status `Realdaten.md`), Übersicht in [`README.md`](methode/README.md) |
+| [`methode/`](methode/) | Lauffähige Umsetzungen der methodischen Empfehlungen (M1 in `M1.R`/`M1b.R`, M2 in `M2.R`, Standardlauf M1 + M2 mit optionalem M3/M5-Backtest in `Standard.R`, End-to-End-Validierung in `E2E.R`, Eingabe-/Annahme-Prüfung und Reconciliation in `Validierung.R`, M3 in `M3.R`, M4 in `M4.R` mit Entscheidungsvorlage `M4_AltSchaeden.md`, M5 in `M5.R` mit Entscheidungsvorlage `M5_Entscheidung.md`, M6 in `M6.R` mit Kalibrierung/Entscheidungsvorlage `M6_Kalibrierung.md`, Realdaten-Status `Realdaten.md` und Datenanforderungs-Checkliste `Realdaten_Anforderung.md`), Übersicht in [`README.md`](methode/README.md) |
 | [`tests/verbesserungen/`](tests/verbesserungen/), [`tests/methode/`](tests/methode/) | Gleichheits-, Kombinations- und Validierungstests gegen das Original; Tests der methodischen Umsetzungen |
 | [`bench/`](bench/) | Benchmarks der Effizienzvorschläge (`bench::mark`) |
 | [`gegenpruefung/`](gegenpruefung/) | Unabhängige Gegenprüfung (Runde 2), Both-ways-Nachweise, Urteile und Handoff `upstream.md` |
