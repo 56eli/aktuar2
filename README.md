@@ -97,9 +97,9 @@ M1 (Realisationsausgabe, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Mon
 äußerer Schaden-Bootstrap mit optionaler Kalenderjahr-Kohorte und Szenario-Ensemble mit getrennten
 Komponenten) ist in [`methode/M1.R`](methode/M1.R) und
 [`methode/M1b.R`](methode/M1b.R) umgesetzt, die Regeln für eine kombinierte
-Unsicherheitsaussage stehen als Entscheidungsvorlage in
-[`methode/M1_Regeln.md`](methode/M1_Regeln.md) (weiter getrennte Ausweisung, keine stille
-Addition), M2 (Pool- und
+Unsicherheitsaussage stehen in
+[`methode/M1_Regeln.md`](methode/M1_Regeln.md) (Owner-Entscheidung E1–E3: Option A; weiter
+getrennte Ausweisung, keine stille Addition), M2 (Pool- und
 Parameterdiagnostik, Szenario-/Tornado-Hülle) in [`methode/M2.R`](methode/M2.R), der
 gemeinsame Standardlauf M1 + M2 (mit optionalem M3/M5-Backtest/Zeitreihe) in
 [`methode/Standard.R`](methode/Standard.R), M3
@@ -108,14 +108,14 @@ gemeinsame Standardlauf M1 + M2 (mit optionalem M3/M5-Backtest/Zeitreihe) in
 Pretail-/Nachlaufklassen fest oder adaptiv bündeln, Mindestpoolgröße, gekürzte Historien prüfen,
 das Jahr des Großwerdens aus den vollen Jahrgängen schätzen, feste/adaptive Varianten mit der
 M3-Abdeckung validieren, optional hierarchisches/empirisches-Bayes-Pooling über Jahre und
-Reserveklassen mit ausgewiesener Pooling-Unsicherheit; Alt-Schäden-Ausschluss als
-Entscheidungsvorlage in
+Reserveklassen mit ausgewiesener Pooling-Unsicherheit; Alt-Schäden-Ausschluss mit
+Owner-Entscheidung Option A in
 [`methode/M4_AltSchaeden.md`](methode/M4_AltSchaeden.md)) in
 [`methode/M4.R`](methode/M4.R), M5 (Nachlauf, Renten-Nachlauf mit
 belegtem Verdacht und optionaler getrennter Renten-Sensitivität, nichtlineare Tail-Form optional,
 M/T-/Sterblichkeits-/Generationstafel-Szenarien, Kalibrierungs-/Diagnoseauswertung mit
 M3-Abdeckung und Ultimate-Backtesting, Kalibrierungsdiagnose mit Empfehlung und
-Entscheidungsvorlage in [`methode/M5_Entscheidung.md`](methode/M5_Entscheidung.md),
+Owner-Entscheidung Option A in [`methode/M5_Entscheidung.md`](methode/M5_Entscheidung.md),
 Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis) in
 [`methode/M5.R`](methode/M5.R) und M6 (stochastische
 Spätgroßschadenzahlen: Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix,
@@ -124,7 +124,7 @@ Vergleichsfall, nichtparametrischer multiplikativer O/E-Bootstrap der additiven
 Faktoren/Residuen als explizite Alternative, Validierung der Verteilung mit der M3-Abdeckung im
 Vignetten-/Beispielszenario, Kalibrierungsdiagnose von Überdispersionsprüfung, Zellbündelung,
 `alpha`-Schätzer und Bootstrap samt synthetischer NB2-/Poisson-Kalibrierung mit
-Empfehlung/Entscheidungsvorlage in [`methode/M6_Kalibrierung.md`](methode/M6_Kalibrierung.md))
+Empfehlung und Owner-Entscheidung Option A in [`methode/M6_Kalibrierung.md`](methode/M6_Kalibrierung.md))
 in [`methode/M6.R`](methode/M6.R), die End-to-End-Validierung mit
 synthetischer Wahrheit (Gamma-DGP, Normalisierung, Permutations- und Failure-Injection-Prüfung,
 Bias-/Abdeckungs-/SBC-Lauf) in [`methode/E2E.R`](methode/E2E.R) und die zentrale Eingabe- und
@@ -132,6 +132,15 @@ Annahme-Prüfung samt Reconciliation (Jahreszuordnung, Exposure-Vollständigkeit
 RV-Priorität, M/T-Konsistenz, bestehende Eingabeprüfungen, Brutto = Zediert + Netto) in
 [`methode/Validierung.R`](methode/Validierung.R); Messung und offene Teile stehen in
 [`methode/README.md`](methode/README.md).
+
+Der Owner hat am 2026-12-16 die empfohlenen Optionen bestätigt („1-4 sounds good“):
+Alt-Schäden-Ausschluss Option A ([`methode/M4_AltSchaeden.md`](methode/M4_AltSchaeden.md)),
+M1 E1–E3 jeweils Option A ([`methode/M1_Regeln.md`](methode/M1_Regeln.md)),
+M5 Option A für alle drei Themen ([`methode/M5_Entscheidung.md`](methode/M5_Entscheidung.md))
+und M6 Option A für alle vier Themen ([`methode/M6_Kalibrierung.md`](methode/M6_Kalibrierung.md));
+die paperkonformen Defaults bleiben unverändert. Reale Bestände für die Kalibrierung sind
+zurückgestellt, da die Prüfung frei verfügbarer Abwicklungsdreiecks-Datensätze kein passendes
+`sicr`-fähiges Schema ergab ([`methode/Realdaten.md`](methode/Realdaten.md)).
 
 ## Paperkonformität
 
@@ -160,7 +169,7 @@ jedem Push aus. Einzelheiten: [`bericht/bericht.md`](bericht/bericht.md),
 | [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, die [Paperabgleich-Matrix](analyse/paper_abgleich.md) und die [Empfehlungen zur Methode](analyse/empfehlungen_methode.md) |
 | [`befunde/`](befunde/) | `test-<ID>.R`: ein Test je Fehler; grün heißt, der Fehler besteht in sicr 1.1.1 |
 | [`verbesserungen/`](verbesserungen/) | `<ID>.R`: Korrekturen und Verbesserungen als Funktionen `<name>_v()`; gemeinsame Fassung je Funktion, Laden über `laden.R`, Übersicht in [`README.md`](verbesserungen/README.md) |
-| [`methode/`](methode/) | Lauffähige Umsetzungen der methodischen Empfehlungen (M1 in `M1.R`/`M1b.R`, M2 in `M2.R`, Standardlauf M1 + M2 mit optionalem M3/M5-Backtest in `Standard.R`, End-to-End-Validierung in `E2E.R`, Eingabe-/Annahme-Prüfung und Reconciliation in `Validierung.R`, M3 in `M3.R`, M4 in `M4.R` mit Entscheidungsvorlage `M4_AltSchaeden.md`, M5 in `M5.R` mit Entscheidungsvorlage `M5_Entscheidung.md`, M6 in `M6.R` mit Kalibrierung/Entscheidungsvorlage `M6_Kalibrierung.md`), Übersicht in [`README.md`](methode/README.md) |
+| [`methode/`](methode/) | Lauffähige Umsetzungen der methodischen Empfehlungen (M1 in `M1.R`/`M1b.R`, M2 in `M2.R`, Standardlauf M1 + M2 mit optionalem M3/M5-Backtest in `Standard.R`, End-to-End-Validierung in `E2E.R`, Eingabe-/Annahme-Prüfung und Reconciliation in `Validierung.R`, M3 in `M3.R`, M4 in `M4.R` mit Entscheidungsvorlage `M4_AltSchaeden.md`, M5 in `M5.R` mit Entscheidungsvorlage `M5_Entscheidung.md`, M6 in `M6.R` mit Kalibrierung/Entscheidungsvorlage `M6_Kalibrierung.md`, Realdaten-Status `Realdaten.md`), Übersicht in [`README.md`](methode/README.md) |
 | [`tests/verbesserungen/`](tests/verbesserungen/), [`tests/methode/`](tests/methode/) | Gleichheits-, Kombinations- und Validierungstests gegen das Original; Tests der methodischen Umsetzungen |
 | [`bench/`](bench/) | Benchmarks der Effizienzvorschläge (`bench::mark`) |
 | [`gegenpruefung/`](gegenpruefung/) | Unabhängige Gegenprüfung (Runde 2), Both-ways-Nachweise, Urteile und Handoff `upstream.md` |

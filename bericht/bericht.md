@@ -458,7 +458,10 @@ Annahme-Prüfung samt Reconciliation (Jahreszuordnung,
 Exposure-Vollständigkeit, G gegen RV-Priorität, M/T-Konsistenz,
 bestehende Eingabeprüfungen, Brutto = Zediert + Netto) in
 [`methode/Validierung.R`](../methode/Validierung.R); Messung und offene
-Teile stehen in [`methode/README.md`](../methode/README.md).
+Teile stehen in [`methode/README.md`](../methode/README.md). Der Owner
+hat am 2026-12-16 die empfohlenen Optionen bestätigt (Alt-Schäden, M1
+E1–E3, M5 und M6 jeweils Option A); reale Bestände für die Kalibrierung
+sind zurückgestellt ([`methode/Realdaten.md`](../methode/Realdaten.md)).
 
 ## Grenzen der Prüfung
 

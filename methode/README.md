@@ -10,17 +10,31 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 
 | Empfehlung | Stand | Datei |
 |---|---|---|
-| M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt ausgewiesen; Regeln für eine kombinierte Unsicherheitsaussage als Entscheidungsvorlage (`M1_Regeln.md`) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
+| M1 Verteilung und Risikomaße | **umgesetzt:** erster Schritt: Realisationssummen, Quantile/VaR/TVaR, Unterdeckungswahrscheinlichkeit, Monte-Carlo-Fehler; zweiter Schritt: äußerer Schaden-Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt ausgewiesen; Regeln für eine kombinierte Unsicherheitsaussage mit bestätigter Owner-Entscheidung E1–E3 (A) (`M1_Regeln.md`) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | M1 + M2 Standardausgabe (Punkt 1, mit optionalem M3/M5-Backtest) | **umgesetzt:** dünne Orchestrierungsfunktion `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten (Prozess, Parameter-Bootstrap, Szenario-Ensemble) und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler Block `backtest` bindet `sicr_tail_scenario_timeseries()` (Coverage, Ultimate-Backtesting, Drift-Hinweis) samt Ultimate-Historie aus `ultimate_backtest()` maschinenlesbar ein; CSV-Writer `sicr_standard_write()`; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
 | Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4) | **umgesetzt:** zentrale maschinenlesbare Validierung `sicr_validate()` prüft Jahreszuordnung, Exposure-Vollständigkeit, G gegen RV-Priorität, M/T-Konsistenz und die bestehenden `sicr`-Eingabeprüfungen; optionaler Bericht prüft Reconciliation Brutto = Zediert + Netto (und Zediert = XL + Quote); keine stillen Korrekturen oder Default-Änderungen; im Standardlauf vor der Simulation und im Bericht integriert | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit (Gamma-Zahlungen, Quote-RV), kanonische Normalisierung, Permutationsprüfung, Failure-Injection und Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang) mit maschinenlesbaren Tabellen; Grenzen dokumentiert | `E2E.R` |
-| M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`), über den optionalen `backtest`-Block auch im Standardbericht maschinenlesbar; offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
-| M4 Poolstabilität | **umgesetzt (Schritte 1–2 + adaptive Schwellen + 3.2.7-Schätzung + EB-Pooling):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`), Mindestpoolgröße (`min_pool_size`) oder adaptiver Schwelle aus der beobachteten Streuung (`adaptive_target_rel_se`, `adaptive_max_pool_size`, `adaptive_pool_threshold()`) bündeln; ebenso dünne Pretail-/Nachlaufklassen fest oder adaptiv bündeln, Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; feste und adaptive Varianten mit der M3-Verteilungsabdeckung validieren/kalibrieren (`sicr_pool_threshold_calibration()`, `distribution_coverage()`); gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); optionales hierarchisches/empirisches-Bayes-Pooling über Jahre und Reserveklassen mit ausgewiesener Pooling-Unsicherheit (`eb_pool_shrinkage()`, `eb_pooling` in `sicr_pool_stability()` und in der Kalibrierung; Unsicherheit getrennt und optional je Realisation in die Verteilung); Alt-Schäden-Ausschluss als Entscheidungsvorlage (`M4_AltSchaeden.md`); offen: Schwellen, EB-Pooling und Schätzer auf Realbeständen prüfen | `M4.R`, `M4_AltSchaeden.md` |
-| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe + Kalibrierungsdiagnose mit Entscheidungsvorlage umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung (auch über mehrere Ist-Horizonte) und führt das historische Ultimate-Backtesting mit; `sicr_tail_calibration_diagnostic()` liefert Ranking, Themenbelege, Empfehlung und Entscheidungsvorlage (`M5_Entscheidung.md`), auf Beispieldaten gemessen mit dokumentierter Grenze; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: reale Bestände und Default-Entscheidungen des Owners | `M5.R`, `M5_Entscheidung.md` |
-| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung + Kalibrierungsdiagnose umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; `sicr_count_calibration_diagnostic()` vergleicht Varianten von Überdispersionsschwelle, Zellbündelung und `alpha`-Schätzer samt Zählmethoden mit M3-Abdeckung und liefert Empfehlung/Entscheidungsvorlage (`M6_Kalibrierung.md`); `sicr_m6_synthetic_calibration()` kalibriert Größe/Power der Überdispersionsprüfung, Bias/RMSE der `alpha`-Schätzer und M3-Abdeckung gegen bekannte NB2-/Poisson-Wahrheit; Defaults unverändert; offen: Kalibrierung auf Realbeständen | `M6.R`, `M6_Kalibrierung.md` |
+| M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`), über den optionalen `backtest`-Block auch im Standardbericht maschinenlesbar; Kalibrierung auf reale Bestände zurückgestellt (`Realdaten.md`); offen: Festlegung von Statistik/Fenster | `M3.R` |
+| M4 Poolstabilität | **umgesetzt (Schritte 1–2 + adaptive Schwellen + 3.2.7-Schätzung + EB-Pooling):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`), Mindestpoolgröße (`min_pool_size`) oder adaptiver Schwelle aus der beobachteten Streuung (`adaptive_target_rel_se`, `adaptive_max_pool_size`, `adaptive_pool_threshold()`) bündeln; ebenso dünne Pretail-/Nachlaufklassen fest oder adaptiv bündeln, Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; feste und adaptive Varianten mit der M3-Verteilungsabdeckung validieren/kalibrieren (`sicr_pool_threshold_calibration()`, `distribution_coverage()`); gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); optionales hierarchisches/empirisches-Bayes-Pooling über Jahre und Reserveklassen mit ausgewiesener Pooling-Unsicherheit (`eb_pool_shrinkage()`, `eb_pooling` in `sicr_pool_stability()` und in der Kalibrierung; Unsicherheit getrennt und optional je Realisation in die Verteilung); Alt-Schäden-Ausschluss als Entscheidungsvorlage mit bestätigter Owner-Entscheidung A (`M4_AltSchaeden.md`); Kalibrierung auf Realbeständen zurückgestellt (`Realdaten.md`) | `M4.R`, `M4_AltSchaeden.md` |
+| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe + Kalibrierungsdiagnose mit Entscheidungsvorlage umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung (auch über mehrere Ist-Horizonte) und führt das historische Ultimate-Backtesting mit; `sicr_tail_calibration_diagnostic()` liefert Ranking, Themenbelege, Empfehlung und Entscheidungsvorlage (`M5_Entscheidung.md`), auf Beispieldaten gemessen mit dokumentierter Grenze; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); Owner-Entscheidung Option A für alle drei Themen bestätigt, reale Bestände zurückgestellt (`Realdaten.md`) | `M5.R`, `M5_Entscheidung.md` |
+| M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung + Kalibrierungsdiagnose umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; `sicr_count_calibration_diagnostic()` vergleicht Varianten von Überdispersionsschwelle, Zellbündelung und `alpha`-Schätzer samt Zählmethoden mit M3-Abdeckung und liefert Empfehlung/Entscheidungsvorlage (`M6_Kalibrierung.md`); `sicr_m6_synthetic_calibration()` kalibriert Größe/Power der Überdispersionsprüfung, Bias/RMSE der `alpha`-Schätzer und M3-Abdeckung gegen bekannte NB2-/Poisson-Wahrheit; Defaults unverändert; Owner-Entscheidung Option A für alle vier Themen bestätigt, Kalibrierung auf Realbeständen zurückgestellt (`Realdaten.md`) | `M6.R`, `M6_Kalibrierung.md` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | zurückgestellt: erst nach M1/M3, nur bei Evidenz in Residuen | – |
+
+## Owner-Entscheidungen und Realdaten (2026-12-16)
+
+Der Owner hat am 2026-12-16 die empfohlenen Optionen bestätigt („1-4 sounds good“):
+Alt-Schäden-Ausschluss Option A ([`M4_AltSchaeden.md`](M4_AltSchaeden.md)),
+M1 E1–E3 jeweils Option A ([`M1_Regeln.md`](M1_Regeln.md)),
+M5 Option A für alle drei Themen ([`M5_Entscheidung.md`](M5_Entscheidung.md)) und
+M6 Option A für alle vier Themen ([`M6_Kalibrierung.md`](M6_Kalibrierung.md)).
+Damit bleiben die paperkonformen Defaults unverändert; kombinierte Unsicherheitsausgaben,
+optionale Default-Varianten und der Alt-Schäden-Einschluss sind nicht aktiviert.
+Reale Bestände für die Kalibrierung sind zurückgestellt, nachdem die Prüfung frei
+verfügbarer Abwicklungsdreiecks-Datensätze kein passendes `sicr`-fähiges Schema ergab
+([`Realdaten.md`](Realdaten.md)); die Diagnosen bleiben mit
+`data_origin = "example"`/`"synthetic"` illustrativ.
 
 ## Standardlauf: M1 + M2 (und optionaler M3/M5-Backtest) in einem Aufruf
 
@@ -157,7 +171,7 @@ stärksten Tornado-Ausschläge (Brutto-Mittel) sind bei `minimal` `G_high`
 `index_high` (+26,9 %), `index_low` (−18,2 %) und `T_low` (+12,3 %). Die
 Szenarien bleiben Sensitivität/Stressband, keine Wahrscheinlichkeitsverteilung,
 und die drei Unsicherheitsquellen werden nicht addiert oder gemischt (Regeln
-und offene Owner-Entscheidungen E1–E3 siehe `M1_Regeln.md`).
+und bestätigte Owner-Entscheidungen E1–E3 (Option A) siehe `M1_Regeln.md`).
 
 Der Standardlauf führt zusätzlich die M3/M5-Zeitreihe mit drei Stichtagen
 2020–2022 (Basisdaten und Seed 12345 wie im M5-Messlauf, Szenarien `tail_fast`,
@@ -513,13 +527,13 @@ Argument und schreibt bei `calendar_year` eigene Tabellen mit Suffix `_calendar_
 ### Regeln für eine kombinierte Unsicherheitsaussage
 
 Die Entscheidungsvorlage [`M1_Regeln.md`](M1_Regeln.md) hält die Ausgangslage, die Grundregeln
-und die offenen Owner-Entscheidungen (E1 Ausgabeform, E2 einzubeziehende Quellen, E3 Freigabe/
-Kalibrierung) fest. Kurz: Die getrennte Ausweisung bleibt Default, es gibt keine stille Addition
-und keine Addition von VaR/TVaR oder Quantilen; Szenarien sind ohne kalibrierte Gewichte keine
-Wahrscheinlichkeitsmischung, und eine kombinierte Aussage bleibt bis zur Kalibrierung auf
-Realbeständen illustrativ. Eine optionale kombinierte Ausgabe ist noch nicht implementiert und
-ändert keine bestehenden Rückgabewerte. Offen bleiben die Owner-Entscheidungen E1–E3, eine
-entsprechende optionale Ausgabe und die Kalibrierung der Szenariobreiten auf Realbestände.
+und die vom Owner am 2026-12-16 bestätigten Entscheidungen (E1 A Ausgabeform, E2 A
+einzubeziehende Quellen, E3 A Freigabe/Kalibrierung) fest. Kurz: Die getrennte Ausweisung
+bleibt Default, es gibt keine stille Addition und keine Addition von VaR/TVaR oder Quantilen;
+Szenarien sind ohne kalibrierte Gewichte keine Wahrscheinlichkeitsmischung, und eine kombinierte
+Aussage bleibt bis zur Kalibrierung auf Realbeständen illustrativ. Eine optionale kombinierte
+Ausgabe ist nicht implementiert und ändert keine bestehenden Rückgabewerte. Die Kalibrierung
+der Szenariobreiten auf Realbestände ist zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 
 ## M2 — Pool- und Parameterdiagnostik
 
@@ -599,8 +613,9 @@ G und die Indexannahmen; die vollständigen Tabellen und Parameterstände stehen
 `ergebnisse/pool_*_<datensatz>.csv` und `ergebnisse/methode_m2_*_<datensatz>.csv`.
 Die Szenarien sind Sensitivitäten bei festen Pools bzw. neu gebauten Pools, keine
 Wahrscheinlichkeitsaussage; die Monte-Carlo-Zahl `n` ist klein und die Werte daher verrauscht.
-Offen bleiben die Kalibrierung der Szenariobreiten und die Validierung der Poolstabilität (M4)
-auf Realbeständen; die M4-Schwellen sind im Vignettenbeispiel mit M3 validiert.
+Die Kalibrierung der Szenariobreiten und die Validierung der Poolstabilität (M4) auf
+Realbeständen sind zurückgestellt ([`Realdaten.md`](Realdaten.md)); die M4-Schwellen sind im
+Vignettenbeispiel mit M3 validiert.
 
 ## M3 — Backtesting auf gleicher Preisbasis, Verteilungsabdeckung
 
@@ -1039,8 +1054,9 @@ gleich bleiben. Die vollständigen Coverage-, Ranking-, Gruppen-, Pool- und Meta
 stehen unter
 `ergebnisse/methode_m4_eb_{coverage,ranking,groups,pool_summary,metadata}_<datensatz>.csv`.
 Das ist ein Prototyp auf kleinen Beispieldaten ohne Realbestand-Validierung; keine Variante
-wird Default, und offen bleiben die Prüfung auf Realbeständen sowie eine fachliche Bewertung,
-ob das EB-Pooling gegenüber der festen Bündelung überhaupt Mehrwert bietet.
+wird Default, die Prüfung auf Realbeständen ist zurückgestellt ([`Realdaten.md`](Realdaten.md)),
+und eine fachliche Bewertung, ob das EB-Pooling gegenüber der festen Bündelung überhaupt
+Mehrwert bietet, steht aus.
 
 ### Gekürzte Historien nach 3.2.7
 
@@ -1080,7 +1096,7 @@ vier, im `full` alle 150 Alt-Schäden im Nachlauf; die Pretail-Pools bleiben in 
 unverändert); bekannte Schäden, Historie und IBNR-Pools sind identisch. Das ist eine
 Illustration auf kleinen Beispieldaten ohne Kalibrierung auf Realbeständen; die
 Rechtszensierung junger Jahrgänge (`Origin_year` nahe `last_orig_year`) und die Übertragung auf
-reale Bestände bleiben offen.
+reale Bestände sind zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 
 Wirkung auf Best Estimate und Verteilung (brutto; IBNR-Anteil separat; gleiche Seeds
 `12345 .. 12345 + n - 1`; `minimal` n = 10, `full` n = 5):
@@ -1097,10 +1113,11 @@ Die adaptiven Schwellen (`adaptive_target_rel_se`, `adaptive_max_pool_size`,
 Defaults bleiben paperkonform, die Baseline bleibt ohne Bündelung. Die optionale
 hierarchische/empirische-Bayes-Variante mit ausgewiesener Pooling-Unsicherheit (Punkt 8) ist
 über `eb_pool_shrinkage()` und `eb_pooling` als Prototyp umgesetzt und auf Beispieldaten
-gemessen; sie bleibt optional und ohne Default-Wirkung. Offen aus M4 sind die
-Prüfung/Kalibrierung des 3.2.7-Schätzers, der Schwellen und des EB-Poolings auf Realbeständen
-(inklusive junger, rechtszensierter Jahrgänge) sowie die Owner-Entscheidung zum
-Alt-Schäden-Ausschluss ([`M4_AltSchaeden.md`](M4_AltSchaeden.md)).
+gemessen; sie bleibt optional und ohne Default-Wirkung. Der Owner hat den
+Alt-Schäden-Ausschluss am 2026-12-16 als Option A bestätigt
+([`M4_AltSchaeden.md`](M4_AltSchaeden.md)). Die Prüfung/Kalibrierung des 3.2.7-Schätzers, der
+Schwellen und des EB-Poolings auf Realbeständen (inklusive junger, rechtszensierter Jahrgänge)
+ist zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 
 ## M5 — Nachlauf, Renten-Nachlauf und Langlebigkeit
 
@@ -1392,10 +1409,10 @@ Age-Shift- und Generationstafel-Szenarien sowie die getrennte Renten-Tail-Behand
 der Tabelle 0,0 bzw. kleine Änderungen), obwohl ihre langfristige Best-Estimate-Wirkung in der
 M5-Szenariotabelle sichtbar ist; für deren Kalibrierung braucht es mehrere Horizonte und
 Realbestände. Daher wird kein Default geändert: M, T, Tail-Form, gemeinsamer Renten-Tail-Faktor
-und unveränderte Sterbetafel/Altersverschiebung bleiben paperkonform; offen bleiben die
-Kalibrierung auf Realbeständen und die Default-Entscheidungen; das
-Diagnosewerkzeug mit Mehrjahres-Horizont und die Entscheidungsvorlage stehen
-in [`M5_Entscheidung.md`](M5_Entscheidung.md).
+und unveränderte Sterbetafel/Altersverschiebung bleiben paperkonform; der Owner hat am
+2026-12-16 für alle drei Themen Option A bestätigt, die Kalibrierung auf Realbeständen ist
+zurückgestellt ([`Realdaten.md`](Realdaten.md)); das Diagnosewerkzeug mit Mehrjahres-Horizont
+und die Entscheidungsvorlage stehen in [`M5_Entscheidung.md`](M5_Entscheidung.md).
 
 ### Kalibrierungsdiagnose, Empfehlung und Entscheidungsvorlage (Punkt 6)
 
@@ -1425,12 +1442,13 @@ Die Score-Unterschiede sind klein und nicht einheitlich (im `full`-Beispiel hat
 `T_low` den niedrigsten Abdeckungs-/PIT-Score, aber einen um 55,8 höheren
 mittleren CRPS als die Baseline); die getrennte Renten-Nachlauf-Behandlung und
 Sterblichkeits-/Generationstafel-Effekte werden auf drei Jahren kaum sichtbar.
-Die Empfehlung ist daher für alle drei Themen Option (A): paperkonforme
-Defaults beibehalten, keine Default-Änderung ohne Realbestand-Validierung und
-Owner-Entscheidung. Für reale Bestände wird derselbe Aufruf mit
-`data_origin = "real"`, `portfolio_label`, passenden `base`-Daten, Dreiecken und
-`horizons` verwendet; ohne Realbestände bleibt die Grenze ausdrücklich
-dokumentiert.
+Der Owner hat am 2026-12-16 für alle drei Themen Option (A) bestätigt:
+paperkonforme Defaults beibehalten, keine Default-Änderung ohne
+Realbestand-Validierung und neue Owner-Freigabe. Für reale Bestände wird
+derselbe Aufruf mit `data_origin = "real"`, `portfolio_label`, passenden
+`base`-Daten, Dreiecken und `horizons` verwendet; bis dahin ist die
+Kalibrierung zurückgestellt und die Grenze ausdrücklich dokumentiert
+([`Realdaten.md`](Realdaten.md)).
 
 ### Zeitreihe über Bewertungsstichtage und Versionssätze (M5-M3)
 
@@ -1720,7 +1738,8 @@ in allen Varianten Poisson. Wo `alpha` positiv wird (`full`/`vignette` mit Bünd
 der MLE-Schätzer unter dem Momentenschätzer; im synthetischen überdispersen Testfall ist er
 dagegen höher (20,38 vs. 5,33) und die Tests prüfen, dass die MLE-Loglikelihood mindestens der
 Momenten-Loglikelihood entspricht. Der Vergleich auf Realbeständen und die Validierung der
-Verteilung mit M3 bleiben offen. Die vollständigen Variantentabellen stehen unter
+Verteilung mit M3 sind zurückgestellt ([`Realdaten.md`](Realdaten.md)). Die vollständigen
+Variantentabellen stehen unter
 `ergebnisse/methode_m6_variants_{minimal,full,vignette}.csv`.
 
 Wirkung der Zählschicht auf die Verteilung (Werte gerundet; VaR/TVaR jeweils 95 % empirisches
@@ -1777,8 +1796,9 @@ ist in `sicr_count_layer_calibration()` umgesetzt. Die Kalibrierungsdiagnose
 (`sicr_count_calibration_diagnostic()`, `skripte/methode_m6_kalibrierung.R`) und die
 synthetische Kalibrierung (`sicr_m6_synthetic_calibration()`) dokumentieren
 Überdispersionsprüfung, Zellbündelung, `alpha`-Schätzer und Bootstrap mit M3-Abdeckung; die
-Empfehlung/Entscheidungsvorlage steht in [`M6_Kalibrierung.md`](M6_Kalibrierung.md). Offen
-bleiben die Kalibrierung auf Realbeständen und Default-Entscheidungen des Owners. Die
+Empfehlung/Entscheidungsvorlage steht in [`M6_Kalibrierung.md`](M6_Kalibrierung.md). Der Owner
+hat am 2026-12-16 für alle vier Themen Option A bestätigt; die Kalibrierung auf Realbeständen
+ist zurückgestellt ([`Realdaten.md`](Realdaten.md)). Die
 Zählschicht bleibt eine optionale Hülle um unverändertes `sicr`; die hohen Befunde
 (insbesondere C-F03 in `sicr` selbst und C-F05 zum letzten beobachtbaren Abwicklungsjahr) sind
 damit nicht behoben.

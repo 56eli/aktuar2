@@ -1,13 +1,13 @@
-# M5 — Kalibrierung und Default-Entscheidungen (Empfehlung / Entscheidungsvorlage)
+# M5 — Kalibrierung und Default-Entscheidungen (Empfehlung / Entscheidungsvorlage, Owner bestätigt)
 
 Diese Vorlage hält das Kalibrierungs-/Diagnosewerkzeug für M5 (M/T/Tail-Form,
 Renten-Nachlauf, Sterblichkeitstrend/Generationstafel), seine Messung auf den
 Beispieldaten und die daraus folgende Empfehlung an den Owner fest. Sie ändert
 weder Code noch Defaults: `sicr` 1.1.1 bleibt unberührt; lineare Tail-Form,
 gemeinsamer Renten-Tail-Faktor (`annuity_tail = "shared"`) und die feste
-Sterbetafel/Altersverschiebung aus `base` bleiben paperkonforme Defaults. Die
-Optionen sind Empfehlungen von oc1, keine bereits getroffenen
-Owner-Entscheidungen.
+Sterbetafel/Altersverschiebung aus `base` bleiben paperkonforme Defaults. Der
+Owner hat am 2026-12-16 für alle drei Themen **Option (A)** bestätigt
+(„1-4 sounds good“); reale Bestände sind zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 
 ## Werkzeug und Datenherkunft
 
@@ -131,6 +131,9 @@ weder ein bester Score noch der kurze Horizont eine Default-Evidenz.
 
 ## Entscheidungsvorlage (Owner)
 
+Der Owner hat am 2026-12-16 für alle drei Themen Option **(A)** bestätigt („1-4 sounds good“).
+Die Optionen und Begründungen bleiben zur Nachvollziehbarkeit stehen.
+
 ### Optionen
 
 **Thema 1 — M/T/Tail-Form (`tail_m_t_form`)**
@@ -142,7 +145,7 @@ weder ein bester Score noch der kurze Horizont eine Default-Evidenz.
   Szenarien. *Vorteile:* keine Änderung an `sicr` 1.1.1 oder Paper-Defaults,
   bestehende Reserven/Tests unverändert, Diagnose ist verfügbar. *Nachteile:*
   ein Bestand mit nachweisbar anderer Nachlaufform nutzt sie nicht
-  automatisch; die Frage bleibt offen.
+  automatisch; die nichtlineare Variante bleibt als Option verfügbar.
 - **(B) Nichtlineare Tail-Form als optionale Variante je Bestand zulassen,
   Default linear.** *Vorteile:* mehr Flexibilität für lange Nachläufe.
   *Nachteile:* zusätzliche Modellwahl und Parameter; braucht
@@ -179,7 +182,7 @@ weder ein bester Score noch der kurze Horizont eine Default-Evidenz.
   Sensitivität.** *Vorteile:* paperkonform, keine zusätzliche
   Sterblichkeitsannahme ohne Validierung; alle Stressvarianten stehen bereit.
   *Nachteile:* die historisch steigende Lebenserwartung ist nicht automatisch
-  eingerechnet; die Entscheidung bleibt offen.
+  eingerechnet; die Generationstafel bleibt als optionale Sensitivität verfügbar.
 - **(B) Generationstafel als zusätzliche optionale Standard-Sensitivität im
   Diagnoselauf führen (Default unverändert).** *Vorteile:* Langlebigkeit
   wird routinemäßig sichtbar. *Nachteile:* mehr Szenarien/Laufzeit; ersetzt
@@ -190,29 +193,31 @@ weder ein bester Score noch der kurze Horizont eine Default-Evidenz.
   Änderung von Best Estimate/RV-Anteil ohne Realbestand-Validierung und
   Owner-Freigabe; wird nicht empfohlen.
 
-### Empfehlung
+### Empfehlung und Entscheidung
 
-Für alle drei Themen wird **(A)** empfohlen: keine Code- oder Default-Änderung
-aus dieser Vorlage; die paperkonformen Defaults bleiben Bestand, die
-Diagnose ist auf Beispieldaten lauffähig und dokumentiert ihre Grenze. Sobald
-der Owner reale Bestände/Dreiecke und Vorgaben für Statistik/Fenster liefert,
-kann derselbe Aufruf mit `data_origin = "real"` und mehreren Horizonten
-ausgeführt werden; jede Default-Änderung bleibt ein eigener, ausdrücklich
-freigegebener und validierter Schritt.
+Für alle drei Themen ist **(A)** seit dem 2026-12-16 vom Owner bestätigt: keine
+Code- oder Default-Änderung aus dieser Vorlage; die paperkonformen Defaults
+bleiben Bestand, die Diagnose ist auf Beispieldaten lauffähig und dokumentiert
+ihre Grenze. Sobald reale Bestände/Dreiecke und Vorgaben für Statistik/Fenster
+verfügbar sind, kann derselbe Aufruf mit `data_origin = "real"` und mehreren
+Horizonten ausgeführt werden; jede Default-Änderung bleibt ein eigener,
+ausdrücklich freigegebener und validierter Schritt.
 
 ## Offene Punkte und Grenzen
 
-- **Keine Realbestände:** Die Messung nutzt Beispiel-/Dummy-Daten mit nur drei
-  Ist-Horizonten; alle Rankings und Themenbelege sind illustrativ, keine
-  Kalibrierung auf einem Realbestand und keine Signifikanzaussage. Für eine
-  belastbare Prüfung braucht der Owner reale Dreiecke/Bestandsdaten (inklusive
-  Renten-/Sterblichkeitsdaten) und Vorgaben für Statistik/Fenster.
+- **Keine Realbestände (zurückgestellt):** Die Messung nutzt Beispiel-/Dummy-Daten
+  mit nur drei Ist-Horizonten; alle Rankings und Themenbelege sind illustrativ,
+  keine Kalibrierung auf einem Realbestand und keine Signifikanzaussage. Die
+  Suche nach frei verfügbaren passenden Realbeständen blieb ohne Ergebnis; die
+  Kalibrierung ist bis zur Lieferung geeigneter realer Dreiecke/Bestandsdaten
+  (inklusive Renten-/Sterblichkeitsdaten) und Vorgaben für Statistik/Fenster
+  zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 - **Kurzer Horizont:** Der Score fasst die Overall-Abdeckung und den PIT über
   die beobachteten Zellen zusammen; ein Ranking kann CRPS und Abdeckung
   unterschiedlich gewichten. Für Nachlauf, Renten-Nachlauf und Langlebigkeit
   sind längere Horizonte und mehrere Bewertungsstichtage nötig.
-- **Bestehende Entscheidungen unverändert:** Die Owner-Entscheidungen E1–E3
-  aus [`M1_Regeln.md`](M1_Regeln.md) und die Alt-Schäden-Vorlage
-  [`M4_AltSchaeden.md`](M4_AltSchaeden.md) bleiben offen; die getrennte
-  Ausweisung der Unsicherheitsquellen und die paperkonformen Defaults werden
-  durch diese Vorlage nicht geändert.
+- **Bestehende Entscheidungen unverändert:** Die Owner-Entscheidungen E1–E3 aus
+  [`M1_Regeln.md`](M1_Regeln.md) (Option A) und der Alt-Schäden-Ausschluss aus
+  [`M4_AltSchaeden.md`](M4_AltSchaeden.md) (Option A) sind bestätigt; die
+  getrennte Ausweisung der Unsicherheitsquellen und die paperkonformen Defaults
+  werden durch diese Vorlage nicht geändert.

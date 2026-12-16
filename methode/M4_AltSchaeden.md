@@ -1,10 +1,11 @@
-# M4 — Alt-Schäden-Ausschluss (`Origin_year < first_orig_year`) (Entscheidungsvorlage)
+# M4 — Alt-Schäden-Ausschluss (`Origin_year < first_orig_year`) (Entscheidungsvorlage, Owner bestätigt)
 
 Diese Vorlage hält die Ausgangslage, Messbelege und Optionen zum Ausschluss der Alt-Schäden
 (`Origin_year < first_orig_year`) aus `large_claims_list` und den IBNR-Pools fest. Sie ändert
 weder Code noch Defaults: `sicr` 1.1.1 und die Hülle in [`M4.R`](M4.R) bleiben unverändert, und
-der aktuelle Ausschluss wird nicht still aufgehoben. Die folgenden Optionen sind Empfehlungen von
-oc1, keine bereits getroffenen Owner-Entscheidungen.
+der aktuelle Ausschluss wird nicht still aufgehoben. Die Optionen waren Empfehlungen von oc1; der
+Owner hat am 2026-12-16 **Option (A)** bestätigt („1-4 sounds good“). Reale Bestände für eine
+Kalibrierung sind zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 
 ## Ausgangslage und Messung
 
@@ -69,9 +70,9 @@ verschieben. Er ist deshalb keine stille Default-Optimierung, sondern eine Owner
   vorgesehene Nutzung gekürzter Historien, verkleinert die ohnehin dünnen Pools weiter und
   verlässt die Paper-Grundlage; wird nicht empfohlen.
 
-### Empfehlung
+### Empfehlung und Entscheidung
 
-Option **(A)** beibehalten: keine Code- oder Default-Änderung aus dieser Vorlage; die Frage
-bleibt als dokumentierte Owner-Entscheidung sichtbar. Falls der Owner (B) wünscht, ist das ein
-eigener optionaler Schritt mit Realbestand-Validierung (3.2.7-Schätzer, M3-Abdeckung/Backtesting,
-Can-fail-Tests) und ausdrücklicher Freigabe.
+Option **(A)** ist seit dem 2026-12-16 vom Owner bestätigt: keine Code- oder Default-Änderung aus
+dieser Vorlage; der paperkonforme Ausschluss bleibt Default und die Entscheidung dokumentiert.
+Eine Option (B) bliebe ein eigener optionaler Schritt mit Realbestand-Validierung
+(3.2.7-Schätzer, M3-Abdeckung/Backtesting, Can-fail-Tests) und neuer ausdrücklicher Freigabe.

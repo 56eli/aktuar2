@@ -1,11 +1,13 @@
-# M1 — Regeln für eine kombinierte Unsicherheitsaussage (Entscheidungsvorlage)
+# M1 — Regeln für eine kombinierte Unsicherheitsaussage (Entscheidungsvorlage, Owner bestätigt)
 
 Diese Vorlage hält fest, unter welchen Annahmen die drei in [`M1b.R`](M1b.R) getrennt
 ausgewiesenen Unsicherheitsquellen später in einer gemeinsamen Aussage zusammengeführt werden
 dürfen. Sie ändert weder Code noch Defaults: `sicr_uncertainty_report()` weist Prozessverteilung,
 Parameter-Bootstrap und Szenario-Ensemble weiterhin getrennt aus und liefert weder eine Spalte
 noch ein Feld `total` oder `combined`. Eine kombinierte Ausgabe ist ein möglicher späterer,
-ausdrücklich optionaler Zusatz; die getrennten Komponenten bleiben in jedem Fall sichtbar.
+ausdrücklich optionaler Zusatz; die getrennten Komponenten bleiben in jedem Fall sichtbar. Der
+Owner hat am 2026-12-16 **E1 (A), E2 (A) und E3 (A)** bestätigt („1-4 sounds good“); reale
+Bestände für die Kalibrierung sind zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 
 ## Ausgangslage: was die Komponenten messen
 
@@ -62,8 +64,9 @@ von Varianzen oder Quantilen würde Annahmen still setzen und Streuung doppelt z
 
 ## Entscheidungsvorlage (Owner)
 
-Die folgenden Punkte sind Empfehlungen von oc1, keine bereits getroffenen Owner-Entscheidungen.
-Buchstaben können später einzeln beantwortet werden.
+Der Owner hat am 2026-12-16 für alle drei Punkte die empfohlene Option **(A)** bestätigt
+(„1-4 sounds good“). Die Optionen und Begründungen bleiben zur Nachvollziehbarkeit stehen; die
+getrennte Ausweisung bleibt Default, keine kombinierte Ausgabe implementiert.
 
 ### E1 — Ausgabeform
 
@@ -129,5 +132,6 @@ Werte dürfen nicht in bestehende Felder der Einzelkomponenten geschrieben werde
 - Tests decken mindestens ab: Default unverändert, Opt-in-Namen und Metadaten, Gewichte,
   Vergleich der Mischungsmittel mit den Komponentenmitteln, Ausschluss der Szenarien aus der
   Wahrscheinlichkeitsmischung ohne Gewichte, keine Veränderung der Sitzungs-Zufallsseed.
-- Eine Doku-Änderung ersetzt nicht die Kalibrierung; die offenen Kalibrierungsfragen aus
+- Eine Doku-Änderung ersetzt nicht die Kalibrierung; die Kalibrierung auf Realbeständen bleibt
+  zurückgestellt ([`Realdaten.md`](Realdaten.md)), die übrigen offenen Fragen aus
   [`analyse/empfehlungen_methode.md`](../analyse/empfehlungen_methode.md) bleiben bestehen.
