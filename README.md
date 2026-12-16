@@ -139,8 +139,9 @@ Für die Diagnosen M3–M6 und M8 stehen eigene Skripte bereit: `skripte/methode
 ### Interaktive Methodenseite (GitHub Pages)
 
 Für eigene Eingabewerte im Browser gibt es die statische, selbstenthaltene Seite
-[`docs/index.html`](docs/index.html) (veröffentlicht unter
-https://56eli.github.io/aktuar2/). Sie rechnet eine vereinfachte, illustrative
+[`docs/index.html`](docs/index.html) (vorgesehen unter
+https://56eli.github.io/aktuar2/; nach Aktivierung von GitHub Pages durch den Owner
+erreichbar). Sie rechnet eine vereinfachte, illustrative
 Erwartungskette für Ultimate, Best Estimate und Rückversicherung sowie eine geseedete
 Monte-Carlo-Schicht mit Mittelwert, Quantilen, VaR, TVaR und
 Unterdeckungswahrscheinlichkeit für brutto, zediert und netto. Damit greift sie die

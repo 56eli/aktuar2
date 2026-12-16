@@ -8,8 +8,8 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 
 Für eine vereinfachte, rein clientseitige Erkundung mit eigenen Eingabewerten gibt es die
 statische, selbstenthaltene GitHub-Pages-Seite [`docs/index.html`](../docs/index.html)
-(veröffentlicht unter https://56eli.github.io/aktuar2/; die Aktivierung von GitHub Pages
-im Repository bestätigt der Owner nach dem Merge). Sie greift die Ideen von M1, M5
+(vorgesehen unter https://56eli.github.io/aktuar2/; nach Aktivierung von GitHub Pages im
+Repository durch den Owner nach dem Merge erreichbar). Sie greift die Ideen von M1, M5
 und M6 illustrativ auf und ist **kein Ersatz für `sicr` 1.1.1 oder die R-Hülle**; Annahmen,
 Formeln, Abgrenzung und Rechenbeispiele stehen in [`docs/README.md`](../docs/README.md).
 
