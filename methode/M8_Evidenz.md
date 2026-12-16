@@ -83,7 +83,7 @@ n = 100).** Der vollständige Bestand umfasst 644 Schäden × 5 Jahre (3.220
 Zellen, davon 2.492 informativ, 559 Schäden mit mindestens einer informativen
 Zelle); `minimal` umfasst 12 Schäden × 5 Jahre:
 
-| Datensatz | Residuum | Schäden | T | p (999 Perm.) | p 95 %-Nullquantil |
+| Datensatz | Residuum | Schäden | T | p (999 Perm.) | 95 %-Nullquantil von T |
 |---|---|---|---:|---:|---:|
 | `full` | `pit_residual` alle | 644 | 0,0443 | 0,671 | 0,187 |
 | `full` | `pit_residual` informativ | 559 | 0,0510 | 0,715 | 0,231 |

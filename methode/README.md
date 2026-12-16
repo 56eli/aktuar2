@@ -1933,7 +1933,7 @@ Rscript skripte/methode_m8.R minimal 100
 Rscript skripte/methode_m8.R full 100
 ```
 
-| Datensatz | Test | Schäden | T | p (999 Perm.) | p 95 %-Nullquantil |
+| Datensatz | Test | Schäden | T | p (999 Perm.) | 95 %-Nullquantil von T |
 |---|---|---|---:|---:|---:|
 | `full` | `pit_residual` alle | 644 | 0,0443 | 0,671 | 0,187 |
 | `full` | `pit_residual` informativ | 559 | 0,0510 | 0,715 | 0,231 |
