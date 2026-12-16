@@ -141,6 +141,8 @@
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: Checkliste deckt Schema und Vorgaben ab",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: verlinkt aus Realdaten, methode/README und README",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: relative Markdown-Links existieren",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Reproduktion.R","Both-ways-Auswertung: R-Skript reproduziert gegenpruefung/both_ways.csv byte-identisch",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Reproduktion.R","Both-ways-Auswertung: Reproduktion nutzt R und verweist nicht mehr auf Python",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: sicr_standard_report() orchestriert M1/M1b/M2 getrennt",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: sicr_standard_write() schreibt und liest Tabellen",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: Optionen werden durchgereicht und Eingaben geprueft",TRUE,FALSE,FALSE,FALSE

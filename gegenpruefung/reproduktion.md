@@ -39,17 +39,20 @@ Rscript skripte/tests_ausfuehren.R          # zweimal ausführen
 Rscript skripte/pruefe_guards.R
 ```
 
-Erwartet: 82 `test_that`-Blöcke, 82 bestanden, 0 fehlgeschlagen, 0 Abbruch, 0 übersprungen; die
+Erwartet: 156 `test_that`-Blöcke, 156 bestanden, 0 fehlgeschlagen, 0 Abbruch, 0 übersprungen; die
 Ergebnistabelle ist bei gleichem Inhalt byte-stabil (die Laufzeit steht nur auf der Konsole), beide
 Läufe sind mit `ergebnisse/testergebnisse.csv` identisch. Nachzählen:
-`grep -rho "expect_[a-z]*(" befunde tests | wc -l` → 230.
+`grep -rhoE "expect_[a-z0-9_]+\(" befunde tests | wc -l` → 2367.
 
 ## 2. Both-ways: unterscheidet jeder Befundtest?
 
 ```sh
 sh gegenpruefung/skripte/both_ways_lauf.sh   # alle 30 IDs, legt both_ways_roh.csv neu an
-python3 gegenpruefung/skripte/both_ways_auswerten.py
+Rscript gegenpruefung/skripte/both_ways_auswerten.R
 ```
+
+Die Auswertung läuft vollständig in R (Basis-R, ohne Zusatzpakete) und schreibt
+`gegenpruefung/both_ways.csv` byte-stabil aus `gegenpruefung/both_ways_roh.csv`.
 
 Ein Lauf je ID und Modus (`orig` = unverändertes sicr, `patch` = Originalfunktion durch die
 Korrektur aus `verbesserungen/<ID>.R` ersetzt, `mutant` = offensichtlich falsche Funktion). Erwartet

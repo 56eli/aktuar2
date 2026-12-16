@@ -10,7 +10,6 @@ schreiben ihre Ergebnisse nach `nachpruefung/ergebnisse/`. Der Bericht steht in
 | `wirkung.R` | `docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v <repo>:/work -v <sicr>:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/wirkung.R` | `nachpruefung/ergebnisse/wirkung.csv` |
 | `mutanten_verbesserungen.R` | `docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v <repo>:/work -v <sicr>:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/mutanten_verbesserungen.R` | `nachpruefung/ergebnisse/mutanten_verbesserungen.csv` |
 | `both_ways_stichprobe.R` | `docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v <repo>:/work -v <sicr>:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/both_ways_stichprobe.R` | `nachpruefung/ergebnisse/both_ways_stichprobe.csv` |
-| `both_ways_auswerten.R` | `docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v <repo>:/work -v <sicr>:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/both_ways_auswerten.R` | `nachpruefung/ergebnisse/both_ways_r.csv` (zum `cmp` gegen `gegenpruefung/both_ways.csv`) |
 | `benchmarks_spanne.R` | `docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v <repo>:/work -v <sicr>:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/benchmarks_spanne.R 5` | `nachpruefung/ergebnisse/benchmarks_spanne.csv` und `benchmarks_spanne_zusammenfassung.csv` |
 | `f_f01_vignette.R` | `docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e AKTUAR_ROOT=/work -v <repo>:/work -v <sicr>:/sicr:ro -w /work aktuar-r:1 Rscript nachpruefung/skripte/f_f01_vignette.R` | `nachpruefung/ergebnisse/f_f01_vignette.csv` |
 
@@ -23,3 +22,6 @@ Verbesserungen haben nur 8 eine `bench/`-Datei; die übrigen vier erhalten in
 Die Tests in `befunde/` enthalten zusätzlich Gleichheitschecks der Korrekturen
 D-F02/D-F03 (positionsbasierter Aufruf), A-F01 (Standardgrenzen) und D-F07
 (`index_year = last_orig_year`).
+
+Die Both-ways-Auswertung (`gegenpruefung/both_ways_roh.csv` → `gegenpruefung/both_ways.csv`)
+liegt als kanonisches R-Skript in `gegenpruefung/skripte/both_ways_auswerten.R`.

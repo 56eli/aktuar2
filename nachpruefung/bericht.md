@@ -51,8 +51,9 @@ mit eigenen Mutanten für eine Stichprobe von 10 Befunden (A-F01, B-F01, C-F03, 
 E-F02, F-F01); alle 10 unterscheiden
 ([`both_ways_stichprobe.csv`](ergebnisse/both_ways_stichprobe.csv)). Zusätzlich wurden alle 12
 Verbesserungen mit einem absichtlich falschen `_v()`-Mutanten geprüft; alle 12 Gleichheitstests werden rot
-([`mutanten_verbesserungen.csv`](ergebnisse/mutanten_verbesserungen.csv)). Der R-Port der Both-ways-Auswertung
-reproduziert `gegenpruefung/both_ways.csv` inhaltlich identisch; Python schrieb dort nur CRLF-Zeilenenden.
+([`mutanten_verbesserungen.csv`](ergebnisse/mutanten_verbesserungen.csv)). Die Both-ways-Auswertung ist in R
+umgesetzt (`gegenpruefung/skripte/both_ways_auswerten.R`) und reproduziert `gegenpruefung/both_ways.csv`
+byte-identisch.
 
 ## Benchmarks
 

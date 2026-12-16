@@ -20,8 +20,8 @@ Dirk Skowasch in Version 1.1.1 (Commit `c0ad2ad`), und zwar alle 83
 Funktionen. Maßstab war der DAV-Ergebnisbericht [„Stochastische
 Einzelschadenreservierung“ vom
 04.02.2025](https://aktuar.de/content/PDF/Fachwissen/2025-02-04_DAV_SV_EB_Stochastische_Einzelschadenreservierung.pdf).
-Die Rechnungen sind in R 4.4.2 umgesetzt; die Auswertung der
-Both-ways-Rohdaten nutzt zusätzlich ein Python-Hilfsskript.
+Die Rechnungen und die Auswertung der Both-ways-Rohdaten sind in R 4.4.2
+umgesetzt.
 
 **Kernaussage.** Das Verfahren ist im Kern paperkonform. Kein Befund ist
 kritisch; acht Fehler sind hoch und in realistischen Datenlagen oder bei
@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 154 `test_that`-Blöcke mit 2352 `expect_`-Aufrufen, alle
+- **Belege:** 156 `test_that`-Blöcke mit 2367 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,12 +252,12 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 154 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 156 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 72 in `tests/methode/`; sie enthalten
-zusammen 2352 `expect_`-Aufrufe (148 + 82 + 60 + 51 + 133 + 130 + 163 +
-338 + 382 + 402 + 132 + 9 + 156 + 166); alle sind grün. Die
+und Validierungstests) und 74 in `tests/methode/`; sie enthalten
+zusammen 2367 `expect_`-Aufrufe (148 + 82 + 60 + 51 + 133 + 130 + 163 +
+338 + 382 + 402 + 132 + 9 + 15 + 156 + 166); alle sind grün. Die
 Both-ways-Prüfung hat alle 30 Fehler gegen Original, Korrektur und
 Mutant geprüft (Original grün, Korrektur rot, Mutant rot). Die
 Nachprüfung wiederholte das mit eigenen Mutanten für eine Stichprobe von
