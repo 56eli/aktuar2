@@ -144,6 +144,10 @@
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: Checkliste deckt Schema und Vorgaben ab",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: verlinkt aus Realdaten, methode/README und README",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: relative Markdown-Links existieren",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Realdaten-Kalibrierung.R","Realdaten-Kalibrierung: Proxy-Helfer kennzeichnen FR/Proxy-only",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Realdaten-Kalibrierung.R","Realdaten-Kalibrierung: M2-M6 akzeptieren NULL-Renten/RV",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Realdaten-Kalibrierung.R","Realdaten-Kalibrierung: versionierte Proxy-Ergebnisse sind gekennzeichnet",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Realdaten-Kalibrierung.R","Realdaten-Kalibrierung: Doku nennt Hashes, Proxy-Grenzen und Tabellen",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Reproduktion.R","Both-ways-Auswertung: R-Skript reproduziert gegenpruefung/both_ways.csv byte-identisch",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Reproduktion.R","Both-ways-Auswertung: Reproduktion nutzt R und verweist nicht mehr auf Python",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Seite.R","Methodenseite: Dateien vorhanden und selbstenthalten",TRUE,FALSE,FALSE,FALSE

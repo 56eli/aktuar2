@@ -30,10 +30,10 @@ und Grenzen.
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
-| M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); Realdaten-Kalibrierung zurückgestellt (`Realdaten.md`); offen: Festlegung von Statistik/Fenster | `M3.R` |
-| M4 Poolstabilität | **umgesetzt:** feste/adaptive IBNR-, Pretail- und Nachlaufbündelung, 3.2.7-Schätzung des Jahres des Großwerdens, EB-Pooling mit ausgewiesener Pooling-Unsicherheit; Alt-Schäden-Ausschluss mit Owner-Entscheidung A (`M4_AltSchaeden.md`); Realdaten-Kalibrierung zurückgestellt (`Realdaten.md`) | `M4.R`, `M4_AltSchaeden.md` |
-| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **umgesetzt:** lineare Paper-Form als Default plus optionale Tail-Formen, Szenario-Hülle, belegter Renten-Nachlauf-Verdacht mit optionaler Sensitivitätsvariante `annuity_tail = "none"`, Generationstafel, Kalibrierungsdiagnose und M3-Zeitreihe; Owner-Entscheidung Option A für alle drei Themen; reale Bestände zurückgestellt (`Realdaten.md`) | `M5.R`, `M5_Entscheidung.md` |
-| M6 Spätgroßschadenzahlen stochastisch | **umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht mit Überdispersionsprüfung, optionale `alpha`-MLE, Zellbündelung, multiplikativer O/E-Bootstrap, deterministischer Vergleichsfall, M3-Validierung, Kalibrierungsdiagnose und synthetische NB2-/Poisson-Kalibrierung; Defaults unverändert; Owner-Entscheidung Option A für alle vier Themen; Realdaten-Kalibrierung zurückgestellt (`Realdaten.md`) | `M6.R`, `M6_Kalibrierung.md` |
+| M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
+| M4 Poolstabilität | **umgesetzt:** feste/adaptive IBNR-, Pretail- und Nachlaufbündelung, 3.2.7-Schätzung des Jahres des Großwerdens, EB-Pooling mit ausgewiesener Pooling-Unsicherheit; Alt-Schäden-Ausschluss mit Owner-Entscheidung A (`M4_AltSchaeden.md`); **FR/Proxy-only-Kalibrierung** auf CASdatasets inklusive fester/adaptiver Schwellen und EB ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt | `M4.R`, `M4_AltSchaeden.md` |
+| M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **umgesetzt:** lineare Paper-Form als Default plus optionale Tail-Formen, Szenario-Hülle, belegter Renten-Nachlauf-Verdacht mit optionaler Sensitivitätsvariante `annuity_tail = "none"`, Generationstafel, Kalibrierungsdiagnose und M3-Zeitreihe; Owner-Entscheidung Option A für alle drei Themen; **FR/Proxy-only-Diagnose** auf CASdatasets ohne Renten/Sterblichkeit ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt | `M5.R`, `M5_Entscheidung.md` |
+| M6 Spätgroßschadenzahlen stochastisch | **umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht mit Überdispersionsprüfung, optionale `alpha`-MLE, Zellbündelung, multiplikativer O/E-Bootstrap, deterministischer Vergleichsfall, M3-Validierung, Kalibrierungsdiagnose und synthetische NB2-/Poisson-Kalibrierung; Defaults unverändert; Owner-Entscheidung Option A für alle vier Themen; **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt | `M6.R`, `M6_Kalibrierung.md` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
 | M8 Gemeinsame Kalenderjahr-Schocks | **Evidenzprüfung umgesetzt, keine belastbare Evidenz:** Permutationstest auf gemeinsame Kalenderjahr-Effekte in M3-Zellresiduen und synthetische Größen-/Power-Kontrolle; keine gemeinsamen Schocks, Punkte 9–11 aus Issue #25 zurückgestellt, Defaults unverändert | `M8.R`, `M8_Evidenz.md` |
 
@@ -46,15 +46,43 @@ M5 Option A für alle drei Themen ([`M5_Entscheidung.md`](M5_Entscheidung.md)) u
 M6 Option A für alle vier Themen ([`M6_Kalibrierung.md`](M6_Kalibrierung.md)).
 Damit bleiben die paperkonformen Defaults unverändert; kombinierte Unsicherheitsausgaben,
 optionale Default-Varianten und der Alt-Schäden-Einschluss sind nicht aktiviert.
-Reale Bestände für die Kalibrierung sind zurückgestellt. Die Prüfung frei verfügbarer
-aggregierter Abwicklungsdreiecks-Datensätze ergab kein passendes `sicr`-fähiges Schema; ein
-öffentlicher schadenebener CASdatasets-Feuerbestand (`freclaimset3fire9207`) wurde dagegen im
-geschützten `/sicr`-Dienst konvertiert und mit Proxy-Indizes/-Exposure sowie deaktivierten
-Renten/RV getestet ([`Realdaten.md`](Realdaten.md)). Die Kalibrierung der `methode/`-Diagnosen
-bleibt zurückgestellt und die Diagnosen bleiben mit `data_origin = "example"`/`"synthetic"`
-illustrativ; deutsche Einzelschäden, individuelle Renten und echte Rückversicherung fehlen.
-Welche Felder und Schemata ein realer Bestand für `data_origin = "real"` mitbringen muss, steht
-in der [`Datenanforderungs-Checkliste`](Realdaten_Anforderung.md).
+Reale **deutsche** Bestände für die Kalibrierung sind weiterhin zurückgestellt. Die Prüfung
+frei verfügbarer aggregierter Abwicklungsdreiecks-Datensätze ergab kein passendes
+`sicr`-fähiges Schema; ein öffentlicher schadenebener CASdatasets-Feuerbestand
+(`freclaimset3fire9207`) wurde dagegen im geschützten `/sicr`-Dienst konvertiert und mit
+Proxy-Indizes/-Exposure sowie deaktivierten Renten/RV getestet. Auf diesem Bestand liegt
+jetzt ein reproduzierbarer **FR/Proxy-only-Kalibrierungslauf** für M3–M6 vor
+([`Realdaten.md`](Realdaten.md)): französische kommerzielle Feuerdaten, deutsche CPI-/GDV-Reihen
+als Proxys, keine Renten/Sterblichkeit/Age-Shift- und keine echten RV-Daten; alle Ergebnis-CSVs
+tragen `portfolio_label`/`proxy_only = TRUE`. Die paperkonformen Defaults bleiben unverändert,
+und die deutschen Einzelschäden, individuellen Renten und echte Rückversicherung fehlen weiter.
+Welche Felder und Schemata ein realer deutscher Bestand für `data_origin = "real"` mitbringen muss,
+steht in der [`Datenanforderungs-Checkliste`](Realdaten_Anforderung.md).
+
+### Kalibrierung auf dem öffentlichen CASdatasets-Bestand (FR/Proxy-only)
+
+Der Lauf ist mit `skripte/methode_kalibrierung_casdatasets.R` reproduzierbar:
+
+```sh
+Rscript skripte/methode_kalibrierung_casdatasets.R \
+  <sicr-claims-fire.csv> <historic_indices_1992_2007.csv> \
+  <exposure_1992_2007.csv> ergebnisse 2 42
+```
+
+Eingaben (nicht im Repository): konvertierte CASdatasets-`freclaimset3fire9207`-Schäden,
+105.579 Zeilen / 58.056 Schäden, SHA-256
+`46356aa465bbc54b3c712ee8c97e77f5d74b121546407a73f628a5b8519884df`; Proxy-Indizes
+`7127796f8517862dfc341c9bb2aa9e94a68398be0f1f789ee73a1e0955621ea0` und
+Proxy-Exposure `766c7b20c547ea183db8a2addbad0d9c16688d7f1a8188c0f530bcdcf081cf0c`.
+Parameter: 1992–2007, Bewertung 2006, Backtest 2007, `index_year = 2006`,
+`threshold = 400000`, `reserve_classes` wie in den Beispielen, `start_of_tail = 17`,
+`end_of_tail = 50`, `n = 2`, `seed = 42..43`; Renten/Sterblichkeit/RV alle `NULL`.
+Die Tabellen stehen unter `ergebnisse/methode_kalibrierung_casdatasets_fire_*.csv`
+(u. a. `m3_coverage.csv`, `m3_ultimate_summary.csv`, `m4_ranking.csv`,
+`m5_ranking.csv`, `m6_ranking.csv`, `m6_models.csv`, `metadata.csv`); Befunde und
+Grenzen (u. a. M4-IBNR nur 4 Zellen, M5 ohne Mehrjahres-Horizont und ohne Renten/
+Sterblichkeit, M6 nur 7 aktive Zellen, `n = 2`) stehen in
+[`Realdaten.md`](Realdaten.md).
 
 ## Standardlauf: M1 + M2 (und optionaler M3/M5-Backtest) in einem Aufruf
 
@@ -551,9 +579,10 @@ und die vom Owner am 2026-12-16 bestätigten Entscheidungen (E1 A Ausgabeform, E
 einzubeziehende Quellen, E3 A Freigabe/Kalibrierung) fest. Kurz: Die getrennte Ausweisung
 bleibt Default, es gibt keine stille Addition und keine Addition von VaR/TVaR oder Quantilen;
 Szenarien sind ohne kalibrierte Gewichte keine Wahrscheinlichkeitsmischung, und eine kombinierte
-Aussage bleibt bis zur Kalibrierung auf Realbeständen illustrativ. Eine optionale kombinierte
+Aussage bleibt bis zur Kalibrierung auf passenden Realbeständen illustrativ. Eine optionale kombinierte
 Ausgabe ist nicht implementiert und ändert keine bestehenden Rückgabewerte. Die Kalibrierung
-der Szenariobreiten auf Realbestände ist zurückgestellt ([`Realdaten.md`](Realdaten.md)).
+der Szenariobreiten auf deutsche Realbestände bleibt zurückgestellt; der FR/Proxy-only-Lauf
+auf CASdatasets steht in [`Realdaten.md`](Realdaten.md).
 
 ## M2 — Pool- und Parameterdiagnostik
 
@@ -580,11 +609,12 @@ der Szenariobreiten auf Realbestände ist zurückgestellt ([`Realdaten.md`](Real
     Schäden. Die Tabellen werden im Beispielskript versioniert unter `ergebnisse/` abgelegt.
 - **`sicr_scenario_build(config)`** baut für eine Parameterliste (`claims_data`,
   `historic_indices`, `first_orig_year`, `last_orig_year`, `threshold`, `reserve_classes`,
-  `pool_of_annuities`, `index_year`, `years_for_pools`, `start_of_tail`, `end_of_tail` und
-  optional `expected_year_of_growing_large`, `index_gross_future`, `index_re_future`,
-  `lower_outlier_limit`, `upper_outlier_limit`, `years_for_ibnr_pools`, `exposure`,
-  `active_annuities`, `age_shift`, `mortality`, `reinsurance`) Indizes, `prepare_data()`,
-  `generate_pools()`, `large_claims_list` und `history` neu.
+  `index_year`, `years_for_pools`, `start_of_tail`, `end_of_tail` und
+  optional `pool_of_annuities` (darf wie `active_annuities` `NULL` sein, etwa bei deaktivierten
+  Renten im FR/Proxy-only-Lauf), `expected_year_of_growing_large`, `index_gross_future`,
+  `index_re_future`, `lower_outlier_limit`, `upper_outlier_limit`, `years_for_ibnr_pools`,
+  `exposure`, `active_annuities`, `age_shift`, `mortality`, `reinsurance`) Indizes,
+  `prepare_data()`, `generate_pools()`, `large_claims_list` und `history` neu.
 - **`sicr_scenario_run(base, overrides, n = 1L, seed = 12345L, level = 0.95)`** zieht `n`
   Realisationen mit `sicr(n = 1)` und den Seeds `seed, seed + 1, ..., seed + n - 1`; die
   Sitzungs-Zufallsseed wird danach wiederhergestellt. Zurückgegeben werden Realisationen
@@ -634,8 +664,8 @@ G und die Indexannahmen; die vollständigen Tabellen und Parameterstände stehen
 Die Szenarien sind Sensitivitäten bei festen Pools bzw. neu gebauten Pools, keine
 Wahrscheinlichkeitsaussage; die Monte-Carlo-Zahl `n` ist klein und die Werte daher verrauscht.
 Die Kalibrierung der Szenariobreiten und die Validierung der Poolstabilität (M4) auf
-Realbeständen sind zurückgestellt ([`Realdaten.md`](Realdaten.md)); die M4-Schwellen sind im
-Vignettenbeispiel mit M3 validiert.
+deutschen Realbeständen bleiben zurückgestellt; der FR/Proxy-only-Lauf auf CASdatasets
+([`Realdaten.md`](Realdaten.md)) ergänzt die M4-Schwellenvalidierung im Vignettenbeispiel mit M3.
 
 ## M3 — Backtesting auf gleicher Preisbasis, Verteilungsabdeckung
 
@@ -746,9 +776,9 @@ Versionssätze mit Drift-Hinweis ist in `M5.R` als
 `sicr_tail_scenario_timeseries()` umgesetzt, im M5-Abschnitt gemessen und über den optionalen
 `backtest`-Block Teil des Standardlaufs (`Standard.R`/`skripte/methode_standard.R`, Tabellen
 `methode_standard_backtest_*`); die Benchmark lässt sich je Bestand aus der eigenen Historie
-kalibrieren (`ultimate_history_benchmark()`), die Kalibrierung auf reale Bestände ist
-zurückgestellt ([`Realdaten.md`](Realdaten.md)), offen bleibt die Festlegung von
-Statistik/Fenster.
+kalibrieren (`ultimate_history_benchmark()`), die Kalibrierung auf deutsche reale Bestände ist
+zurückgestellt ([`Realdaten.md`](Realdaten.md)), der FR/Proxy-only-Lauf auf CASdatasets ist dort
+dokumentiert; offen bleibt die Festlegung von Statistik/Fenster.
 
 ## M4 — Poolstabilität
 
@@ -858,8 +888,8 @@ Statistik/Fenster.
   `growing_large_estimate` und `expected_year_of_growing_large` halten Schätzung und verwendetes
   Jahr fest; `sicr` 1.1.1 selbst bleibt unverändert. Der 3.2.7-Schätzer ist implementiert und in
   `tests/methode/test-M4.R` getestet (Median/Mittel/Modus, gekürzte vs. volle Jahrgänge,
-  `generate_pools()`-Wirkung); seine Kalibrierung auf Realbeständen ist zurückgestellt
-  ([`Realdaten.md`](Realdaten.md)).
+  `generate_pools()`-Wirkung); seine Kalibrierung auf deutschen Realbeständen ist zurückgestellt
+  ([`Realdaten.md`](Realdaten.md)); der FR/Proxy-only-Lauf auf CASdatasets steht dort.
 - **`sicr_pool_threshold_calibration(base, variants = NULL, n = 10L, seed = 12345L, valuation_year = NULL, include_baseline = TRUE, views = c("claims", "gross"), levels = c(0.5, 0.9, 0.95), groups = c("reserve_class", "origin_year", "dev_year"), progress = FALSE)`**
   validiert feste und adaptive Poolvarianten mit der M3-Verteilungsabdeckung
   (`distribution_coverage()`): im Vignettenbeispiel (Bewertung `valuation_year`, Ist
@@ -1075,10 +1105,10 @@ Baseline vs. 0,000 `eb_point`/`eb_uncertainty`). Die Weitergabe der Pooling-Unsi
 gleich bleiben. Die vollständigen Coverage-, Ranking-, Gruppen-, Pool- und Metadatentabellen
 stehen unter
 `ergebnisse/methode_m4_eb_{coverage,ranking,groups,pool_summary,metadata}_<datensatz>.csv`.
-Das ist ein Prototyp auf kleinen Beispieldaten ohne Realbestand-Validierung; keine Variante
-wird Default, die Prüfung auf Realbeständen ist zurückgestellt ([`Realdaten.md`](Realdaten.md)),
-und eine fachliche Bewertung, ob das EB-Pooling gegenüber der festen Bündelung überhaupt
-Mehrwert bietet, steht aus.
+Das ist ein Prototyp auf kleinen Beispieldaten; im FR/Proxy-only-Lauf auf CASdatasets wurde
+EB-Punkt/EB-Unsicherheit mitgeprüft ([`Realdaten.md`](Realdaten.md)), die Prüfung auf deutschen
+Realbeständen bleibt zurückgestellt. Keine Variante wird Default, und eine fachliche Bewertung,
+ob das EB-Pooling gegenüber der festen Bündelung überhaupt Mehrwert bietet, steht aus.
 
 ### Gekürzte Historien nach 3.2.7
 
@@ -1116,9 +1146,9 @@ das Mittel). Deshalb ist der Median der Default; Mittel und Modus werden nur aus
 Schätzung ändert nur die Poolzugehörigkeit der gekürzten Historien (im `minimal` liegen alle
 vier, im `full` alle 150 Alt-Schäden im Nachlauf; die Pretail-Pools bleiben in `minimal`
 unverändert); bekannte Schäden, Historie und IBNR-Pools sind identisch. Das ist eine
-Illustration auf kleinen Beispieldaten ohne Kalibrierung auf Realbeständen; die
-Rechtszensierung junger Jahrgänge (`Origin_year` nahe `last_orig_year`) und die Übertragung auf
-reale Bestände sind zurückgestellt ([`Realdaten.md`](Realdaten.md)).
+Illustration auf kleinen Beispieldaten; die Übertragung auf deutsche Realbestände und die
+Rechtszensierung junger Jahrgänge (`Origin_year` nahe `last_orig_year`) bleiben zurückgestellt
+([`Realdaten.md`](Realdaten.md)); der FR/Proxy-only-Lauf auf CASdatasets ist dort dokumentiert.
 
 Wirkung auf Best Estimate und Verteilung (brutto; IBNR-Anteil separat; gleiche Seeds
 `12345 .. 12345 + n - 1`; `minimal` n = 10, `full` n = 5):
@@ -1138,8 +1168,9 @@ hierarchische/empirische-Bayes-Variante mit ausgewiesener Pooling-Unsicherheit (
 gemessen; sie bleibt optional und ohne Default-Wirkung. Der Owner hat den
 Alt-Schäden-Ausschluss am 2026-12-16 als Option A bestätigt
 ([`M4_AltSchaeden.md`](M4_AltSchaeden.md)). Die Prüfung/Kalibrierung des 3.2.7-Schätzers, der
-Schwellen und des EB-Poolings auf Realbeständen (inklusive junger, rechtszensierter Jahrgänge)
-ist zurückgestellt ([`Realdaten.md`](Realdaten.md)).
+Schwellen und des EB-Poolings auf deutschen Realbeständen (inklusive junger, rechtszensierter
+Jahrgänge) bleibt zurückgestellt ([`Realdaten.md`](Realdaten.md)); der FR/Proxy-only-Lauf auf
+CASdatasets steht dort.
 
 ## M5 — Nachlauf, Renten-Nachlauf und Langlebigkeit
 
@@ -1432,9 +1463,10 @@ der Tabelle 0,0 bzw. kleine Änderungen), obwohl ihre langfristige Best-Estimate
 M5-Szenariotabelle sichtbar ist; für deren Kalibrierung braucht es mehrere Horizonte und
 Realbestände. Daher wird kein Default geändert: M, T, Tail-Form, gemeinsamer Renten-Tail-Faktor
 und unveränderte Sterbetafel/Altersverschiebung bleiben paperkonform; der Owner hat am
-2026-12-16 für alle drei Themen Option A bestätigt, die Kalibrierung auf Realbeständen ist
-zurückgestellt ([`Realdaten.md`](Realdaten.md)); das Diagnosewerkzeug mit Mehrjahres-Horizont
-und die Entscheidungsvorlage stehen in [`M5_Entscheidung.md`](M5_Entscheidung.md).
+2026-12-16 für alle drei Themen Option A bestätigt, die Kalibrierung auf deutschen Realbeständen
+ist zurückgestellt ([`Realdaten.md`](Realdaten.md)); die FR/Proxy-only-Diagnose ohne Renten/
+Sterblichkeit und mit Ein-Jahres-Horizont steht dort. Das Diagnosewerkzeug mit
+Mehrjahres-Horizont und die Entscheidungsvorlage stehen in [`M5_Entscheidung.md`](M5_Entscheidung.md).
 
 ### Kalibrierungsdiagnose, Empfehlung und Entscheidungsvorlage (Punkt 6)
 
@@ -1468,9 +1500,9 @@ Der Owner hat am 2026-12-16 für alle drei Themen Option (A) bestätigt:
 paperkonforme Defaults beibehalten, keine Default-Änderung ohne
 Realbestand-Validierung und neue Owner-Freigabe. Für reale Bestände wird
 derselbe Aufruf mit `data_origin = "real"`, `portfolio_label`, passenden
-`base`-Daten, Dreiecken und `horizons` verwendet; bis dahin ist die
-Kalibrierung zurückgestellt und die Grenze ausdrücklich dokumentiert
-([`Realdaten.md`](Realdaten.md)).
+`base`-Daten, Dreiecken und `horizons` verwendet; die deutsche Realkalibrierung
+ist zurückgestellt, der FR/Proxy-only-Lauf auf CASdatasets ist in
+[`Realdaten.md`](Realdaten.md) dokumentiert.
 
 ### Zeitreihe über Bewertungsstichtage und Versionssätze (M5-M3)
 
@@ -1759,8 +1791,9 @@ Beispieldaten bleibt die Dispersion nahe 1, die p-Werte bleiben über 0,05, und 
 in allen Varianten Poisson. Wo `alpha` positiv wird (`full`/`vignette` mit Bündelung), liegt
 der MLE-Schätzer unter dem Momentenschätzer; im synthetischen überdispersen Testfall ist er
 dagegen höher (20,38 vs. 5,33) und die Tests prüfen, dass die MLE-Loglikelihood mindestens der
-Momenten-Loglikelihood entspricht. Der Vergleich auf Realbeständen und die Validierung der
-Verteilung mit M3 sind zurückgestellt ([`Realdaten.md`](Realdaten.md)). Die vollständigen
+Momenten-Loglikelihood entspricht. Der Vergleich auf deutschen Realbeständen bleibt zurückgestellt
+([`Realdaten.md`](Realdaten.md)); der FR/Proxy-only-Lauf auf CASdatasets validiert die Verteilung
+mit M3 dort. Die vollständigen
 Variantentabellen stehen unter
 `ergebnisse/methode_m6_variants_{minimal,full,vignette}.csv`.
 
@@ -1819,8 +1852,9 @@ ist in `sicr_count_layer_calibration()` umgesetzt. Die Kalibrierungsdiagnose
 synthetische Kalibrierung (`sicr_m6_synthetic_calibration()`) dokumentieren
 Überdispersionsprüfung, Zellbündelung, `alpha`-Schätzer und Bootstrap mit M3-Abdeckung; die
 Empfehlung/Entscheidungsvorlage steht in [`M6_Kalibrierung.md`](M6_Kalibrierung.md). Der Owner
-hat am 2026-12-16 für alle vier Themen Option A bestätigt; die Kalibrierung auf Realbeständen
-ist zurückgestellt ([`Realdaten.md`](Realdaten.md)). Die
+hat am 2026-12-16 für alle vier Themen Option A bestätigt; die Kalibrierung auf deutschen
+Realbeständen ist zurückgestellt ([`Realdaten.md`](Realdaten.md)), die FR/Proxy-only-Kalibrierung
+auf CASdatasets steht dort. Die
 Zählschicht bleibt eine optionale Hülle um unverändertes `sicr`; die hohen Befunde
 (insbesondere C-F03 in `sicr` selbst und C-F05 zum letzten beobachtbaren Abwicklungsjahr) sind
 damit nicht behoben.

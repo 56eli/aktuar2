@@ -1,0 +1,2 @@
+"datensatz","data_origin","portfolio_label","proxy_only","portfolio","first_valuation_year","last_valuation_year","n_years","n_metric","mean_metric","median_metric","min_metric","max_metric","benchmark","mean_diff_benchmark","n_above_benchmark","n_above_own_history"
+"casdatasets_fire_proxy","real","CASdatasets freclaimset3fire9207 (FR/Proxy-only: DE-CPI/GDV-Proxy-Indizes und -Exposure, Renten/RV deaktiviert)",TRUE,"claims",1992,2007,16,15,0.87043513192217,0.781871721156345,0.360347697776578,2.19620932138118,0.1,0.77043513192217,15,1

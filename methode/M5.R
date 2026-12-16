@@ -270,7 +270,7 @@ generation_table <- function(mortality = NULL,
                               call. = FALSE)
    required <- c("claims_data", "historic_indices", "first_orig_year",
                  "last_orig_year", "threshold", "reserve_classes",
-                 "pool_of_annuities", "index_year", "years_for_pools",
+                 "index_year", "years_for_pools",
                  "start_of_tail", "end_of_tail")
    unbekannt <- setdiff(names(config), .m2_config_fields())
    if (length(unbekannt)) {
