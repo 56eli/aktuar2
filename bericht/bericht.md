@@ -427,8 +427,8 @@ IBNR-Pools sowie Pretail-/Nachlaufklassen, Mindestpoolgröße, festen oder
 adaptiven Schwellen mit M3-Abdeckungsvalidierung, Schätzung des Jahres
 des Großwerdens aus vollständigen Jahrgängen und optionalem
 hierarchischem/empirischem-Bayes-Pooling über Jahre und Reserveklassen
-mit ausgewiesener Pooling-Unsicherheit; Alt-Schäden-Ausschluss als
-Entscheidungsvorlage in
+mit ausgewiesener Pooling-Unsicherheit; Alt-Schäden-Ausschluss mit
+Owner-Entscheidung Option A in
 [`methode/M4_AltSchaeden.md`](../methode/M4_AltSchaeden.md)) in
 [`methode/M4.R`](../methode/M4.R) und M5 (Nachlauf, Renten-Nachlauf mit
 belegtem Verdacht und optionaler getrennter Renten-Sensitivität,
@@ -436,7 +436,7 @@ nichtlineare Tail-Form optional,
 M/T-/Sterblichkeits-/Generationstafel-Szenarien,
 Kalibrierungs-/Diagnoseauswertung mit M3-Abdeckung und
 Ultimate-Backtesting, Kalibrierungsdiagnose mit Empfehlung und
-Entscheidungsvorlage in
+Owner-Entscheidung Option A in
 [`methode/M5_Entscheidung.md`](../methode/M5_Entscheidung.md), Zeitreihe
 über Bewertungsstichtage/Versionssätze mit Drift-Hinweis) in
 [`methode/M5.R`](../methode/M5.R) und M6 (stochastische
@@ -448,7 +448,7 @@ als Vergleichsfall, Validierung mit der M3-Abdeckung im
 Vignetten-/Beispielszenario, Kalibrierungsdiagnose von
 Überdispersionsprüfung, Zellbündelung, `alpha`-Schätzer und Bootstrap
 samt synthetischer NB2-/Poisson-Kalibrierung gegen bekannte Wahrheit und
-Empfehlung/Entscheidungsvorlage in
+Empfehlung und Owner-Entscheidung Option A in
 [`methode/M6_Kalibrierung.md`](../methode/M6_Kalibrierung.md)) in
 [`methode/M6.R`](../methode/M6.R), die End-to-End-Validierung mit
 synthetischer Wahrheit (Gamma-DGP, Normalisierung, Permutations- und

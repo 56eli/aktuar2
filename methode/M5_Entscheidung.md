@@ -162,8 +162,8 @@ Die Optionen und Begründungen bleiben zur Nachvollziehbarkeit stehen.
   belegte Verdacht und die getrennte Variante bleiben sichtbar und messbar;
   keine stille Änderung von Best Estimate oder RV-Anteil. *Nachteile:* neue
   Renten werden weiterhin mit dem Schadentail-Faktor des Entstehungsjahres
-  skaliert; die Default-Frage ist vertagt, bis Realbestände und längere
-  Horizonte geprüft sind.
+  skaliert; die Kalibrierung/Validierung auf Realbeständen und längeren
+  Horizonten ist zurückgestellt, der Default bleibt `"shared"`.
 - **(B) `annuity_tail = "none"` in der Standard-/Diagnoseausgabe prominenter
   führen, Default `"shared"` bleibt.** *Vorteile:* macht die Sensitivität
   sichtbarer, ohne Default zu ändern. *Nachteile:* mehr Ausgabe/Erklärung;

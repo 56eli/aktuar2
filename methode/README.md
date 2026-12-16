@@ -1067,10 +1067,10 @@ Anfalljahren vor `first_orig_year = 1989`. `sicr` berücksichtigt diese Alt-Sch�
 Pretail-/Nachlaufpools und schätzt ihr `Large_since` über `expected_year_of_growing_large` (in
 allen Fällen `Origin_year + 2`); in `generate_claims_list()` (Originjahr `>= first_orig_year`)
 und damit in den bekannten Schäden sowie den IBNR-Pools kommen sie nicht vor. Eine eigene
-Historien-Erweiterung ist für die Poolnutzung daher nicht nötig. Ob der Ausschluss aus bekannten
-Schäden/IBNR-Pools beibehalten werden soll, ist als Entscheidungsvorlage mit Optionen, Vor-/Nachteilen
-und Messbelegen in [`M4_AltSchaeden.md`](M4_AltSchaeden.md) dokumentiert; bis zu einem Owner-Wort
-bleibt der paperkonforme Ausschluss unverändert.
+Historien-Erweiterung ist für die Poolnutzung daher nicht nötig. Der Owner hat am 2026-12-16
+Option (A) bestätigt: Der Ausschluss aus bekannten Schäden/IBNR-Pools bleibt paperkonformer
+Default; Optionen, Vor-/Nachteile und Messbelege stehen in
+[`M4_AltSchaeden.md`](M4_AltSchaeden.md).
 
 ### Schätzung des Jahres des Großwerdens aus vollen Jahrgängen (3.2.7)
 

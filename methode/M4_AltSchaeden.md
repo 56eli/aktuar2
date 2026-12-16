@@ -33,13 +33,14 @@ Die Schätzung des Jahres des Großwerdens nach 3.2.7 (`estimate_year_of_growing
 (`tests/methode/test-M4.R`; Messung `ergebnisse/methode_m4_growing_large_*.csv`): Median-Schätzung
 2 in beiden Beispielen (`minimal`: 15 volle Schäden, Mittel 4,27; `full`: 788 volle Schäden,
 Mittel 2,79). Sie ändert nur die `Large_since` der gekürzten Historien, nicht die Aufnahme in
-`large_claims_list`/IBNR-Pools. Offen bleibt ihre Kalibrierung auf Realbeständen, insbesondere
-bei jungen, rechtszensierten Jahrgängen.
+`large_claims_list`/IBNR-Pools. Die Kalibrierung auf Realbeständen, insbesondere bei jungen,
+rechtszensierten Jahrgängen, ist zurückgestellt ([`Realdaten.md`](Realdaten.md)).
 
 Der aktuelle Ausschluss ist außerdem in der Verhaltensbeschreibung von `sicr` und im
 Paperabgleich (3.2.7, S. 57) als Datenaufbereitung dokumentiert; eine Änderung würde bekannte
 Schäden, additive IBNR-Erwartung, Pools und damit Best Estimate und Verteilung gleichzeitig
-verschieben. Er ist deshalb keine stille Default-Optimierung, sondern eine Owner-Entscheidung.
+verschieben. Er ist deshalb keine stille Default-Optimierung, sondern eine bestätigte
+Owner-Entscheidung.
 
 ## Entscheidungsvorlage (Owner)
 
@@ -53,8 +54,8 @@ verschieben. Er ist deshalb keine stille Default-Optimierung, sondern eine Owner
   *Vorteile:* keine Änderung an `sicr` 1.1.1 oder den Paper-Defaults; keine Doppelzählung der
   bereits in den Pools vertretenen Alt-Schäden; bestehende Tests, Vergleiche und Reserven bleiben
   unverändert; die 3.2.7-Schätzung ist bereits nutzbar. *Nachteile:* die Information aus
-  Alt-Schäden fließt nicht direkt in bekannte Schäden/IBNR-Pools ein; die Frage bleibt als
-  Option offen, bis reale Bestände und eine Validierung vorliegen.
+  Alt-Schäden fließt nicht direkt in bekannte Schäden/IBNR-Pools ein; eine spätere Option (B)
+  bleibt nur nach Realbestand-Validierung und neuer Owner-Freigabe verfügbar.
 - **(B) Alt-Schäden optional in `large_claims_list`/IBNR-Pools aufnehmen (Opt-in-Variante).**
   Eine neue optionale Hülle würde Schäden mit `Origin_year < first_orig_year` mit der nach 3.2.7
   geschätzten `Large_since` in `large_claims_list` und die IBNR-Pools aufnehmen; Default bleibt
