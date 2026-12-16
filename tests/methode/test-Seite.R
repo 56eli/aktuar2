@@ -107,7 +107,8 @@ test_that("Methodenseite: README und Methodendoku verweisen auf die Seite", {
    methode <- lies(file.path(root, "methode", "README.md"))
    for (text in list(readme, methode)) {
       expect_true(grepl("docs/index.html", text, fixed = TRUE))
-      expect_true(grepl("56eli.github.io/aktuar2", text, fixed = TRUE))
+      expect_true(grepl("https://56eli.github.io/aktuar2/", text, fixed = TRUE) &&
+                     !grepl("nach Aktivierung von GitHub Pages", text, fixed = TRUE))
       expect_true(grepl("GitHub Pages", text, fixed = TRUE))
    }
    expect_true(grepl("kein Ersatz", readme, fixed = TRUE))
