@@ -97,7 +97,7 @@
 
    required <- c("claims_data", "historic_indices", "first_orig_year",
                  "last_orig_year", "threshold", "reserve_classes",
-                 "pool_of_annuities", "index_year", "years_for_pools",
+                 "index_year", "years_for_pools",
                  "start_of_tail", "end_of_tail")
    fehlt <- required[vapply(required, function(nm) is.null(base[[nm]]),
                             logical(1L))]

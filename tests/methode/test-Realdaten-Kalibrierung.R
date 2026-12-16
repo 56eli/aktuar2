@@ -7,6 +7,7 @@ source(file.path(root, "methode", "M3.R"))
 source(file.path(root, "methode", "M4.R"))
 source(file.path(root, "methode", "M5.R"))
 source(file.path(root, "methode", "M6.R"))
+source(file.path(root, "methode", "Validierung.R"))
 source(file.path(root, "methode", "Realdaten_Kalibrierung.R"))
 
 test_that("Realdaten-Kalibrierung: Proxy-Helfer kennzeichnen FR/Proxy-only", {
@@ -34,6 +35,17 @@ test_that("Realdaten-Kalibrierung: Proxy-Helfer kennzeichnen FR/Proxy-only", {
    expect_null(base$age_shift)
    expect_null(base$mortality)
    expect_null(base$reinsurance)
+
+   validierung <- sicr_validate(base)
+   expect_true(validierung$valid)
+   expect_equal(validierung$n_errors, 0L)
+   expect_true(all(validierung$checks$passed))
+   expect_true(validierung$checks$passed[
+      validierung$checks$check == "parameter_pflichtfelder"
+   ])
+   expect_true(validierung$checks$passed[
+      validierung$checks$check == "eingabe_pool_of_annuities"
+   ])
 
    jahr <- sicr_proxy_year_base(base, 2022L)
    expect_equal(jahr$last_orig_year, 2022L)

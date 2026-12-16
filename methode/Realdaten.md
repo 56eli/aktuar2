@@ -144,7 +144,7 @@ Rscript skripte/methode_kalibrierung_casdatasets.R \
   2,5693 (df 51, Chi² 131,03, p = 5,69e-09, `overdispersed = TRUE`), daher
   `auto_method = negbin`. Baseline `alpha_moments = 0,2966`, `alpha_mle = 0,4389`;
   Zellbündelung w2 reduziert auf 32 Schätzellen (Überdispersion 2,6023,
-  `alpha_moments = 0,1828`, `alpha_mle = 0,1974). Auf 7 aktiven IBNR-Zellen ist
+  `alpha_moments = 0,1828`, `alpha_mle = 0,1974`). Auf 7 aktiven IBNR-Zellen ist
   die Baseline-Abdeckung (deterministisch) count 0,714 / gross 0,429 mit PIT
   0,5 / 0,357; NB2 gross 0,429 / 0,571 / 0,571. Das Varianten-Ranking führt die
   Baseline (Score 0,34583), Zellbündelung verschlechtert den Score (+0,04762);

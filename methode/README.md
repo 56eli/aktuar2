@@ -609,11 +609,12 @@ auf CASdatasets steht in [`Realdaten.md`](Realdaten.md).
     Schäden. Die Tabellen werden im Beispielskript versioniert unter `ergebnisse/` abgelegt.
 - **`sicr_scenario_build(config)`** baut für eine Parameterliste (`claims_data`,
   `historic_indices`, `first_orig_year`, `last_orig_year`, `threshold`, `reserve_classes`,
-  `pool_of_annuities`, `index_year`, `years_for_pools`, `start_of_tail`, `end_of_tail` und
-  optional `expected_year_of_growing_large`, `index_gross_future`, `index_re_future`,
-  `lower_outlier_limit`, `upper_outlier_limit`, `years_for_ibnr_pools`, `exposure`,
-  `active_annuities`, `age_shift`, `mortality`, `reinsurance`) Indizes, `prepare_data()`,
-  `generate_pools()`, `large_claims_list` und `history` neu.
+  `index_year`, `years_for_pools`, `start_of_tail`, `end_of_tail` und
+  optional `pool_of_annuities` (darf wie `active_annuities` `NULL` sein, etwa bei deaktivierten
+  Renten im FR/Proxy-only-Lauf), `expected_year_of_growing_large`, `index_gross_future`,
+  `index_re_future`, `lower_outlier_limit`, `upper_outlier_limit`, `years_for_ibnr_pools`,
+  `exposure`, `active_annuities`, `age_shift`, `mortality`, `reinsurance`) Indizes,
+  `prepare_data()`, `generate_pools()`, `large_claims_list` und `history` neu.
 - **`sicr_scenario_run(base, overrides, n = 1L, seed = 12345L, level = 0.95)`** zieht `n`
   Realisationen mit `sicr(n = 1)` und den Seeds `seed, seed + 1, ..., seed + n - 1`; die
   Sitzungs-Zufallsseed wird danach wiederhergestellt. Zurückgegeben werden Realisationen
