@@ -57,7 +57,9 @@ test_that("Methodenseite: Abgrenzung, Annahmen, Quellen und Bedienelemente", {
                      "https://github.com/56eli/aktuar2/blob/main/methode/README.md",
                      "https://github.com/56eli/aktuar2/blob/main/analyse/empfehlungen_methode.md",
                      "https://github.com/56eli/aktuar2/blob/main/bericht/bericht.md",
-                     "https://github.com/56eli/aktuar2/blob/main/docs/README.md")) {
+                     "https://github.com/56eli/aktuar2/blob/main/docs/README.md",
+                     "https://tanjaki.duckdns.org/sicr/",
+                     "freclaimset3fire9207")) {
       expect_true(grepl(begriff, html, fixed = TRUE), info = begriff)
    }
    for (feld in c("jahre", "schaedenProJahr", "mittlereSchadenhoehe",
@@ -91,7 +93,10 @@ test_that("Methodenseite: dokumentierte Rechenbeispiele und Reproduktion", {
                      "basis", "xlStress", "langlebigkeit", "duenn",
                      "3.227.096", "646.127", "2.580.970",
                      "3.221.051", "3.728.793", "3.862.666",
-                     "4.215.661", "3.545.840", "300.502")) {
+                     "4.215.661", "3.545.840", "300.502",
+                     "https://tanjaki.duckdns.org/sicr/",
+                     "freclaimset3fire9207",
+                     "methode/Realdaten.md")) {
       expect_true(grepl(begriff, doku, fixed = TRUE), info = begriff)
    }
    test_text <- lies(node_test)

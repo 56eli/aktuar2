@@ -12,6 +12,15 @@ Dieses Repository verfolgt zwei Ziele:
 dünne, nachvollziehbare R-Hülle im Repository. Die paperkonformen Defaults und die
 bestätigten Owner-Entscheidungen werden nicht still geändert.
 
+**Drei getrennte Oberflächen:** Der öffentliche, vereinfachte Rechner liegt unter
+[56eli.github.io/aktuar2](https://56eli.github.io/aktuar2/) (GitHub Pages, rein
+clientseitig, keine Realdaten). Der geschützte Dienst
+[tanjaki.duckdns.org/sicr](https://tanjaki.duckdns.org/sicr/) (HTTP Basic Auth, Zugang
+beim Betreiber) führt die unveränderte `sicr`-1.1.1-Pipeline per webR/R im Browser aus
+und nimmt optional Realdaten-Uploads an; Servicevertrag und Teststand liegen im internen
+botrunner-Betriebsrepo. Die in diesem Repository entwickelte Methode (M1–M6,
+Validierung, Realdaten-Checkliste) steht als R-Hülle in [`methode/`](methode/README.md).
+
 Dieses README führt in drei Stufen durch das Repository:
 
 1. **[Stufe 1: Methode](#stufe-1-methode)** — was die Methode tut, welche Bausteine dazugekommen
@@ -35,7 +44,7 @@ Reproduktionsbefehle, Kennungen und Lizenzhinweise.
 | Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
 | Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
 | Absicherung | 163 `test_that`-Blöcke mit 2410 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
-| Methode | M1–M6 und Validierung als optionale Hülle um sicr 1.1.1; paperkonforme Defaults, bestätigte Owner-Entscheidungen und zurückgestellte Realdaten-Kalibrierung |
+| Methode | M1–M6 und Validierung als optionale Hülle um sicr 1.1.1; paperkonforme Defaults, bestätigte Owner-Entscheidungen; öffentlicher CASdatasets-Feuerbestand im geschützten `/sicr` getestet, Kalibrierung der `methode/`-Diagnosen zurückgestellt |
 
 **→ [Vollständiger Prüfbericht](bericht/bericht.md)** ·
 **[Präsentation (HTML, offline nutzbar)](artefakt/sicr_methode.html)** ·
@@ -93,7 +102,7 @@ in [`methode/README.md`](methode/README.md), die Priorisierung in
 | **Validierung** | `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz, bestehende Eingabeprüfungen und Reconciliation Brutto = Zediert + Netto | [`methode/Validierung.R`](methode/Validierung.R) |
 | **E2E-Validierung** | synthetischer Gamma-DGP mit bekannter Wahrheit, Normalisierung, Permutations- und Failure-Injection-Prüfung, Bias-/Abdeckungs-/SBC-Lauf | [`methode/E2E.R`](methode/E2E.R) |
 | **M8-Evidenzprüfung** | Prüfung auf gemeinsame Kalenderjahr-Effekte in M1-/M3-Residuen; keine belastbare Evidenz auf Beispiel-/synthetischen Daten, daher keine gemeinsamen Schocks und keine Default-Änderung | [`methode/M8.R`](methode/M8.R), [`methode/M8_Evidenz.md`](methode/M8_Evidenz.md) |
-| **Realdaten** | Status der zurückgestellten Realbestand-Kalibrierung und konkrete Datenanforderungs-Checkliste | [`methode/Realdaten.md`](methode/Realdaten.md), [`methode/Realdaten_Anforderung.md`](methode/Realdaten_Anforderung.md) |
+| **Realdaten** | Status der zurückgestellten Realbestand-Kalibrierung, geprüfter CASdatasets-Feuerbestand im `/sicr`-Testdienst und Datenanforderungs-Checkliste | [`methode/Realdaten.md`](methode/Realdaten.md), [`methode/Realdaten_Anforderung.md`](methode/Realdaten_Anforderung.md) |
 
 Owner-Entscheidungen vom 2026-12-16: M1 E1–E3, M4 Alt-Schäden, M5 und M6 sind jeweils mit
 Option A bestätigt; die paperkonformen Defaults bleiben unverändert, eine kombinierte
@@ -154,6 +163,14 @@ und Szenario-Ensemble werden nicht nachgebildet. Annahmen, Formeln, Abgrenzung u
 dokumentierte Rechenbeispiele stehen in [`docs/README.md`](docs/README.md); die Tests
 laufen mit `node --test tests/site/methode.test.cjs` und
 `Rscript skripte/einzeltest.R tests/methode/test-Seite.R`.
+
+Der geschützte Dienst [https://tanjaki.duckdns.org/sicr/](https://tanjaki.duckdns.org/sicr/)
+führt dagegen die unveränderte vendored `sicr`-1.1.1-Pipeline per webR/R im Browser aus
+(inklusive Parametern, CSV-Uploads und optionalem Realdaten-Empfänger); er ist kein Teil
+dieser statischen Seite und nicht mit dem öffentlichen GitHub-Pages-Rechner zu verwechseln.
+Der geprüfte Realdatenstand (CASdatasets `freclaimset3fire9207`, französische kommerzielle
+Feuerdaten 1992–2007, Proxy-Indizes, ohne Renten/RV) und die offenen Grenzen stehen in
+[`methode/Realdaten.md`](methode/Realdaten.md).
 
 <a id="stufe-2-audits-und-befunde"></a>
 ## Stufe 2: Audits und Befunde
@@ -359,7 +376,12 @@ eine kombinierte Unsicherheitsausgabe ist nicht implementiert. Reale Bestände s
 zurückgestellt („5 dont know where to get. either acquire them if freely available or
 defer“), weil die geprüften öffentlichen Dreiecke nicht das nötige schadenebene Schema
 haben; die Checkliste aus PR [#44](https://github.com/56eli/aktuar2/pull/44) beschreibt, was
-ein Realbestand mitbringen muss. Die M8-Evidenzprüfung (PR
+ein Realbestand mitbringen muss. Ein öffentlicher schadenebener CASdatasets-Feuerbestand
+(`freclaimset3fire9207`, französische kommerzielle Schäden 1992–2007) wurde inzwischen im
+geschützten `/sicr`-Dienst konvertiert und mit Proxy-Indizes/-Exposure sowie deaktivierten
+Renten/RV getestet ([`methode/Realdaten.md`](methode/Realdaten.md)); er deckt deutsche
+Einzelschäden, individuelle Renten und echte Rückversicherung nicht ab, daher bleibt die
+Kalibrierung der `methode/`-Diagnosen zurückgestellt. Die M8-Evidenzprüfung (PR
 [#45](https://github.com/56eli/aktuar2/pull/45)) findet in den M3-Residuen der Beispieldaten
 keine belastbare gemeinsame Kalenderjahr-Wirkung (p = 0,34–0,72; synthetische Kontrolle
 hält das Niveau 0,04 und hat bei `year_sd = 0,1` Power 0,83); Punkte 9–11 aus Issue #25
@@ -455,15 +477,20 @@ Belege im Repository (weitere Dateien, Ergebnisse und Tests stehen im jeweiligen
 | M4 Alt-Schäden-Ausschluss | Option A bestätigt: paperkonformer Ausschluss bleibt Default, keine stille Änderung | [`methode/M4_AltSchaeden.md`](methode/M4_AltSchaeden.md) |
 | M5 (Tail-Form, `annuity_tail`, Sterblichkeit/Generationstafel) | Option A bestätigt: paperkonforme Defaults beibehalten | [`methode/M5_Entscheidung.md`](methode/M5_Entscheidung.md) |
 | M6 (Überdispersionsprüfung, Zellbündelung, `alpha`, Zählmethode) | Option A bestätigt: paperkonforme Defaults beibehalten | [`methode/M6_Kalibrierung.md`](methode/M6_Kalibrierung.md) |
-| Realdaten-Kalibrierung | zurückgestellt; öffentliche Dreiecke haben nicht das nötige Schema; Checkliste für künftige Bestände liegt vor | [`methode/Realdaten.md`](methode/Realdaten.md), [`methode/Realdaten_Anforderung.md`](methode/Realdaten_Anforderung.md) |
+| Realdaten-Kalibrierung | zurückgestellt; aggregierte Dreiecke passen nicht, öffentlicher CASdatasets-Feuerbestand im `/sicr` getestet (französisch, Proxy-Indizes, ohne Renten/RV); deutsche Einzelschäden/Renten/echte RV offen; Checkliste liegt vor | [`methode/Realdaten.md`](methode/Realdaten.md), [`methode/Realdaten_Anforderung.md`](methode/Realdaten_Anforderung.md) |
 | M8/Punkte 9–11 (gemeinsame Kalenderjahr-Schocks, AAD/AAL, unterjährige Sichten) | ohne belastbare Evidenz bzw. Owner-Bedarf zurückgestellt; keine Default-Änderung | [`methode/M8_Evidenz.md`](methode/M8_Evidenz.md), [`analyse/empfehlungen_methode.md`](analyse/empfehlungen_methode.md) |
 
 Die [Datenanforderungs-Checkliste](methode/Realdaten_Anforderung.md) bleibt die Vorlage für
 künftige Bestände; die Realdaten-Kalibrierung selbst bleibt zurückgestellt, bis der Owner
-geeignete reale Bestände liefert oder ein passender lizenzkompatibler Bestand vorliegt. Die
+geeignete reale Bestände liefert oder ein passender lizenzkompatibler Bestand vorliegt.
+Der getestete öffentliche CASdatasets-Feuerbestand und die Wege nach vorn stehen in
+[`methode/Realdaten.md`](methode/Realdaten.md). Die
 statische GitHub-Pages-Seite liegt unter [`docs/index.html`](docs/index.html) und ist unter
 [https://56eli.github.io/aktuar2/](https://56eli.github.io/aktuar2/) veröffentlicht. Annahmen,
-Abgrenzung zu `sicr`/R und Rechenbeispiele stehen in [`docs/README.md`](docs/README.md).
+Abgrenzung zu `sicr`/R und Rechenbeispiele stehen in [`docs/README.md`](docs/README.md);
+der geschützte `/sicr`-Dienst unter
+[https://tanjaki.duckdns.org/sicr/](https://tanjaki.duckdns.org/sicr/) führt dagegen die
+vollständige vendored `sicr`-1.1.1-Pipeline per webR/R im Browser aus.
 
 <a id="anhang-aufbau-reproduktion-und-hinweise"></a>
 ## Anhang: Aufbau, Reproduktion und Hinweise

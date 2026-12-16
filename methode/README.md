@@ -12,7 +12,10 @@ statische, selbstenthaltene Seite für GitHub Pages
 [https://56eli.github.io/aktuar2/](https://56eli.github.io/aktuar2/). Sie greift die Ideen
 von M1, M5 und M6 illustrativ auf und ist **kein Ersatz für `sicr` 1.1.1 oder die R-Hülle**;
 Annahmen, Formeln, Abgrenzung und Rechenbeispiele stehen in
-[`docs/README.md`](../docs/README.md).
+[`docs/README.md`](../docs/README.md). Einen vollständigen `sicr`-1.1.1-Lauf im Browser
+(webR/R) mit Parametern, CSV-Uploads und optionalem Realdaten-Empfänger bietet der geschützte
+Dienst [https://tanjaki.duckdns.org/sicr/](https://tanjaki.duckdns.org/sicr/) (HTTP Basic
+Auth, Zugang beim Betreiber); er ist getrennt von dieser Seite und der R-Hülle.
 
 ## Stand
 
@@ -43,12 +46,15 @@ M5 Option A für alle drei Themen ([`M5_Entscheidung.md`](M5_Entscheidung.md)) u
 M6 Option A für alle vier Themen ([`M6_Kalibrierung.md`](M6_Kalibrierung.md)).
 Damit bleiben die paperkonformen Defaults unverändert; kombinierte Unsicherheitsausgaben,
 optionale Default-Varianten und der Alt-Schäden-Einschluss sind nicht aktiviert.
-Reale Bestände für die Kalibrierung sind zurückgestellt, nachdem die Prüfung frei
-verfügbarer Abwicklungsdreiecks-Datensätze kein passendes `sicr`-fähiges Schema ergab
-([`Realdaten.md`](Realdaten.md)); die Diagnosen bleiben mit
-`data_origin = "example"`/`"synthetic"` illustrativ. Welche Felder und Schemata ein realer
-Bestand für `data_origin = "real"` mitbringen muss, steht in der
-[`Datenanforderungs-Checkliste`](Realdaten_Anforderung.md).
+Reale Bestände für die Kalibrierung sind zurückgestellt. Die Prüfung frei verfügbarer
+aggregierter Abwicklungsdreiecks-Datensätze ergab kein passendes `sicr`-fähiges Schema; ein
+öffentlicher schadenebener CASdatasets-Feuerbestand (`freclaimset3fire9207`) wurde dagegen im
+geschützten `/sicr`-Dienst konvertiert und mit Proxy-Indizes/-Exposure sowie deaktivierten
+Renten/RV getestet ([`Realdaten.md`](Realdaten.md)). Die Kalibrierung der `methode/`-Diagnosen
+bleibt zurückgestellt und die Diagnosen bleiben mit `data_origin = "example"`/`"synthetic"`
+illustrativ; deutsche Einzelschäden, individuelle Renten und echte Rückversicherung fehlen.
+Welche Felder und Schemata ein realer Bestand für `data_origin = "real"` mitbringen muss, steht
+in der [`Datenanforderungs-Checkliste`](Realdaten_Anforderung.md).
 
 ## Standardlauf: M1 + M2 (und optionaler M3/M5-Backtest) in einem Aufruf
 

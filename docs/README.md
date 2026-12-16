@@ -25,6 +25,17 @@ für `sicr` 1.1.1 oder die R-Hülle** in [`methode/`](../methode/README.md) und 
 - AAD/AAL, Indexklauseln und die Aggregationskorrektur E-F01 für IBNR-Zeilen;
 - reale Bestände; alle Werte sind Illustration und nicht auf Realdaten kalibriert.
 
+Ergänzend zum öffentlichen Rechner: Der geschützte Dienst
+[https://tanjaki.duckdns.org/sicr/](https://tanjaki.duckdns.org/sicr/) (HTTP Basic Auth,
+Zugang beim Betreiber) führt die unveränderte vendored `sicr`-1.1.1-Pipeline per webR/R im
+Browser aus, einschließlich Parametern, CSV-Uploads und optionalem Realdaten-Empfänger. Er ist
+getrennt von dieser statischen Seite und der R-Hülle in `methode/`. Im `/sicr`-Testdienst wurde
+der öffentliche CASdatasets-Feuerbestand `freclaimset3fire9207` (französische kommerzielle
+Schäden 1992–2007) mit deutschen Proxy-Indizes/-Exposure und deaktivierten Renten/RV getestet;
+Grenzen, Messwerte und Wege nach vorn stehen in
+[`methode/Realdaten.md`](../methode/Realdaten.md). Diese Seite selbst nutzt weiterhin keine
+Realdaten.
+
 Die Seite greift die Ideen aus
 [`analyse/empfehlungen_methode.md`](../analyse/empfehlungen_methode.md) und
 [`methode/README.md`](../methode/README.md) auf: M1 (Verteilung und Risikomaße), ein
