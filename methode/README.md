@@ -6,6 +6,13 @@ Dieses Verzeichnis enthält lauffähige Umsetzungen und Prototypen zu den Empfeh
 bauen auf unverändertem `sicr` 1.1.1 auf; für inhaltliche Aussagen zu Beständen bleibt die dort genannte
 Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekturen abgefangen sind.
 
+Für eine vereinfachte, rein clientseitige Erkundung mit eigenen Eingabewerten gibt es die
+statische, selbstenthaltene GitHub-Pages-Seite [`docs/index.html`](../docs/index.html)
+(vorgesehen unter https://56eli.github.io/aktuar2/; nach Aktivierung von GitHub Pages im
+Repository durch den Owner nach dem Merge erreichbar). Sie greift die Ideen von M1, M5
+und M6 illustrativ auf und ist **kein Ersatz für `sicr` 1.1.1 oder die R-Hülle**; Annahmen,
+Formeln, Abgrenzung und Rechenbeispiele stehen in [`docs/README.md`](../docs/README.md).
+
 ## Stand
 
 | Empfehlung | Stand | Datei |

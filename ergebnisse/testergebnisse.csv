@@ -146,6 +146,10 @@
 "tests/methode/test-Realdaten-Anforderung.R","Realdaten-Anforderung: relative Markdown-Links existieren",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Reproduktion.R","Both-ways-Auswertung: R-Skript reproduziert gegenpruefung/both_ways.csv byte-identisch",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Reproduktion.R","Both-ways-Auswertung: Reproduktion nutzt R und verweist nicht mehr auf Python",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Seite.R","Methodenseite: Dateien vorhanden und selbstenthalten",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Seite.R","Methodenseite: Abgrenzung, Annahmen, Quellen und Bedienelemente",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Seite.R","Methodenseite: dokumentierte Rechenbeispiele und Reproduktion",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Seite.R","Methodenseite: README und Methodendoku verweisen auf die Seite",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: sicr_standard_report() orchestriert M1/M1b/M2 getrennt",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: sicr_standard_write() schreibt und liest Tabellen",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: Optionen werden durchgereicht und Eingaben geprueft",TRUE,FALSE,FALSE,FALSE
