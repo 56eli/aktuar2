@@ -92,7 +92,7 @@ test_that("README: Änderungsliste nennt jeden gemergten PR seit #3", {
       gregexpr("https://github\\.com/56eli/aktuar2/pull/[0-9]+", abschnitt)
    )[[1L]]
    nummern <- as.integer(sub("^.*/pull/", "", treffer))
-   erwartet <- c(3:11, 13:24, 26:42, 44:46)
+   erwartet <- c(3:11, 13:24, 26:42, 44:48)
    fehlend <- setdiff(erwartet, nummern)
    expect_length(fehlend, 0L)
    for (n in erwartet) {

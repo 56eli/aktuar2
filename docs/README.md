@@ -1,11 +1,12 @@
 # Interaktive Methodenseite (GitHub Pages)
 
 Dieses Verzeichnis enthält die statische, selbstenthaltene Seite für GitHub Pages
-(`docs/index.html`, `docs/methode.js`, `docs/app.js`, `docs/style.css`). Sie macht die
-verbesserte Methode clientseitig mit eigenen Eingabewerten nutzbar: eine deterministische
-Erwartungskette für Ultimate, Best Estimate und Rückversicherung sowie eine geseedete
-Monte-Carlo-Schicht mit Mittelwert, Quantilen, VaR, TVaR und
-Unterdeckungswahrscheinlichkeit für brutto, zediert und netto.
+(`docs/index.html`, `docs/methode.js`, `docs/app.js`, `docs/style.css`). Sie ist unter
+[https://56eli.github.io/aktuar2/](https://56eli.github.io/aktuar2/) veröffentlicht. Sie
+macht die verbesserte Methode clientseitig mit eigenen Eingabewerten nutzbar. Dazu
+kombiniert sie eine deterministische Erwartungskette für Ultimate, Best Estimate und
+Rückversicherung mit einer geseedeten Monte-Carlo-Schicht, die Mittelwert, Quantile, VaR,
+TVaR und Unterdeckungswahrscheinlichkeit für brutto, zediert und netto ausweist.
 
 Die Seite benötigt kein externes Netz: keine externen Skripte, Stile, Schriften, Bilder,
 CDNs oder Netzwerkaufrufe. Sie funktioniert offline und auch direkt aus dem Dateisystem
@@ -100,5 +101,5 @@ Rscript skripte/einzeltest.R tests/methode/test-Seite.R
   dokumentierten Rechenbeispiele.
 - Die CI führt beide Testarten aus (`.github/workflows/r-tests.yml`).
 
-Die Seite wird über GitHub Pages aus dem `/docs`-Verzeichnis veröffentlicht; die
-Aktivierung von GitHub Pages im Repository bestätigt der Owner nach dem Merge.
+Die Seite ist über GitHub Pages aus dem `/docs`-Verzeichnis veröffentlicht und unter
+https://56eli.github.io/aktuar2/ erreichbar.

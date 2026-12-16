@@ -1,15 +1,18 @@
 # Stochastische Einzelschadenreservierung: Audit von sicr 1.1.1 und verbesserte Methode
 
-Dieses Repository hat zwei zusammenhängende Ziele. Es prüft das R-Paket
-[sicr](https://github.com/dskowasch/sicr) in Version 1.1.1 (Commit `c0ad2ad`) gegen den
-DAV-Ergebnisbericht [„Stochastische Einzelschadenreservierung“ vom
-04.02.2025](https://aktuar.de/content/PDF/Fachwissen/2025-02-04_DAV_SV_EB_Stochastische_Einzelschadenreservierung.pdf)
-und es entwickelt die Methode auf dieser Grundlage messbar weiter. `sicr` 1.1.1 selbst
-bleibt unverändert; Korrekturen, Diagnosen und Validierungen liegen als dünne, nachvollziehbare
-R-Hülle im Repository. Die paperkonformen Defaults und die bestätigten Owner-Entscheidungen
-werden nicht still geändert.
+Dieses Repository verfolgt zwei Ziele:
 
-Das README ist in drei Stufen gegliedert:
+- **Prüfen:** Das R-Paket [sicr](https://github.com/dskowasch/sicr) in Version 1.1.1
+  (Commit `c0ad2ad`) wird gegen den DAV-Ergebnisbericht [„Stochastische
+  Einzelschadenreservierung“ vom 04.02.2025](https://aktuar.de/content/PDF/Fachwissen/2025-02-04_DAV_SV_EB_Stochastische_Einzelschadenreservierung.pdf)
+  geprüft.
+- **Weiterentwickeln:** Die Methode wird auf dieser Grundlage messbar verbessert.
+
+`sicr` 1.1.1 selbst bleibt unverändert; Korrekturen, Diagnosen und Validierungen liegen als
+dünne, nachvollziehbare R-Hülle im Repository. Die paperkonformen Defaults und die
+bestätigten Owner-Entscheidungen werden nicht still geändert.
+
+Dieses README führt in drei Stufen durch das Repository:
 
 1. **[Stufe 1: Methode](#stufe-1-methode)** — was die Methode tut, welche Bausteine dazugekommen
    sind und wie man die verbesserte Methode aus R nutzt.
@@ -86,7 +89,7 @@ in [`methode/README.md`](methode/README.md), die Priorisierung in
 | **M4** | Poolstabilität: IBNR-/Pretail-/Nachlaufbündelung fest oder adaptiv, gekürzte Historien, Schätzung des Jahres des Großwerdens, optionales EB-Pooling mit Pooling-Unsicherheit | [`methode/M4.R`](methode/M4.R), [`methode/M4_AltSchaeden.md`](methode/M4_AltSchaeden.md) |
 | **M5** | Nachlauf-/Sterblichkeitsszenarien, optionale getrennte Renten-Nachlauf-Sensitivität, Generationstafel, Kalibrierungsdiagnose, Zeitreihe über Bewertungsstichtage mit Drift-Hinweis | [`methode/M5.R`](methode/M5.R), [`methode/M5_Entscheidung.md`](methode/M5_Entscheidung.md) |
 | **M6** | stochastische Zählschicht für Spätgroßschadenzahlen (Poisson/Negativ-Binomial/Bootstrap), `alpha`-MLE, Zellbündelung, M3-Validierung, Kalibrierungsdiagnose | [`methode/M6.R`](methode/M6.R), [`methode/M6_Kalibrierung.md`](methode/M6_Kalibrierung.md) |
-| **Standardlauf** |`sicr_standard_report()` führt M1/M1b, M2 und optional M3/M5-Backtest maschinenlesbar zusammen, `sicr_standard_write()` schreibt CSVs | [`methode/Standard.R`](methode/Standard.R) |
+| **Standardlauf** | `sicr_standard_report()` führt M1/M1b, M2 und optional M3/M5-Backtest maschinenlesbar zusammen, `sicr_standard_write()` schreibt CSVs | [`methode/Standard.R`](methode/Standard.R) |
 | **Validierung** | `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz, bestehende Eingabeprüfungen und Reconciliation Brutto = Zediert + Netto | [`methode/Validierung.R`](methode/Validierung.R) |
 | **E2E-Validierung** | synthetischer Gamma-DGP mit bekannter Wahrheit, Normalisierung, Permutations- und Failure-Injection-Prüfung, Bias-/Abdeckungs-/SBC-Lauf | [`methode/E2E.R`](methode/E2E.R) |
 | **M8-Evidenzprüfung** | Prüfung auf gemeinsame Kalenderjahr-Effekte in M1-/M3-Residuen; keine belastbare Evidenz auf Beispiel-/synthetischen Daten, daher keine gemeinsamen Schocks und keine Default-Änderung | [`methode/M8.R`](methode/M8.R), [`methode/M8_Evidenz.md`](methode/M8_Evidenz.md) |
@@ -104,8 +107,8 @@ ohne Evidenz bzw. Bedarf zurückgestellt.
 
 Die Korrekturen lassen sich gebündelt laden; die Methodenbausteine werden wie in
 [`methode/README.md`](methode/README.md) beschrieben geladen. `base` ist die benannte
-Eingabeliste mit den in [`methode/README.md`](methode/README.md) und der
-[Datenanforderungs-Checkliste](methode/Realdaten_Anforderung.md) beschriebenen Feldern; ein
+Eingabeliste. Ihre Felder sind in [`methode/README.md`](methode/README.md) und der
+[Datenanforderungs-Checkliste](methode/Realdaten_Anforderung.md) beschrieben; ein
 vollständiges Beispiel steht in [`skripte/methode_standard.R`](skripte/methode_standard.R).
 Ein Minimalbeispiel aus der Repo-Wurzel:
 
@@ -139,13 +142,12 @@ Für die Diagnosen M3–M6 und M8 stehen eigene Skripte bereit: `skripte/methode
 ### Interaktive Methodenseite (GitHub Pages)
 
 Für eigene Eingabewerte im Browser gibt es die statische, selbstenthaltene Seite
-[`docs/index.html`](docs/index.html) (vorgesehen unter
-https://56eli.github.io/aktuar2/; nach Aktivierung von GitHub Pages durch den Owner
-erreichbar). Sie rechnet eine vereinfachte, illustrative
-Erwartungskette für Ultimate, Best Estimate und Rückversicherung sowie eine geseedete
-Monte-Carlo-Schicht mit Mittelwert, Quantilen, VaR, TVaR und
-Unterdeckungswahrscheinlichkeit für brutto, zediert und netto. Damit greift sie die
-Ideen von M1 (Verteilung und Risikomaße), M5 (Renten-/Sterblichkeitsdauer) und M6
+[`docs/index.html`](docs/index.html), erreichbar unter
+[https://56eli.github.io/aktuar2/](https://56eli.github.io/aktuar2/). Sie rechnet eine
+vereinfachte, illustrative Erwartungskette für Ultimate, Best Estimate und
+Rückversicherung sowie eine geseedete Monte-Carlo-Schicht mit Mittelwert, Quantilen, VaR,
+TVaR und Unterdeckungswahrscheinlichkeit für brutto, zediert und netto. Damit greift sie
+die Ideen von M1 (Verteilung und Risikomaße), M5 (Renten-/Sterblichkeitsdauer) und M6
 (Poisson-Schadenzahl) auf. Sie ist **kein Ersatz für `sicr` 1.1.1 oder die R-Hülle** in
 diesem Repository: Dreiecke, Pools, Reserveklassen, IBNR-Modell, Backtesting, Bootstrap
 und Szenario-Ensemble werden nicht nachgebildet. Annahmen, Formeln, Abgrenzung und
@@ -221,7 +223,7 @@ illustrieren den Mechanismus.
   Paperbezug (D.11.4). Die Matrix mit Codefundstellen steht in
   [`analyse/paper_abgleich.md`](analyse/paper_abgleich.md).
 - **Belastbarkeit:** Jeder Fehlertest ist grün, solange der Fehler in sicr 1.1.1 besteht, und
-  prüft wo vorhanden zusätzlich die Korrektur. Die Both-ways-Prüfung hat alle 30 Fehler gegen
+  prüft – wo vorhanden – zusätzlich die Korrektur. Die Both-ways-Prüfung hat alle 30 Fehler gegen
   Original, Korrektur und Mutant geprüft (30/30), die Nachprüfung wiederholte das mit eigenen
   Mutanten für 10 der 30 Fehler (10/10) und prüfte alle 12 Verbesserungen mit einem falschen
   `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 163 `test_that`-Blöcke mit 2410
@@ -350,10 +352,10 @@ umgesetzt und gemessen:
   [#31](https://github.com/56eli/aktuar2/pull/31), [#33](https://github.com/56eli/aktuar2/pull/33))
   ersetzte verwaiste Quellcode-Zeilenverweise durch stabile Paketfunktionen.
 
-**4. Owner-Entscheidungen, Realdaten und Issue-#43-Meilensteine (PRs #42–#46).** Am
+**4. Owner-Entscheidungen, Realdaten und Issue-#43-Meilensteine (PRs #42–#48).** Am
 2026-12-16 bestätigte der Owner die empfohlenen Optionen („1-4 sounds good“) für M1 E1–E3,
 den Alt-Schäden-Ausschluss in M4, M5 und M6; die paperkonformen Defaults bleiben unverändert,
-eine kombinierte Unsicherheitsausgabe bleibt nicht implementiert. Reale Bestände sind
+eine kombinierte Unsicherheitsausgabe ist nicht implementiert. Reale Bestände sind
 zurückgestellt („5 dont know where to get. either acquire them if freely available or
 defer“), weil die geprüften öffentlichen Dreiecke nicht das nötige schadenebene Schema
 haben; die Checkliste aus PR [#44](https://github.com/56eli/aktuar2/pull/44) beschreibt, was
@@ -365,7 +367,11 @@ bleiben ohne Default-Änderung zurückgestellt. Die Both-ways-Auswertung erfolgt
 [#46](https://github.com/56eli/aktuar2/pull/46) kanonisch in R
 (`gegenpruefung/skripte/both_ways_auswerten.R`) und reproduziert `gegenpruefung/both_ways.csv`
 byte-identisch. Die Testsuite wuchs damit von 76 Blöcken/200 Erwartungen am Anfang auf
-163 Blöcke/2410 Erwartungen.
+163 Blöcke/2410 Erwartungen. PR [#47](https://github.com/56eli/aktuar2/pull/47) gliederte
+dieses README in die drei Stufen und ergänzte die vollständige Änderungsliste; PR
+[#48](https://github.com/56eli/aktuar2/pull/48) ergänzte die statische, selbstenthaltene
+GitHub-Pages-Seite unter [`docs/`](docs/index.html), die inzwischen unter
+https://56eli.github.io/aktuar2/ erreichbar ist.
 
 ### Vollständige Änderungsliste seit PR #3
 
@@ -434,6 +440,13 @@ Belege im Repository (weitere Dateien, Ergebnisse und Tests stehen im jeweiligen
 | [#45](https://github.com/56eli/aktuar2/pull/45) | Meilenstein 2 / Empfehlung 3: M8-Evidenzprüfung auf gemeinsame Kalenderjahr-Effekte in M1-/M3-Residuen, Ergebnis-CSVs | [`methode/M8.R`](methode/M8.R), [`methode/M8_Evidenz.md`](methode/M8_Evidenz.md), [`skripte/methode_m8.R`](skripte/methode_m8.R), [`tests/methode/test-M8.R`](tests/methode/test-M8.R) |
 | [#46](https://github.com/56eli/aktuar2/pull/46) | Meilenstein 3: Both-ways-Auswertung kanonisch in R, byte-identisch zu `both_ways.csv`, früheren doppelten Auswerter entfernt | [`gegenpruefung/skripte/both_ways_auswerten.R`](gegenpruefung/skripte/both_ways_auswerten.R), [`gegenpruefung/reproduktion.md`](gegenpruefung/reproduktion.md), [`tests/methode/test-Reproduktion.R`](tests/methode/test-Reproduktion.R) |
 
+#### README und GitHub-Pages-Seite (PR #47–#48)
+
+| PR | Was geändert wurde | Belege im Repository |
+|---|---|---|
+| [#47](https://github.com/56eli/aktuar2/pull/47) | README in drei Stufen (Methode, Audits und Befunde, Ergänzungen seit PR #3), vollständige Änderungsliste mit Referenzlinks, Methodenentwicklung, Link-/Anker- und Listen-Test | [`README.md`](README.md), [`tests/methode/test-README.R`](tests/methode/test-README.R) |
+| [#48](https://github.com/56eli/aktuar2/pull/48) | Statische, selbstenthaltene GitHub-Pages-Seite mit interaktivem, vereinfachtem Rechenmodell (M1-/M5-/M6-Motive), Presets, Abgrenzung zu `sicr`/R und Tests | [`docs/index.html`](docs/index.html), [`docs/methode.js`](docs/methode.js), [`docs/README.md`](docs/README.md), [`tests/methode/test-Seite.R`](tests/methode/test-Seite.R), [`tests/site/methode.test.cjs`](tests/site/methode.test.cjs) |
+
 ### Owner-Entscheidungen und offene Punkte
 
 | Thema | Stand (2026-12-16) | Link |
@@ -445,13 +458,12 @@ Belege im Repository (weitere Dateien, Ergebnisse und Tests stehen im jeweiligen
 | Realdaten-Kalibrierung | zurückgestellt; öffentliche Dreiecke haben nicht das nötige Schema; Checkliste für künftige Bestände liegt vor | [`methode/Realdaten.md`](methode/Realdaten.md), [`methode/Realdaten_Anforderung.md`](methode/Realdaten_Anforderung.md) |
 | M8/Punkte 9–11 (gemeinsame Kalenderjahr-Schocks, AAD/AAL, unterjährige Sichten) | ohne belastbare Evidenz bzw. Owner-Bedarf zurückgestellt; keine Default-Änderung | [`methode/M8_Evidenz.md`](methode/M8_Evidenz.md), [`analyse/empfehlungen_methode.md`](analyse/empfehlungen_methode.md) |
 
-Die Kalibrierung auf Realbeständen bleibt die Vorlage für künftige Bestände; die
-Realdaten-Kalibrierung selbst bleibt zurückgestellt, bis der Owner geeignete reale Bestände
-liefert oder ein passender lizenzkompatibler Bestand vorliegt. Die statische
-GitHub-Pages-Seite liegt unter [`docs/index.html`](docs/index.html) und ist unter
-https://56eli.github.io/aktuar2/ vorgesehen; die Aktivierung von GitHub Pages im Repository
-bestätigt der Owner nach dem Merge. Annahmen, Abgrenzung zu `sicr`/R und Rechenbeispiele
-stehen in [`docs/README.md`](docs/README.md).
+Die [Datenanforderungs-Checkliste](methode/Realdaten_Anforderung.md) bleibt die Vorlage für
+künftige Bestände; die Realdaten-Kalibrierung selbst bleibt zurückgestellt, bis der Owner
+geeignete reale Bestände liefert oder ein passender lizenzkompatibler Bestand vorliegt. Die
+statische GitHub-Pages-Seite liegt unter [`docs/index.html`](docs/index.html) und ist unter
+[https://56eli.github.io/aktuar2/](https://56eli.github.io/aktuar2/) veröffentlicht. Annahmen,
+Abgrenzung zu `sicr`/R und Rechenbeispiele stehen in [`docs/README.md`](docs/README.md).
 
 <a id="anhang-aufbau-reproduktion-und-hinweise"></a>
 ## Anhang: Aufbau, Reproduktion und Hinweise
@@ -494,29 +506,27 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work akt
 ```
 
 Eine einzelne Testdatei lässt sich mit `Rscript skripte/einzeltest.R <datei>` ausführen; die
-vollständige Suite und die Wächterprüfungen entsprechen dem CI-Lauf. Den Messlauf zu M1
-startet `Rscript skripte/methode_m1.R minimal 50` (oder `full 10`), den zweiten M1-Schritt mit
-Bootstrap und Szenario-Ensemble `Rscript skripte/methode_m1b.R minimal 5 5 2` (oder
-`full 2 3 2`, optional fünftes Argument `calendar_year` für die Kalenderjahr-Kohorte), die
-Pooldiagnose mit Szenarien `Rscript skripte/methode_m2.R minimal 10` (oder `full 5`), der
-gemeinsame Standardlauf M1 + M2 samt M3/M5-Backtest-Zeitreihe
-`Rscript skripte/methode_standard.R minimal 5 5 2` (oder `full 2 3 2`), das Backtesting
-`Rscript skripte/methode_m3.R minimal 10` (oder `full 2`), die Poolstabilität
-`Rscript skripte/methode_m4.R minimal 10` (oder `full 5`), die M4-Kalibrierung
-fester/adaptiver Schwellen mit M3-Abdeckung `Rscript skripte/methode_m4_adaptive.R minimal 5`
-(oder `full 2`), der M4-EB-Pooling-Vergleich `Rscript skripte/methode_m4_eb.R minimal 5`
-(oder `full 2`), die Nachlauf-/Sterblichkeitsszenarien `Rscript skripte/methode_m5.R minimal 5`
-(oder `full 2`), die M5-Kalibrierungs-/Diagnoseauswertung mit M3-Zeitreihe
-`Rscript skripte/methode_m5_backtest.R minimal 5` (oder `full 2`), die
-M5-Kalibrierungsdiagnose mit Entscheidungsvorlage
-`Rscript skripte/methode_m5_kalibrierung.R minimal 5` (oder `full 2`), die M6-Validierung mit
-der M3-Abdeckung `Rscript skripte/methode_m6_backtest.R minimal 10` (oder `full 10`), die
-M6-Kalibrierung von Überdispersion, Zellbündelung, `alpha`-Schätzer und Bootstrap
-`Rscript skripte/methode_m6_kalibrierung.R minimal 2` (oder `full 2`) sowie die
-End-to-End-Validierung `Rscript skripte/methode_e2e.R` (optional `R n`), die
-Eingabe-/Annahme-Prüfung mit Reconciliation `Rscript skripte/methode_validierung.R minimal`
-(oder `full`) und die M8-Evidenzprüfung auf gemeinsame Kalenderjahr-Effekte
-`Rscript skripte/methode_m8.R minimal 100` (oder `full 100`).
+vollständige Suite und die Wächterprüfungen entsprechen dem CI-Lauf. Die Messläufe je
+Baustein:
+
+- **M1 und M1b:** `Rscript skripte/methode_m1.R minimal 50` (oder `full 10`);
+  `Rscript skripte/methode_m1b.R minimal 5 5 2` (oder `full 2 3 2`, optional als fünftes
+  Argument `calendar_year` für die Kalenderjahr-Kohorte).
+- **M2 und Standardlauf:** `Rscript skripte/methode_m2.R minimal 10` (oder `full 5`);
+  `Rscript skripte/methode_standard.R minimal 5 5 2` (oder `full 2 3 2`) für M1 + M2 samt
+  M3/M5-Backtest-Zeitreihe.
+- **M3 und M4:** `Rscript skripte/methode_m3.R minimal 10` (oder `full 2`);
+  `Rscript skripte/methode_m4.R minimal 10` (oder `full 5`);
+  `Rscript skripte/methode_m4_adaptive.R minimal 5` (oder `full 2`);
+  `Rscript skripte/methode_m4_eb.R minimal 5` (oder `full 2`).
+- **M5:** `Rscript skripte/methode_m5.R minimal 5` (oder `full 2`);
+  `Rscript skripte/methode_m5_backtest.R minimal 5` (oder `full 2`);
+  `Rscript skripte/methode_m5_kalibrierung.R minimal 5` (oder `full 2`).
+- **M6:** `Rscript skripte/methode_m6_backtest.R minimal 10` (oder `full 10`);
+  `Rscript skripte/methode_m6_kalibrierung.R minimal 2` (oder `full 2`).
+- **Validierung, E2E und M8:** `Rscript skripte/methode_validierung.R minimal` (oder `full`);
+  `Rscript skripte/methode_e2e.R` (optional `R n`);
+  `Rscript skripte/methode_m8.R minimal 100` (oder `full 100`).
 
 Die vollständigen Befehle für Metriken, Benchmarks, Wirkungs- und Mutantenprüfungen stehen im
 Abschnitt [Reproduktion](bericht/bericht.md#reproduktion) des Berichts, in
