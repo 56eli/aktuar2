@@ -49,7 +49,7 @@ behoben oder durch Validierung und Korrekturen abgefangen werden.
   jeweils mit Gleichheitstest gegen das Original. Die
   Effizienzvorschläge wurden gemessen, zwei davon sind langsamer und nur
   noch als Lesbarkeitsgewinn geführt.
-- **Belege:** 159 `test_that`-Blöcke mit 2379 `expect_`-Aufrufen, alle
+- **Belege:** 163 `test_that`-Blöcke mit 2410 `expect_`-Aufrufen, alle
   bestanden. Ein grüner Fehlertest heißt: Der Fehler besteht in sicr
   1.1.1.
 
@@ -252,13 +252,13 @@ fester Punktwert.
 
 ![](abbildungen/testmatrix-1.png)<!-- -->
 
-Von den 159 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
+Von den 163 `test_that`-Blöcken stehen 62 in `befunde/` (Fehler- und
 Korrekturbelege; C-F05 vereint beide in einem Block), 20 in
 `tests/verbesserungen/` (14 Gleichheitstests sowie sechs Kombinations-
-und Validierungstests) und 77 in `tests/methode/`; sie enthalten
-zusammen 2379 `expect_`-Aufrufe (148 + 82 + 60 + 51 + 133 + 130 + 163 +
-338 + 382 + 402 + 132 + 12 + 9 + 15 + 156 + 166); alle sind grün. Die
-Both-ways-Prüfung hat alle 30 Fehler gegen Original, Korrektur und
+und Validierungstests) und 81 in `tests/methode/`; sie enthalten
+zusammen 2410 `expect_`-Aufrufe (148 + 82 + 60 + 51 + 133 + 130 + 163 +
+338 + 382 + 402 + 132 + 12 + 9 + 15 + 156 + 166 + 31); alle sind grün.
+Die Both-ways-Prüfung hat alle 30 Fehler gegen Original, Korrektur und
 Mutant geprüft (Original grün, Korrektur rot, Mutant rot). Die
 Nachprüfung wiederholte das mit eigenen Mutanten für eine Stichprobe von
 10 Befunden (10/10 ok) und prüfte zusätzlich alle 12 Verbesserungen mit
@@ -503,4 +503,5 @@ installiert die R-Pakete beim Bau aus dem Paketstand, den das
 Basis-Image `rocker/r-ver:4.4.2` bereitstellt; die Paketversionen sind
 nicht zusätzlich im Dockerfile gepinnt. Die GitHub-Action
 [`r-tests.yml`](../.github/workflows/r-tests.yml) führt Tests,
-Wächterprüfungen und das Rendern bei jedem Push aus.
+Wächterprüfungen, das Rendern und die Node-Tests der Methodenseite bei
+jedem Push aus.

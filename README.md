@@ -31,11 +31,12 @@ Reproduktionsbefehle, Kennungen und Lizenzhinweise.
 | Befunde | 30 belegt: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
 | Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
 | Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Absicherung | 159 `test_that`-Blöcke mit 2379 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
+| Absicherung | 163 `test_that`-Blöcke mit 2410 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render- und Wächterprüfungen |
 | Methode | M1–M6 und Validierung als optionale Hülle um sicr 1.1.1; paperkonforme Defaults, bestätigte Owner-Entscheidungen und zurückgestellte Realdaten-Kalibrierung |
 
 **→ [Vollständiger Prüfbericht](bericht/bericht.md)** ·
 **[Präsentation (HTML, offline nutzbar)](artefakt/sicr_methode.html)** ·
+**[Interaktiver Rechner (GitHub Pages)](https://56eli.github.io/aktuar2/)** ·
 **[Befunde für den Paketautor (Handoff)](gegenpruefung/upstream.md)**
 
 <a id="stufe-1-methode"></a>
@@ -135,6 +136,22 @@ Für die Diagnosen M3–M6 und M8 stehen eigene Skripte bereit: `skripte/methode
 [Anhang](#reproduzieren). Die Both-ways-Rohdaten wertet
 `gegenpruefung/skripte/both_ways_auswerten.R` in reinem R aus.
 
+### Interaktive Methodenseite (GitHub Pages)
+
+Für eigene Eingabewerte im Browser gibt es die statische, selbstenthaltene Seite
+[`docs/index.html`](docs/index.html) (veröffentlicht unter
+https://56eli.github.io/aktuar2/). Sie rechnet eine vereinfachte, illustrative
+Erwartungskette für Ultimate, Best Estimate und Rückversicherung sowie eine geseedete
+Monte-Carlo-Schicht mit Mittelwert, Quantilen, VaR, TVaR und
+Unterdeckungswahrscheinlichkeit für brutto, zediert und netto. Damit greift sie die
+Ideen von M1 (Verteilung und Risikomaße), M5 (Renten-/Sterblichkeitsdauer) und M6
+(Poisson-Schadenzahl) auf. Sie ist **kein Ersatz für `sicr` 1.1.1 oder die R-Hülle** in
+diesem Repository: Dreiecke, Pools, Reserveklassen, IBNR-Modell, Backtesting, Bootstrap
+und Szenario-Ensemble werden nicht nachgebildet. Annahmen, Formeln, Abgrenzung und
+dokumentierte Rechenbeispiele stehen in [`docs/README.md`](docs/README.md); die Tests
+laufen mit `node --test tests/site/methode.test.cjs` und
+`Rscript skripte/einzeltest.R tests/methode/test-Seite.R`.
+
 <a id="stufe-2-audits-und-befunde"></a>
 ## Stufe 2: Audits und Befunde
 
@@ -206,10 +223,10 @@ illustrieren den Mechanismus.
   prüft wo vorhanden zusätzlich die Korrektur. Die Both-ways-Prüfung hat alle 30 Fehler gegen
   Original, Korrektur und Mutant geprüft (30/30), die Nachprüfung wiederholte das mit eigenen
   Mutanten für 10 der 30 Fehler (10/10) und prüfte alle 12 Verbesserungen mit einem falschen
-  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 159 `test_that`-Blöcke mit 2379
+  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 163 `test_that`-Blöcke mit 2410
   Erwartungen, alle grün; die GitHub-Action
-  [`r-tests.yml`](.github/workflows/r-tests.yml) führt Tests, Wächterprüfungen und das
-  Rendern bei jedem Push aus.
+  [`r-tests.yml`](.github/workflows/r-tests.yml) führt Tests, Wächterprüfungen, das
+  Rendern und die Node-Tests der Methodenseite bei jedem Push aus.
 - **Grenzen:** Die Befunde gelten für sicr 1.1.1 (Commit `c0ad2ad`); neuere Versionen wurden
   nicht geprüft. Die Fehlertests nutzen kleine konstruierte Eingaben; die Wirkung auf eine
   echte Reserve ist nur für einige schwere Befunde auf den Beispieldaten beziffert. Die
@@ -347,7 +364,7 @@ bleiben ohne Default-Änderung zurückgestellt. Die Both-ways-Auswertung erfolgt
 [#46](https://github.com/56eli/aktuar2/pull/46) kanonisch in R
 (`gegenpruefung/skripte/both_ways_auswerten.R`) und reproduziert `gegenpruefung/both_ways.csv`
 byte-identisch. Die Testsuite wuchs damit von 76 Blöcken/200 Erwartungen am Anfang auf
-159 Blöcke/2379 Erwartungen.
+163 Blöcke/2410 Erwartungen.
 
 ### Vollständige Änderungsliste seit PR #3
 
@@ -429,9 +446,11 @@ Belege im Repository (weitere Dateien, Ergebnisse und Tests stehen im jeweiligen
 
 Die Kalibrierung auf Realbeständen bleibt die Vorlage für künftige Bestände; die
 Realdaten-Kalibrierung selbst bleibt zurückgestellt, bis der Owner geeignete reale Bestände
-liefert oder ein passender lizenzkompatibler Bestand vorliegt. Die als weiterer Schritt
-geplante statische GitHub-Pages-Seite ist noch nicht Teil dieses Repositories; ein Link
-folgt erst, wenn die Seite existiert.
+liefert oder ein passender lizenzkompatibler Bestand vorliegt. Die statische
+GitHub-Pages-Seite liegt unter [`docs/index.html`](docs/index.html) und ist unter
+https://56eli.github.io/aktuar2/ vorgesehen; die Aktivierung von GitHub Pages im Repository
+bestätigt der Owner nach dem Merge. Annahmen, Abgrenzung zu `sicr`/R und Rechenbeispiele
+stehen in [`docs/README.md`](docs/README.md).
 
 <a id="anhang-aufbau-reproduktion-und-hinweise"></a>
 ## Anhang: Aufbau, Reproduktion und Hinweise
@@ -442,6 +461,7 @@ folgt erst, wenn die Seite existiert.
 |---|---|
 | [`bericht/bericht.md`](bericht/bericht.md) | Konsolidierter Prüfbericht mit Grafiken, gerendert aus `bericht.Rmd` |
 | [`artefakt/sicr_methode.html`](artefakt/sicr_methode.html) | Selbstenthaltene HTML-Präsentation: Methode, Befunde, Wirkung, Empfehlungen |
+| [`docs/`](docs/index.html) | Statische, selbstenthaltene GitHub-Pages-Seite mit interaktivem, vereinfachtem Rechenmodell (M1-/M5-/M6-Motive); Annahmen und Beispiele in [`docs/README.md`](docs/README.md) |
 | [`analyse/`](analyse/) | Sechs Gruppenanalysen A–F mit je einem Abschnitt pro Funktion, die [Paperabgleich-Matrix](analyse/paper_abgleich.md) und die [Empfehlungen zur Methode](analyse/empfehlungen_methode.md) |
 | [`befunde/`](befunde/) | `test-<ID>.R`: ein Test je Fehler; grün heißt, der Fehler besteht in sicr 1.1.1 |
 | [`verbesserungen/`](verbesserungen/) | `<ID>.R`: Korrekturen und Verbesserungen als Funktionen `<name>_v()`; gemeinsame Fassung je Funktion, Laden über `laden.R`, Übersicht in [`README.md`](verbesserungen/README.md) |
@@ -513,5 +533,5 @@ werden mit `Rscript gegenpruefung/skripte/both_ways_auswerten.R` zu
 - Lizenz: [GPL-3](LICENSE) wie sicr, weil Korrekturen und Verbesserungen aus dessen Code
   abgeleitet sind.
 - Die GitHub-Action [`r-tests.yml`](.github/workflows/r-tests.yml) führt Tests,
-  Wächterprüfungen und das Rendern bei jedem Push aus; das Docker-Image nutzt R 4.4.2 und
-  sicr 1.1.1 (Commit `c0ad2ad`).
+  Wächterprüfungen, das Rendern und die Node-Tests der Methodenseite bei jedem Push aus; das
+  Docker-Image nutzt R 4.4.2 und sicr 1.1.1 (Commit `c0ad2ad`).

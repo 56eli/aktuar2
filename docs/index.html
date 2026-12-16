@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <title>Stochastische Einzelschadenreservierung – interaktiver Rechner (illustrativ)</title>
+   <meta name="description" content="Selbstenthaltene, illustrierte clientseitige Umsetzung der verbesserten Methode zur stochastischen Einzelschadenreservierung mit eigenen Eingabewerten.">
+   <link rel="stylesheet" href="style.css">
+</head>
+<body>
+   <a class="skip-link" href="#rechner">Zum Rechner springen</a>
+   <header class="seite-kopf">
+      <div class="container">
+         <p class="kicker">aktuar2 · Begleitseite zur verbesserten Methode (Milestone 5)</p>
+         <h1>Stochastische Einzelschadenreservierung: interaktiver Rechner</h1>
+         <p class="lead">
+            Diese Seite macht die <strong>verbesserte Methode</strong> clientseitig mit eigenen
+            Eingabewerten nutzbar: eine deterministische Erwartungskette für Best Estimate,
+            Reserve und Rückversicherung sowie eine geseedete Monte-Carlo-Schicht mit
+            Risikomaßen (Mittelwert, Quantile, VaR, TVaR, Unterdeckungswahrscheinlichkeit).
+         </p>
+         <div class="grenze" role="note">
+            <strong>Abgrenzung:</strong> Das Rechenmodell auf dieser Seite ist eine
+            <strong>vereinfachte, illustrative Umsetzung</strong> der Methodenideen (insbesondere
+            M1, Teile von M5/M6 sowie die Korrekturthemen zu Rückversicherung/Indexierung). Es ist
+            <strong>kein Ersatz für <code>sicr</code> 1.1.1 oder die R-Hülle</strong> im Repository
+            und keine 1:1-Umsetzung der Paperkette mit Dreiecken, Pools, Reserveklassen, IBNR-Modell,
+            Altersverschiebung, Backtesting oder Bootstrap. Es werden keine Realbestände verwendet;
+            alle Ergebnisse sind nur für eigene Erkundungen und Sensitivitäten gedacht.
+         </div>
+         <p class="links">
+            <a href="https://github.com/56eli/aktuar2/blob/main/README.md">README (drei Stufen)</a> ·
+            <a href="https://github.com/56eli/aktuar2/blob/main/methode/README.md">Methoden-Bausteine M1–M8</a> ·
+            <a href="https://github.com/56eli/aktuar2/blob/main/analyse/empfehlungen_methode.md">Empfehlungen zur Methode</a> ·
+            <a href="https://github.com/56eli/aktuar2/blob/main/bericht/bericht.md">Prüfbericht sicr 1.1.1</a> ·
+            <a href="https://github.com/56eli/aktuar2/blob/main/docs/README.md">Annahmen und Rechenbeispiele dieser Seite</a>
+         </p>
+      </div>
+   </header>
+
+   <main class="container hauptbereich">
+      <section id="rechner" class="rechner" aria-labelledby="rechner-titel">
+         <h2 id="rechner-titel">Eigene Eingabewerte</h2>
+         <form id="modell-formular" novalidate>
+            <div class="presets" aria-label="Beispielkonfigurationen">
+               <span class="presets-label">Beispiele laden:</span>
+               <button type="button" class="preset-knopf" data-preset="basis">Basisbeispiel</button>
+               <button type="button" class="preset-knopf" data-preset="xlStress">XL-Stress (500 Tsd.)</button>
+               <button type="button" class="preset-knopf" data-preset="langlebigkeit">Renten &amp; Langlebigkeit</button>
+               <button type="button" class="preset-knopf" data-preset="duenn">Dünner Bestand</button>
+            </div>
+
+            <div class="formular-raster">
+               <fieldset>
+                  <legend>Bestand und Schadenhöhe</legend>
+                  <label for="jahre">Anfalljahre <span class="hinweis">(Bewertung am Ende des letzten Jahres)</span>
+                     <input id="jahre" name="jahre" type="number" min="1" max="50" step="1" inputmode="numeric">
+                  </label>
+                  <label for="schaedenProJahr">Erwartete Schäden pro Anfalljahr
+                     <input id="schaedenProJahr" name="schaedenProJahr" type="number" min="0.01" max="500" step="0.01" inputmode="decimal">
+                  </label>
+                  <label for="mittlereSchadenhoehe">Mittlere Schadenhöhe im ersten Anfalljahr (€)
+                     <input id="mittlereSchadenhoehe" name="mittlereSchadenhoehe" type="number" min="1" step="100" inputmode="decimal">
+                  </label>
+                  <label for="schadenCv">Schadenstreuung (Variationskoeffizient CV)
+                     <span class="hinweis">Gamma-Form = 1 / CV²</span>
+                     <input id="schadenCv" name="schadenCv" type="number" min="0.01" max="5" step="0.05" inputmode="decimal">
+                  </label>
+                  <label for="indexierung">Indexierung p. a. (Anteil, z. B. 0,02)
+                     <input id="indexierung" name="indexierung" type="number" min="-0.5" max="0.5" step="0.005" inputmode="decimal">
+                  </label>
+                  <label for="grossschadenSchwelle">Großschadenschwelle G (€)
+                     <input id="grossschadenSchwelle" name="grossschadenSchwelle" type="number" min="1" step="1000" inputmode="decimal">
+                  </label>
+               </fieldset>
+
+               <fieldset>
+                  <legend>Abwicklung und Nachlauf</legend>
+                  <label for="abwicklungsFaktor">Abwicklungsfaktor a
+                     <span class="hinweis">Anteil des offenen Betrags je Jahr bis M</span>
+                     <input id="abwicklungsFaktor" name="abwicklungsFaktor" type="number" min="0.01" max="1" step="0.01" inputmode="decimal">
+                  </label>
+                  <label for="startOfTail">Start des Nachlaufs (M + 1)
+                     <input id="startOfTail" name="startOfTail" type="number" min="2" max="250" step="1" inputmode="numeric">
+                  </label>
+                  <label for="endOfTail">Ende des Nachlaufs T
+                     <input id="endOfTail" name="endOfTail" type="number" min="2" max="250" step="1" inputmode="numeric">
+                  </label>
+                  <label for="tailFaktor">Tail-Faktor t
+                     <span class="hinweis">1,0 = unveränderte lineare Fortschreibung ab M</span>
+                     <input id="tailFaktor" name="tailFaktor" type="number" min="0.01" max="10" step="0.01" inputmode="decimal">
+                  </label>
+               </fieldset>
+
+               <fieldset>
+                  <legend>Renten und Sterblichkeit</legend>
+                  <label for="rentenAnteil">Rentenanteil am Schadenaufwand (0 bis 1)
+                     <input id="rentenAnteil" name="rentenAnteil" type="number" min="0" max="1" step="0.01" inputmode="decimal">
+                  </label>
+                  <label for="sterblichkeit">Jährliche Sterblichkeit q (0 bis 1)
+                     <span class="hinweis">steuert die Auszahlungsdauer der Rente</span>
+                     <input id="sterblichkeit" name="sterblichkeit" type="number" min="0.0001" max="1" step="0.005" inputmode="decimal">
+                  </label>
+               </fieldset>
+
+               <fieldset>
+                  <legend>Rückversicherung</legend>
+                  <label for="quote">Quotenanteil q (0 bis 1)
+                     <input id="quote" name="quote" type="number" min="0" max="1" step="0.01" inputmode="decimal">
+                  </label>
+                  <label for="xlPrioritaet">XL-Priorität P (€)
+                     <input id="xlPrioritaet" name="xlPrioritaet" type="number" min="0" step="10000" inputmode="decimal">
+                  </label>
+                  <label for="xlLimit">XL-Limit L (€)
+                     <input id="xlLimit" name="xlLimit" type="number" min="0" step="10000" inputmode="decimal">
+                  </label>
+                  <p class="feldhinweis">Vereinfachte Vertragslogik: Quote zuerst auf brutto, XL danach auf den verbleibenden Anteil ab Priorität P, gedeckelt durch L und nur für Großschäden ab G.</p>
+               </fieldset>
+
+               <fieldset>
+                  <legend>Simulation und Auswertung</legend>
+                  <label for="simulationen">Simulationen (n)
+                     <input id="simulationen" name="simulationen" type="number" min="1" max="100000" step="1" inputmode="numeric">
+                  </label>
+                  <label for="seed">Seed
+                     <input id="seed" name="seed" type="number" min="0" max="4294967295" step="1" inputmode="numeric">
+                  </label>
+                  <label for="niveau">Risikoniveau für VaR/TVaR (z. B. 0,95)
+                     <input id="niveau" name="niveau" type="number" min="0.01" max="0.99" step="0.01" inputmode="decimal">
+                  </label>
+                  <label class="checkbox-zeile" for="schadenzahlStochastisch">
+                     <input id="schadenzahlStochastisch" name="schadenzahlStochastisch" type="checkbox">
+                     <span>M6-Motiv: Schadenzahl je Jahr stochastisch (Poisson) statt fest</span>
+                  </label>
+               </fieldset>
+            </div>
+
+            <div class="aktionen">
+               <button type="submit" class="primaer">Berechnen</button>
+               <span class="klein">Gleiche Eingaben und gleicher Seed liefern exakt dieselben Ergebnisse. Es wird nichts an einen Server gesendet.</span>
+            </div>
+            <div id="fehler" class="fehler" role="alert" tabindex="-1" hidden></div>
+         </form>
+      </section>
+
+      <section id="ergebnisse" class="ergebnisse" aria-labelledby="ergebnisse-titel" aria-live="polite">
+         <h2 id="ergebnisse-titel">Ergebnisse</h2>
+         <p id="preset-info" class="preset-info"></p>
+         <div id="hinweise"></div>
+
+         <div class="karten" id="karten"></div>
+
+         <h3>Risikomaße der zukünftigen Reserve (Prozessverteilung)</h3>
+         <p class="erlaeuterung">
+            Die Reserve ist die Summe der zukünftigen Zahlungen am Bewertungsstichtag (Ende des letzten
+            Anfalljahres). Der deterministische Best Estimate ist der Erwartungswert des vereinfachten
+            Modells (inklusive analytischer Gamma-XL-Erwartung); die Monte-Carlo-Schicht zeigt zusätzlich
+            Streuung, Quantile und Tail-Risiken. Die Unterdeckungswahrscheinlichkeit ist
+            P(Simulationswert &gt; deterministischer Best Estimate) je Sicht.
+         </p>
+         <div class="tabelle-rahmen">
+            <table id="risiko-tabelle">
+               <caption>Risikomaße je Sicht (brutto, zediert, netto)</caption>
+               <thead></thead>
+               <tbody></tbody>
+            </table>
+         </div>
+
+         <h3>Quantile der Prozessverteilung</h3>
+         <div class="tabelle-rahmen">
+            <table id="quantil-tabelle">
+               <caption>Empirische Quantile (Typ 7, wie in risk_measures() in M1.R)</caption>
+               <thead></thead>
+               <tbody></tbody>
+            </table>
+         </div>
+
+         <h3>Deterministische Erwartungskette je Anfalljahr</h3>
+         <p class="erlaeuterung">
+            Punktschätzer je Anfalljahr: erwarteter Schadenaufwand (Ultimate), bereits bezahlter Anteil und
+            zukünftige Reserve brutto/zediert/netto. Das Alter eines Jahrgangs ist am Bewertungsstichtag
+            <code>Anzahl Anfalljahre − Index + 1</code>.
+         </p>
+         <div class="tabelle-rahmen">
+            <table id="jahr-tabelle">
+               <caption>Erwartungskette je Anfalljahr (EUR)</caption>
+               <thead></thead>
+               <tbody></tbody>
+            </table>
+         </div>
+
+         <h3>Deterministische Sensitivitäten</h3>
+         <p class="erlaeuterung">Wirkung einzelner Annahmen auf die erwartete zukünftige Reserve (Punktschätzer).</p>
+         <div class="tabelle-rahmen">
+            <table id="sensitivitaet-tabelle">
+               <caption>Sensitivität der Erwartungskette</caption>
+               <thead></thead>
+               <tbody></tbody>
+            </table>
+         </div>
+      </section>
+
+      <section id="methode" class="methode" aria-labelledby="methode-titel">
+         <h2 id="methode-titel">Methode, Formeln und Annahmen</h2>
+         <p>
+            Die Seite folgt den Ideen der verbesserten Methode aus
+            <a href="https://github.com/56eli/aktuar2/blob/main/methode/README.md"><code>methode/README.md</code></a>
+            und den Empfehlungen in
+            <a href="https://github.com/56eli/aktuar2/blob/main/analyse/empfehlungen_methode.md"><code>analyse/empfehlungen_methode.md</code></a>.
+            Sie ist bewusst als transparentes, kleines Modell gebaut, damit jede Zahl nachvollziehbar bleibt.
+         </p>
+
+         <h3>Rechenkette</h3>
+         <ol class="schritte">
+            <li>
+               <strong>Bestand und Indexierung.</strong> Für Anfalljahr <code>y = 0 … Y−1</code> gilt die
+               mittlere Schadenhöhe <code>μ<sub>y</sub> = μ<sub>0</sub> · (1 + i)<sup>y</sup></code>.
+               Die Schadenzahl je Jahr ist im M6-Motiv Poisson-verteilt mit Mittel <code>λ</code>
+               (Schäden pro Jahr) oder als Vergleichsfall fest <code>round(λ)</code>. Die Schadenhöhe folgt
+               einer Gamma-Verteilung mit Mittel <code>μ<sub>y</sub></code> und Form
+               <code>k = 1 / CV²</code> (Skala <code>μ<sub>y</sub> / k</code>); das erzeugt die
+               rechtsschiefe Streuung der Einzelschäden.
+            </li>
+            <li>
+               <strong>Großschäden und Rückversicherung.</strong> Ein Schaden mit realisiertem
+               Ultimate <code>X &gt;= G</code> ist ein Großschaden. Die Quote <code>q</code> zediert
+               <code>q · X</code>; auf den verbleibenden Anteil wird XL ab Priorität <code>P</code> bis
+               höchstens Limit <code>L</code> gedeckt:
+               <code>XL = min(L, max(0, (1 − q)·X − P))</code> für <code>X &gt;= G</code>, sonst 0.
+               Damit gilt stets <code>brutto = zediert + netto</code> und <code>0 &lt;= zediert &lt;= brutto</code>.
+               Die deterministische Erwartung des nichtlinearen XL-Anteils wird für die Gamma-Verteilung
+               analytisch über die regularisierte unvollständige Gamma-Funktion berechnet; die
+               Monte-Carlo-Schicht zieht den Vertrag je Schaden. Warnt der Hinweis bei
+               <code>G &gt; P</code>, ist das analog zur Prüfung <code>G</code> gegen RV-Priorität in
+               <code>methode/Validierung.R</code> zu lesen.
+            </li>
+            <li>
+               <strong>Abwicklung und linearer Nachlauf.</strong> Mit <code>M = Start des Nachlaufs − 1</code>
+               und <code>T = Ende des Nachlaufs</code> wird der Anteil <code>(1 − a)<sup>M</sup></code>
+               nach <code>M</code> Jahren linear über die Jahre <code>M+1 … T</code> verteilt; der
+               Tail-Faktor <code>t</code> multipliziert diesen Nachlauf. Vor <code>M</code> sinkt der offene
+               Anteil je Jahr um Faktor <code>a</code> (Zahlungsgewichte <code>a·(1−a)<sup>d−1</sup></code>
+               für Abwicklungsjahr <code>d</code>). Der Ultimate-Ladefaktor ist
+               <code>1 + (t − 1)·(1−a)<sup>M</sup></code>; <code>t = 1</code> entspricht der unveränderten
+               linearen Paper-Fortschreibung.
+            </li>
+            <li>
+               <strong>Renten und Sterblichkeit.</strong> Ein Anteil <code>rentenAnteil</code> des Ultimates
+               wird als nominale Rente über höchstens <code>T</code> Jahre gezahlt. Die erwartete
+               Zahlungsdauer ist <code>D<sub>q</sub> = Σ<sub>k=0</sub><sup>T−1</sup> (1−q)<sup>k</sup></code>;
+               die Jahresrente ist so normiert, dass der Erwartungswert der Rentensumme dem Rentenanteil des
+               Ultimates entspricht. Je Rente wird die Zahl der Zahlungen als abgeschnittene geometrische
+               Zufallsgröße mit Sterblichkeit <code>q</code> gezogen. Ohne Diskontierung ändert die
+               Sterblichkeit den Erwartungswert der nominalen Gesamtsumme nicht, wohl aber die Laufzeit und
+               damit die zukünftige Reserve am Bewertungsstichtag sowie deren Streuung.
+            </li>
+            <li>
+               <strong>Bewertungsstichtag und Risikomaße.</strong> Bewertet wird am Ende des letzten
+               Anfalljahres; ein Jahrgang <code>y</code> hat das Alter <code>Y − y</code>. Die Reserve ist die
+               Summe der zukünftigen Zahlungen (nach dem jeweiligen Alter). Aus den <code>n</code>
+               Simulationen werden für brutto, zediert und netto Mittelwert, Standardabweichung,
+               Monte-Carlo-Standardfehler des Mittels, empirische Quantile (Typ 7), VaR als Quantil auf
+               dem gewählten Niveau, TVaR als Mittel aller Werte <code>&gt;= VaR</code> und die
+               Unterdeckungswahrscheinlichkeit <code>P(Reserve &gt; Best Estimate)</code> berechnet.
+            </li>
+         </ol>
+
+         <h3>Bewusste Grenzen gegenüber sicr/R</h3>
+         <ul class="grenzen-liste">
+            <li>Keine Dreiecke, Pools, Reserveklassen, Ausreißergrenzen, additive IBNR-Schätzung oder
+               Spätgroßschadenzahlen; keine Schadenhistorie und kein Backtesting (M3), keine
+               Parameter-Bootstrap-/Szenario-Komponente (M1b) und keine kombinierte Unsicherheitsaussage.</li>
+            <li>Keine Altersverschiebung, Generationstafel, Renten-Nachlaufvarianten oder Diskontierung;
+               nur ein vereinfachter Nachlauf und eine einfache Renten-/Sterblichkeitslogik (Motiv aus M5).</li>
+            <li>Rückversicherung ist ein transparentes Ein-Schaden-Modell (Quote zuerst, XL auf den
+               Rest, Großschäden ab G). AAD/AAL, Indexklauseln, Aggregationskorrekturen wie E-F01 für
+               IBNR-Zeilen und weitere RV-Konstrukte werden nicht nachgebildet.</li>
+            <li>Die deterministische Kette ist ein Erwartungswert-Punktschätzer des vereinfachten Modells;
+               die Simulation ist eine Prozessverteilung bei festen Parametern, keine Kalibrierung auf
+               Realdaten. Die echten R-Umsetzungen und Messungen stehen in
+               <a href="https://github.com/56eli/aktuar2/blob/main/methode/README.md"><code>methode/README.md</code></a>
+               und im <a href="https://github.com/56eli/aktuar2/blob/main/bericht/bericht.md">Prüfbericht</a>.</li>
+         </ul>
+
+         <h3>Quellen im Repository</h3>
+         <ul>
+            <li><a href="https://github.com/56eli/aktuar2/blob/main/README.md">README</a> – Überblick in drei Stufen</li>
+            <li><a href="https://github.com/56eli/aktuar2/blob/main/methode/M1.R"><code>methode/M1.R</code></a> – Risikomaße, Quantile/VaR/TVaR, Unterdeckung und Monte-Carlo-Fehler</li>
+            <li><a href="https://github.com/56eli/aktuar2/blob/main/methode/M1b.R"><code>methode/M1b.R</code></a> – getrennte Unsicherheitskomponenten (Bootstrap, Szenarien)</li>
+            <li><a href="https://github.com/56eli/aktuar2/blob/main/methode/M3.R"><code>methode/M3.R</code></a>, <a href="https://github.com/56eli/aktuar2/blob/main/methode/M5.R"><code>methode/M5.R</code></a>, <a href="https://github.com/56eli/aktuar2/blob/main/methode/M6.R"><code>methode/M6.R</code></a> – Backtesting, Nachlauf/Sterblichkeit, stochastische Zählschicht</li>
+            <li><a href="https://github.com/56eli/aktuar2/blob/main/docs/README.md"><code>docs/README.md</code></a> – Annahmen, Presets und dokumentierte Rechenbeispiele dieser Seite</li>
+         </ul>
+      </section>
+   </main>
+
+   <footer class="seite-fuss">
+      <div class="container">
+         <p>aktuar2 · statische, selbstenthaltene Seite ohne externe Ressourcen und ohne Netzwerkzugriffe · Lizenz GPL-3 wie das Repository.</p>
+      </div>
+   </footer>
+
+   <script src="methode.js"></script>
+   <script src="app.js"></script>
+</body>
+</html>
