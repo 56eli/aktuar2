@@ -34,7 +34,9 @@ optionale Default-Varianten und der Alt-Schäden-Einschluss sind nicht aktiviert
 Reale Bestände für die Kalibrierung sind zurückgestellt, nachdem die Prüfung frei
 verfügbarer Abwicklungsdreiecks-Datensätze kein passendes `sicr`-fähiges Schema ergab
 ([`Realdaten.md`](Realdaten.md)); die Diagnosen bleiben mit
-`data_origin = "example"`/`"synthetic"` illustrativ.
+`data_origin = "example"`/`"synthetic"` illustrativ. Welche Felder und Schemata ein realer
+Bestand für `data_origin = "real"` mitbringen muss, steht in der
+[`Datenanforderungs-Checkliste`](Realdaten_Anforderung.md).
 
 ## Standardlauf: M1 + M2 (und optionaler M3/M5-Backtest) in einem Aufruf
 
