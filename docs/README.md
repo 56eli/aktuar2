@@ -26,10 +26,18 @@ für `sicr` 1.1.1 oder die R-Hülle** in [`methode/`](../methode/README.md) und 
 - reale Bestände; alle Werte sind Illustration und nicht auf Realdaten kalibriert.
 
 Ergänzend zum öffentlichen Rechner: Der geschützte Dienst
-[https://tanjaki.duckdns.org/sicr/](https://tanjaki.duckdns.org/sicr/) (HTTP Basic Auth,
-Zugang beim Betreiber) führt die unveränderte vendored `sicr`-1.1.1-Pipeline per webR/R im
-Browser aus, einschließlich Parametern, CSV-Uploads und optionalem Realdaten-Empfänger. Er ist
-getrennt von dieser statischen Seite und der R-Hülle in `methode/`. Im `/sicr`-Testdienst wurde
+[https://tanjaki.duckdns.org/sicr/](https://tanjaki.duckdns.org/sicr/) (HTTP Basic Auth
+mit per-IP-Login-Bremse, Zugang beim Betreiber) führt die unveränderte vendored
+`sicr`-1.1.1-Pipeline per webR/R im Browser aus, einschließlich Parametern, CSV-Uploads
+(Trennzeichen `,`/`;`/Tab; Semikolon bindet Dezimalkomma, Komma/Tab Dezimalpunkt,
+abweichende Werte werden abgelehnt; höchstens 25 MiB je Datei), CSV-Exporten für Ergebnis,
+Methodendiagnose und Backtest (deutsches Excel-Format) sowie optionaler browser-adaptierter
+Methodendiagnose (M1/M1b) und Backtest/Zählschicht (M3/M5/M6; illustrativ, nicht kalibriert,
+keine Default-Änderung, getrennte Komponenten ohne Gesamtzahl). Realdaten-Uploads nimmt ein
+separater Empfänger hinter demselben Gate an (1 GiB Gesamtvolumen, 1-GiB-Freispeichergrenze,
+Aufbewahrung bis zur Löschung durch den Betreiber, kein Backup); Rechen-Eingaben und
+CSV-Uploads bleiben im Browser. Er ist getrennt von dieser statischen Seite und der R-Hülle
+in `methode/`. Im `/sicr`-Testdienst wurde
 der öffentliche CASdatasets-Feuerbestand `freclaimset3fire9207` (französische kommerzielle
 Schäden 1992–2007) mit deutschen Proxy-Indizes/-Exposure und deaktivierten Renten/RV getestet;
 auf ihm liegt ein reproduzierbarer FR/Proxy-only-Kalibrierungslauf für M3–M6 vor. Grenzen,

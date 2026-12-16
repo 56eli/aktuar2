@@ -28,10 +28,15 @@
             Altersverschiebung, Backtesting oder Bootstrap. Es werden keine Realbestände verwendet;
             alle Ergebnisse sind nur für eigene Erkundungen und Sensitivitäten gedacht.
             <br><br>
-            Den vollständigen <code>sicr</code>-1.1.1-Lauf im Browser (webR/R, mit Parametern und
-            CSV-Uploads) bietet der geschützte Dienst
+            Den vollständigen <code>sicr</code>-1.1.1-Lauf im Browser (webR/R, mit Parametern,
+            CSV-Uploads und -Exporten für Ergebnis, Methodendiagnose und Backtest sowie optionaler
+            browser-adaptierter Methodendiagnose (M1/M1b) und Backtest/Zählschicht (M3/M5/M6);
+            illustrativ und nicht kalibriert) bietet der geschützte Dienst
             <a href="https://tanjaki.duckdns.org/sicr/">https://tanjaki.duckdns.org/sicr/</a>
-            (HTTP Basic Auth, Zugang beim Betreiber). Dort wurde auch ein öffentlicher
+            (HTTP Basic Auth mit per-IP-Login-Bremse, Zugang beim Betreiber). Ein separater
+            Empfänger nimmt dort optional Realdaten-Uploads an (1 GiB Gesamtvolumen, Aufbewahrung
+            bis zur Löschung durch den Betreiber); Rechen-Eingaben und CSV-Uploads bleiben im
+            Browser. Dort wurde auch ein öffentlicher
             CASdatasets-Feuerbestand (französische kommerzielle Schäden, Testbestand
             <code>freclaimset3fire9207</code>) mit Proxy-Indizes und ohne Renten/Rückversicherung
             getestet und für M3–M6 als FR/Proxy-only kalibriert; Grenzen und Status stehen im
