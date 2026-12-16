@@ -750,6 +750,14 @@ test_that("M4: adaptive_pool_threshold() und adaptive Poolschwellen sind optiona
    expect_true(is.data.frame(fit_i$ibnr_scale))
    expect_equal(fit_i$ibnr_scale$dev_year, 2:6)
    expect_true(all(fit_i$ibnr_scale$scale_factor > 0))
+   # Bei innerem Schrumpfungsgewicht mischt jeder IBNR-Pool eigene und
+   # geliehene Schäden (20 Einträge); ohne Donor-Leihe blieben nur `own`.
+   expect_equal(fit_i$ibnr_scale$n_mix, rep(20L, 5L))
+   expect_true(all(fit_i$ibnr_scale$shrinkage_weight > 0 &
+                      fit_i$ibnr_scale$shrinkage_weight < 1))
+   expect_equal(fit_i$ibnr_scale$donor_n, rep(6L, 5L))
+   expect_equal(vapply(fit_i$ibnr_pools, length, integer(1)), rep(20L, 5L))
+   expect_true(all(1:6 %in% fit_i$ibnr_pools[[1L]]))
    expect_null(fit_i$pools)
    ib_fit <- fit_i$cells[fit_i$cells$pool_type == "ibnr", , drop = FALSE]
    expect_equal(nrow(ib_fit), 5L)

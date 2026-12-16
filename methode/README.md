@@ -1008,7 +1008,7 @@ Within-Streuung; Zellen mit positiven Zahlungen):
 | `full` | Nachlauf alle Klassen | 6 / 6 | 9,57 | 0,72 | 1,55 |
 | `full` | IBNR alle Abwicklungsjahre | 33 / 15 | 12,09 | 0,20 | 1,07 |
 
-Streuung und Schrumpfung der Zellen: im `minimal`-Beispiel sind nur 31 von 129 Zellen informativ
+Streuung und Schrumpfung der informativen Zellen: im `minimal`-Beispiel sind nur 31 von 129 Zellen informativ
 (Median Schrumpfungsgewicht 0, Spanne 0–0,997; Posterior-SD 0,02–2,05; Skalenfaktor 0,09–104,3,
 sehr extrem wegen Ein-Beobachtungs-Zellen), im `full`-Beispiel 100 von 129 (Median 0,47, Spanne
 0,04–0,99; Posterior-SD 0,08–1,01; Skalenfaktor 0,30–9,41). Im Nachlauf `full` reichen die
