@@ -1,0 +1,101 @@
+library(testthat)
+
+root <- Sys.getenv("AKTUAR_ROOT", "../..")
+readme <- file.path(root, "README.md")
+lies <- function(pfad) {
+   paste(readLines(pfad, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+}
+
+markdown_anker <- function(pfad) {
+   text <- lies(pfad)
+   ids <- regmatches(text, gregexpr("<a[[:space:]]+id=[\"'][^\"']+[\"']", text))[[1L]]
+   ids <- sub("^.*id=[\"']([^\"']+)[\"']$", "\\1", ids)
+   zeilen <- strsplit(text, "\n", fixed = TRUE)[[1L]]
+   ueberschriften <- zeilen[grepl("^#{1,6}[[:space:]]", zeilen)]
+   slugs <- vapply(ueberschriften, function(z) {
+      z <- sub("^#{1,6}[[:space:]]+", "", z)
+      z <- tolower(z)
+      z <- gsub("[`*]", "", z)
+      z <- gsub("[^\\p{L}\\p{N} _-]", "", z, perl = TRUE)
+      z <- gsub(" ", "-", z, fixed = TRUE)
+      unname(z)
+   }, character(1))
+   unique(c(ids, slugs))
+}
+
+test_that("README: drei Stufen und Kernverweise sind vorhanden", {
+   expect_true(file.exists(readme))
+   text <- lies(readme)
+   stufen <- c("## Stufe 1: Methode",
+               "## Stufe 2: Audits und Befunde",
+               "## Stufe 3: Ergänzungen seit PR #3")
+   for (h in stufen) {
+      expect_true(grepl(h, text, fixed = TRUE), info = h)
+   }
+   positionen <- vapply(stufen, function(h) regexpr(h, text, fixed = TRUE)[1L],
+                        integer(1))
+   expect_true(all(positionen > 0L) && all(diff(positionen) > 0L))
+
+   for (begriff in c("sicr", "1.1.1", "c0ad2ad", "GPL-3",
+                     "12 Verbesserungsvorschläge", "0 kritisch", "8 hoch",
+                     "Realdaten_Anforderung.md", "M8_Evidenz.md")) {
+      expect_true(grepl(begriff, text, fixed = TRUE), info = begriff)
+   }
+   for (ziel in c("methode/M1.R", "methode/M1b.R", "methode/M2.R",
+                  "methode/M3.R", "methode/M4.R", "methode/M5.R",
+                  "methode/M6.R", "methode/Standard.R",
+                  "methode/Validierung.R", "methode/E2E.R")) {
+      expect_true(grepl(ziel, text, fixed = TRUE), info = ziel)
+   }
+})
+
+test_that("README: relative Links und Anker sind auflösbar", {
+   text <- lies(readme)
+   ohne_code <- gsub("(?s)```.*?```", "", text, perl = TRUE)
+   treffer <- regmatches(ohne_code,
+                         gregexpr("\\[[^]]*\\]\\(([^)]+)\\)", ohne_code))[[1L]]
+   expect_true(length(treffer) > 50L)
+   ziele <- sub("^\\[[^]]*\\]\\(([^)]+)\\)$", "\\1", treffer)
+   ziele <- gsub("^<|>$", "", ziele)
+   ziele <- unique(ziele[!grepl("^(https?:|mailto:)", ziele)])
+   expect_true(length(ziele) >= 40L)
+
+   for (ziel in ziele) {
+      teile <- strsplit(ziel, "#", fixed = TRUE)[[1L]]
+      pfad <- teile[1L]
+      anker <- if (length(teile) > 1L) paste(teile[-1L], collapse = "#") else ""
+      if (nzchar(pfad)) {
+         ziel_pfad <- if (startsWith(pfad, "/")) pfad else file.path(root, pfad)
+         expect_true(file.exists(ziel_pfad), info = ziel)
+         if (nzchar(anker) && grepl("\\.md$", ziel_pfad)) {
+            expect_true(anker %in% markdown_anker(ziel_pfad), info = ziel)
+         }
+      } else if (nzchar(anker)) {
+         expect_true(anker %in% markdown_anker(readme), info = ziel)
+      }
+   }
+})
+
+test_that("README: Änderungsliste nennt jeden gemergten PR seit #3", {
+   text <- lies(readme)
+   start <- regexpr("### Vollständige Änderungsliste seit PR #3", text,
+                    fixed = TRUE)[1L]
+   ende <- regexpr("### Owner-Entscheidungen und offene Punkte", text,
+                   fixed = TRUE)[1L]
+   abschnitt <- if (start > 0L && ende > start) {
+      substr(text, start, ende - 1L)
+   } else {
+      ""
+   }
+   treffer <- regmatches(
+      abschnitt,
+      gregexpr("https://github\\.com/56eli/aktuar2/pull/[0-9]+", abschnitt)
+   )[[1L]]
+   nummern <- as.integer(sub("^.*/pull/", "", treffer))
+   erwartet <- c(3:11, 13:24, 26:42, 44:46)
+   fehlend <- setdiff(erwartet, nummern)
+   expect_length(fehlend, 0L)
+   for (n in erwartet) {
+      expect_true(n %in% nummern, info = paste("PR", n))
+   }
+})

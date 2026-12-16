@@ -39,10 +39,10 @@ Rscript skripte/tests_ausfuehren.R          # zweimal ausführen
 Rscript skripte/pruefe_guards.R
 ```
 
-Erwartet: 156 `test_that`-Blöcke, 156 bestanden, 0 fehlgeschlagen, 0 Abbruch, 0 übersprungen; die
+Erwartet: 159 `test_that`-Blöcke, 159 bestanden, 0 fehlgeschlagen, 0 Abbruch, 0 übersprungen; die
 Ergebnistabelle ist bei gleichem Inhalt byte-stabil (die Laufzeit steht nur auf der Konsole), beide
 Läufe sind mit `ergebnisse/testergebnisse.csv` identisch. Nachzählen:
-`grep -rhoE "expect_[a-z0-9_]+\(" befunde tests | wc -l` → 2367.
+`grep -rhoE "expect_[a-z0-9_]+\(" befunde tests | wc -l` → 2379.
 
 ## 2. Both-ways: unterscheidet jeder Befundtest?
 
