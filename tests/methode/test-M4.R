@@ -286,6 +286,56 @@ test_that("M4: sicr_pool_stability() entspricht sicr() und nutzt gruppierte Pool
    expect_true(all(attr(gemischt_seite,
                         "pretail_tail_adaptive_thresholds")$tail$threshold <=
                       5L))
+
+   eb_point <- do.call(
+      sicr_pool_stability,
+      c(argumente, list(seed = 8L,
+                        eb_pooling = list(uncertainty = FALSE)))
+   )
+   eb_unc <- do.call(
+      sicr_pool_stability,
+      c(argumente, list(seed = 8L,
+                        eb_pooling = list(uncertainty = TRUE)))
+   )
+   eb_unc2 <- do.call(
+      sicr_pool_stability,
+      c(argumente, list(seed = 8L,
+                        eb_pooling = list(uncertainty = TRUE)))
+   )
+   direkt8 <- do.call(sicr::sicr, c(argumente, list(seed = 8L)))
+   expect_equal(dim(eb_point), dim(direkt8))
+   expect_equal(dimnames(eb_point), dimnames(direkt8))
+   expect_equal(dim(eb_unc), dim(direkt8))
+   expect_equal(eb_unc, eb_unc2)
+   expect_false(isTRUE(all.equal(sum(eb_point[, , "Gross_sum"]),
+                                 sum(direkt8[, , "Gross_sum"]))))
+   expect_false(isTRUE(all.equal(sum(eb_point[, , "Gross_sum"]),
+                                 sum(eb_unc[, , "Gross_sum"]))))
+   expect_true(is.data.frame(attr(eb_point, "eb_pooling_cells")))
+   expect_true(is.data.frame(attr(eb_point, "eb_pooling_groups")))
+   expect_equal(attr(eb_unc, "eb_pooling_metadata")$uncertainty, TRUE)
+   expect_equal(attr(eb_point, "eb_pooling_metadata")$uncertainty, FALSE)
+   expect_equal(attr(eb_unc, "eb_pooling_metadata")$default_changed, FALSE)
+   expect_true(all(c("pretail", "tail", "ibnr") %in%
+                      attr(eb_point, "eb_pooling_cells")$pool_type))
+   expect_true(all(attr(eb_point, "eb_pooling_cells")$posterior_sd_log >= 0,
+                   na.rm = TRUE))
+   expect_error(do.call(sicr_pool_stability,
+                        c(argumente, list(seed = 1L, eb_pooling = TRUE,
+                                          min_pool_size = 2L))),
+                "kombinierbar")
+   expect_error(do.call(sicr_pool_stability,
+                        c(argumente, list(seed = 1L,
+                                          eb_pooling = list(unknown = 1)))),
+                "Unbekannte")
+   expect_error(do.call(sicr_pool_stability,
+                        c(argumente, list(seed = 1L, eb_pooling = "x"))),
+                "TRUE oder")
+   expect_error(do.call(sicr_pool_stability,
+                        c(argumente, list(seed = 1L,
+                                          eb_pooling = list(
+                                             uncertainty = NA)))),
+                "TRUE oder FALSE")
 })
 
 baue_m4_side_pools <- function() {
@@ -636,6 +686,84 @@ test_that("M4: adaptive_pool_threshold() und adaptive Poolschwellen sind optiona
                                  adaptive_target_rel_se = 0.5),
                 "Cl_reserve")
 
+   # Hierarchisches/empirisches-Bayes-Pooling (Punkt 8, optionale M4-Erweiterung)
+   side <- baue_m4_side_pools()
+   fit <- eb_pool_shrinkage(pools = side)
+   expect_s3_class(fit, "m4_eb_pool_fit")
+   expect_equal(nrow(fit$cells), 16L + 4L)
+   expect_true(all(c("pool_type", "group_id", "reserve_class", "dev_year",
+                     "n_rows", "n_real", "n_positive", "observed_mean_log",
+                     "within_var", "se_log", "shrinkage_weight",
+                     "eb_mean_log", "posterior_sd_log", "ci_low_log",
+                     "ci_high_log", "scale_factor") %in% names(fit$cells)))
+   expect_true(all(c("pool_type", "group_id", "n_cells", "n_informative",
+                     "mu_log", "between_sd_log", "within_sd_log",
+                     "mu_sd_log", "method") %in% names(fit$groups)))
+   expect_equal(unique(fit$groups$method), "DerSimonian-Laird")
+   expect_false(fit$metadata$default_changed)
+   tail_fit <- fit$cells[fit$cells$pool_type == "tail", , drop = FALSE]
+   expect_true(all(tail_fit$shrinkage_weight >= 0 &
+                      tail_fit$shrinkage_weight <= 1))
+   expect_true(all(tail_fit$posterior_sd_log > 0))
+   inf <- tail_fit[tail_fit$n_positive > 0, , drop = FALSE]
+   expect_true(all(inf$ci_low_log < inf$eb_mean_log &
+                      inf$eb_mean_log < inf$ci_high_log))
+   # Leere Nachlaufklassen leihen sich Zeilen aus der Gruppe und werden auf
+   # das EB-Niveau skaliert; die Punkt-Pools bleiben gegenueber side unveraendert.
+   expect_gt(nrow(fit$pools[[2L]][[2L]]), 1L)
+   expect_gt(sum(fit$pools[[2L]][[2L]]$Ind_cl_payment_cal), 0)
+   expect_equal(side[[2L]][[2L]]$Ind_cl_payment_cal, 0)
+   expect_equal(attr(fit$pools, "reserve_classes"),
+                attr(side, "reserve_classes"))
+   expect_true(is.numeric(fit$pools[[1L]][[1L]][[1L]]$Ind_cl_payment_cal))
+   # Punkt-Pooling schrumpft, macht die Klassen aber nicht identisch wie die
+   # harte M4-Buendelung.
+   hard <- pretail_tail_pool_groups(side, min_pool_size = 3L)
+   expect_false(isTRUE(all.equal(
+      fit$pools[[2L]][[1L]]$Ind_cl_payment_cal,
+      fit$pools[[2L]][[3L]]$Ind_cl_payment_cal
+   )))
+   expect_false(isTRUE(all.equal(fit$pools, side)))
+   expect_true(is.list(hard$pools))
+   expect_error(eb_pool_shrinkage(), "pools oder large_claims_list")
+   expect_error(eb_pool_shrinkage(pools = list()), "generate_pools")
+   expect_error(eb_pool_shrinkage(pools = side, large_claims_list = list()),
+                "data.frame")
+   expect_error(eb_pool_shrinkage(large_claims_list = baue_m4_lcl()),
+                "first_orig_year")
+
+   # IBNR-Zweig mit kleinem synthetischen Bestand: Mixtur-Pools, Skalen-
+   # tabelle und ausgewiesene Posterior-Unsicherheit.
+   lcl <- data.frame(
+      Claim_id = paste0("C", 1:6),
+      Origin_year = c(2018L, 2018L, 2018L, 2018L, 2018L, 2018L),
+      Large_since = c(2019L, 2019L, 2020L, 2021L, 2022L, 2023L),
+      Dev_year_of_growing_large = c(2L, 2L, 3L, 4L, 5L, 6L),
+      Cl_reserve = c(10, 30, 100, 120, 80, 90),
+      stringsAsFactors = FALSE
+   )
+   exp_lcl <- data.frame(Origin_year = 2018:2023, Exposure = rep(1, 6))
+   fit_i <- eb_pool_shrinkage(large_claims_list = lcl, first_orig_year = 2018L,
+                              last_orig_year = 2023L, exposure = exp_lcl,
+                              years_for_ibnr_pools = 2019:2023)
+   expect_equal(length(fit_i$ibnr_pools), 5L)
+   expect_true(is.data.frame(fit_i$ibnr_scale))
+   expect_equal(fit_i$ibnr_scale$dev_year, 2:6)
+   expect_true(all(fit_i$ibnr_scale$scale_factor > 0))
+   # Bei innerem Schrumpfungsgewicht mischt jeder IBNR-Pool eigene und
+   # geliehene Schäden (20 Einträge); ohne Donor-Leihe blieben nur `own`.
+   expect_equal(fit_i$ibnr_scale$n_mix, rep(20L, 5L))
+   expect_true(all(fit_i$ibnr_scale$shrinkage_weight > 0 &
+                      fit_i$ibnr_scale$shrinkage_weight < 1))
+   expect_equal(fit_i$ibnr_scale$donor_n, rep(6L, 5L))
+   expect_equal(vapply(fit_i$ibnr_pools, length, integer(1)), rep(20L, 5L))
+   expect_true(all(1:6 %in% fit_i$ibnr_pools[[1L]]))
+   expect_null(fit_i$pools)
+   ib_fit <- fit_i$cells[fit_i$cells$pool_type == "ibnr", , drop = FALSE]
+   expect_equal(nrow(ib_fit), 5L)
+   expect_true(all(ib_fit$n_positive[ib_fit$n_real > 0] > 0))
+   expect_true(all(is.finite(ib_fit$posterior_sd_log)))
+
    pools <- baue_m4_side_pools()
    pools[[2L]][[1L]]$Ind_cl_payment_cal <- c(1, 1000, 2)
    fix <- pretail_tail_pool_groups(pools, min_pool_size = 2L)
@@ -698,7 +826,8 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
          min_pool_size = 5L,
          adaptive_pretail_tail_target_rel_se = 0.5,
          adaptive_max_pool_size = 10L
-      )
+      ),
+      eb = list(eb_pooling = list(uncertainty = FALSE))
    )
    set.seed(999)
    vorher <- .Random.seed
@@ -714,17 +843,19 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
    expect_equal(res$seed_range, c(12345L, 12345L))
    expect_equal(names(res$variants),
                 c("baseline", "fixed_min_pool_size_5", "adaptive",
-                  "mixed_adaptive_ibnr_cap", "mixed_adaptive_side_cap"))
+                  "mixed_adaptive_ibnr_cap", "mixed_adaptive_side_cap",
+                  "eb"))
    cov <- res$coverage
    expect_equal(unique(cov$variant),
                 c("baseline", "fixed_min_pool_size_5", "adaptive",
-                  "mixed_adaptive_ibnr_cap", "mixed_adaptive_side_cap"))
+                  "mixed_adaptive_ibnr_cap", "mixed_adaptive_side_cap",
+                  "eb"))
    expect_true(all(c("scope", "view", "coverage_50", "coverage_90",
                      "coverage_95", "pit_mean", "crps_mean",
                      "delta_crps_mean") %in% names(cov)))
    expect_equal(sort(unique(cov$scope)), "known_claims")
    expect_equal(unique(cov$view), c("claims", "gross"))
-   expect_equal(nrow(cov), 10L)
+   expect_equal(nrow(cov), 12L)
    basis <- cov[cov$variant == "baseline", , drop = FALSE]
    expect_true(all(basis$delta_crps_mean == 0))
    expect_equal(res$ranking$variant,
@@ -732,10 +863,15 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
    expect_true(all(c("coverage_error", "pit_error", "score", "mean_crps",
                      "rank") %in% names(res$ranking)))
    expect_true(res$recommended_variant %in% names(res$variants))
-   expect_equal(nrow(res$pool_summary), 5L)
+   expect_equal(nrow(res$pool_summary), 6L)
    expect_true(all(c("ibnr_groups", "pretail_groups", "tail_groups",
-                     "side_adaptive_threshold_max") %in%
+                     "side_adaptive_threshold_max", "eb_pooling",
+                     "eb_cells", "eb_ibnr_between_sd_log") %in%
                       names(res$pool_summary)))
+   expect_true(res$pool_summary$eb_pooling[res$pool_summary$variant == "eb"])
+   expect_true(is.data.frame(res$pool_groups$eb$eb$cells))
+   expect_true(is.data.frame(res$pool_groups$eb$eb$groups))
+   expect_true(is.data.frame(res$pool_groups$eb$eb$ibnr_scale))
    expect_equal(names(res$pool_groups), names(res$variants))
    mixed <- res$pool_groups$mixed_adaptive_ibnr_cap
    expect_equal(mixed$side$min_pool_size, 5L)
@@ -755,6 +891,12 @@ test_that("M4: sicr_pool_threshold_calibration() validiert Varianten mit M3", {
    ), "reserviert")
    expect_error(sicr_pool_threshold_calibration(
       base, variants = list(x = list(unbekannt = 1))
+   ), "Unbekannte")
+   expect_error(sicr_pool_threshold_calibration(
+      base, variants = list(x = list(eb_pooling = TRUE, min_pool_size = 2L))
+   ), "kombinierbar")
+   expect_error(sicr_pool_threshold_calibration(
+      base, variants = list(x = list(eb_pooling = list(foo = 1)))
    ), "Unbekannte")
    expect_error(sicr_pool_threshold_calibration(
       base, variants = varianten, views = "foo", n = 1L

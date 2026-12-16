@@ -16,7 +16,7 @@ Voraussetzung bestehen, dass die hohen Befunde behoben oder durch die Korrekture
 | Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4) | **umgesetzt:** zentrale maschinenlesbare Validierung `sicr_validate()` prüft Jahreszuordnung, Exposure-Vollständigkeit, G gegen RV-Priorität, M/T-Konsistenz und die bestehenden `sicr`-Eingabeprüfungen; optionaler Bericht prüft Reconciliation Brutto = Zediert + Netto (und Zediert = XL + Quote); keine stillen Korrekturen oder Default-Änderungen; im Standardlauf vor der Simulation und im Bericht integriert | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit (Gamma-Zahlungen, Quote-RV), kanonische Normalisierung, Permutationsprüfung, Failure-Injection und Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang) mit maschinenlesbaren Tabellen; Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl und Vergleich mit Benchmark/eigener Historie aus Dreiecken, Kalibrierung der Benchmark je Bestand aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS aus `sicr_series()`; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis in `M5.R` (`sicr_tail_scenario_timeseries()`), über den optionalen `backtest`-Block auch im Standardbericht maschinenlesbar; offen: Kalibrierung auf reale Bestände und Festlegung von Statistik/Fenster | `M3.R` |
-| M4 Poolstabilität | **umgesetzt (Schritte 1–2 + adaptive Schwellen + 3.2.7-Schätzung):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`), Mindestpoolgröße (`min_pool_size`) oder adaptiver Schwelle aus der beobachteten Streuung (`adaptive_target_rel_se`, `adaptive_max_pool_size`, `adaptive_pool_threshold()`) bündeln; ebenso dünne Pretail-/Nachlaufklassen fest oder adaptiv bündeln, Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; feste und adaptive Varianten mit der M3-Verteilungsabdeckung validieren/kalibrieren (`sicr_pool_threshold_calibration()`, `distribution_coverage()`); gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); Alt-Schäden-Ausschluss als Entscheidungsvorlage (`M4_AltSchaeden.md`); offen: Schwellen und Schätzer auf Realbeständen prüfen | `M4.R`, `M4_AltSchaeden.md` |
+| M4 Poolstabilität | **umgesetzt (Schritte 1–2 + adaptive Schwellen + 3.2.7-Schätzung + EB-Pooling):** IBNR-Pools optional nach späten Abwicklungsjahren (`group_from`), Mindestpoolgröße (`min_pool_size`) oder adaptiver Schwelle aus der beobachteten Streuung (`adaptive_target_rel_se`, `adaptive_max_pool_size`, `adaptive_pool_threshold()`) bündeln; ebenso dünne Pretail-/Nachlaufklassen fest oder adaptiv bündeln, Dummy-Zeilen entfernen und Wirkung auf Poolgrößen, Best Estimate und Verteilung zeigen; feste und adaptive Varianten mit der M3-Verteilungsabdeckung validieren/kalibrieren (`sicr_pool_threshold_calibration()`, `distribution_coverage()`); gekürzte Historien nach 3.2.7 geprüft und das Jahr des Großwerdens optional aus den vollständigen Jahrgängen geschätzt (`estimate_year_of_growing_large()`, `prepare_data_growing_large()`); optionales hierarchisches/empirisches-Bayes-Pooling über Jahre und Reserveklassen mit ausgewiesener Pooling-Unsicherheit (`eb_pool_shrinkage()`, `eb_pooling` in `sicr_pool_stability()` und in der Kalibrierung; Unsicherheit getrennt und optional je Realisation in die Verteilung); Alt-Schäden-Ausschluss als Entscheidungsvorlage (`M4_AltSchaeden.md`); offen: Schwellen, EB-Pooling und Schätzer auf Realbeständen prüfen | `M4.R`, `M4_AltSchaeden.md` |
 | M5 Nachlauf, Renten-Nachlauf, Langlebigkeit | **erster Schritt + Renten-Sensitivität + Diagnoseauswertung + Generationstafel + M3-Zeitreihe + Kalibrierungsdiagnose mit Entscheidungsvorlage umgesetzt:** lineare Paper-Form als Default plus Power-/Exponential-Tailform optional, Szenario-Hülle für M/T/Tail-Form/Sterblichkeitstrend (Age-Shift/Mortality/Generationstafel) mit gekoppelten Seeds und Wirkung auf Best Estimate/RV-Anteil; Verdacht zum Renten-Nachlauf im vollständigen Rentenbeispiel belegt, getrennte Renten-Nachlauf-Behandlung als optionale Sensitivitätsvariante `annuity_tail = "none"` (Default gemeinsamer Tail-Faktor bleibt paperkonform) getrennt ausgewiesen; Kalibrierungs-/Diagnoseauswertung vergleicht die Varianten über M3-Abdeckung (auch über mehrere Ist-Horizonte) und führt das historische Ultimate-Backtesting mit; `sicr_tail_calibration_diagnostic()` liefert Ranking, Themenbelege, Empfehlung und Entscheidungsvorlage (`M5_Entscheidung.md`), auf Beispieldaten gemessen mit dokumentierter Grenze; Zeitreihe über Bewertungsstichtage/Versionssätze mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); offen: reale Bestände und Default-Entscheidungen des Owners | `M5.R`, `M5_Entscheidung.md` |
 | M6 Spätgroßschadenzahlen stochastisch | **erster Schritt + Varianten + Bootstrap + M3-Validierung + Kalibrierungsdiagnose umgesetzt:** Poisson-/Negativ-Binomial-Zählschicht um die additive Erwartungsmatrix mit Überdispersionsprüfung; optionale `alpha`-MLE und Zellbündelung aufeinanderfolgender positiver Anfalljahrszellen, multiplikativer O/E-Bootstrap der additiven Faktoren/Residuen als explizite Alternative, deterministische Fassung als Vergleichsfall, gekoppelte Seeds; Wirkung auf Verteilung, VaR/TVaR und RV-Anteil sowie Variantenvergleich auf Beispieldaten und Vignette gemessen; Verteilungsabdeckung (Intervallüberdeckung, PIT/CRPS) der Zählschicht auf den im Ist-Jahr groß werdenden IBNR-Zellen über `distribution_coverage()` (M3) validiert; `sicr_count_calibration_diagnostic()` vergleicht Varianten von Überdispersionsschwelle, Zellbündelung und `alpha`-Schätzer samt Zählmethoden mit M3-Abdeckung und liefert Empfehlung/Entscheidungsvorlage (`M6_Kalibrierung.md`); `sicr_m6_synthetic_calibration()` kalibriert Größe/Power der Überdispersionsprüfung, Bias/RMSE der `alpha`-Schätzer und M3-Abdeckung gegen bekannte NB2-/Poisson-Wahrheit; Defaults unverändert; offen: Kalibrierung auf Realbeständen | `M6.R`, `M6_Kalibrierung.md` |
 | M7 AAD/AAL und weitere RV-Konstrukte | zurückgestellt: nur bei Materialität, sonst Komplexität ohne Nutzen | – |
@@ -716,7 +716,7 @@ und die Festlegung von Statistik/Fenster.
 
 ## M4 — Poolstabilität
 
-`source("methode/M4.R")` lädt sieben Funktionen:
+`source("methode/M4.R")` lädt acht Funktionen:
 
 - **`ibnr_pool_groups(large_claims_list, first_orig_year, last_orig_year, exposure = NULL, years_for_ibnr_pools = NULL, min_pool_size = NULL, group_from = NULL, adaptive_target_rel_se = NULL, adaptive_max_pool_size = NULL)`**
   baut die IBNR-Pools unverändert über `sicr::prepare_ibnr()` und fasst sie optional zusammen:
@@ -767,18 +767,43 @@ und die Festlegung von Statistik/Fenster.
 - **`sicr_pool_stability(...)`** hat dieselben Argumente wie `sicr()` plus `min_pool_size` und
   `group_from` für IBNR, `min_pretail_tail_pool_size` für Pretail/Nachlauf sowie optional
   `adaptive_target_rel_se`, `adaptive_pretail_tail_target_rel_se` und `adaptive_max_pool_size`
-  für die adaptiven Varianten. Ohne diese
-  Optionen ruft sie unverändert `sicr()` auf; mit Optionen speist sie die IBNR-Pools über eine
-  lokale Kind-Umgebung und die Pretail-/Nachlaufpools direkt in den unveränderten `sicr()`-Code
-  ein, ohne das Paket-Namespace zu verändern. Als Attribute hängt sie `ibnr_pool_groups` sowie
-  `ibnr_grouping`, im adaptiven Modus `ibnr_adaptive_thresholds`, und bei gesetzter Seitenoption
-  `pretail_tail_pool_groups` (Zusammenfassungen) sowie `pretail_tail_grouping` (Zeilenzuordnung)
-  und ggf. `pretail_tail_adaptive_thresholds` an das Ergebnis. `sample_ibnr()` verschiebt die
-  Historie um `erwartetes Anfalljahr − historisches Anfalljahr`; ein negativer Abstand ist dort
-  nicht vorgesehen. Deshalb nimmt `ibnr_pool_groups()` je Abwicklungsjahr nur historische Schäden
-  auf, deren Anfalljahr nicht nach dem ältesten erwarteten Anfalljahr dieses Abwicklungsjahres
-  liegt (im `full`-Beispiel betrifft das 3 Abwicklungsjahre der späten Gruppe mit zusammen 11
-  ausgeschlossenen historischen Schäden).
+  für die adaptiven Varianten; als letztes, eigenes Argument kommt optional `eb_pooling =
+  NULL` für das hierarchische/empirische-Bayes-Pooling hinzu (`TRUE` oder benannte Liste mit
+  `uncertainty` (Standard `TRUE`) und `seed`). Ohne diese Optionen ruft sie unverändert `sicr()`
+  auf; mit Optionen speist sie die IBNR-Pools über eine lokale Kind-Umgebung und die
+  Pretail-/Nachlaufpools direkt in den unveränderten `sicr()`-Code ein, ohne das
+  Paket-Namespace zu verändern. Mit `eb_pooling` werden die vorher festen oder adaptiven
+  Pooloptionen abgelehnt (eigene Variante); je Realisation wird bei `uncertainty = TRUE` ein
+  log-normaler Zellfaktor mit der ausgewiesenen Posterior-Streuung gezogen und auf die
+  Pretail-/Nachlauf-Poolzeilen sowie die IBNR-Ausgabezeilen (brutto, zediert und
+  Komponenten; Näherung für die XL-Anteile) angewandt, bei `uncertainty = FALSE` nur das
+  EB-Punktmittel. Als Attribute hängt sie `ibnr_pool_groups` sowie `ibnr_grouping`, im adaptiven
+  Modus `ibnr_adaptive_thresholds`, bei gesetzter Seitenoption `pretail_tail_pool_groups`
+  (Zusammenfassungen) sowie `pretail_tail_grouping` (Zeilenzuordnung) und ggf.
+  `pretail_tail_adaptive_thresholds` an das Ergebnis; im EB-Modus zusätzlich
+  `eb_pooling_cells`, `eb_pooling_groups` und `eb_pooling_metadata`. `sample_ibnr()` verschiebt
+  die Historie um `erwartetes Anfalljahr − historisches Anfalljahr`; ein negativer Abstand ist
+  dort nicht vorgesehen. Deshalb nimmt `ibnr_pool_groups()` je Abwicklungsjahr nur historische
+  Schäden auf, deren Anfalljahr nicht nach dem ältesten erwarteten Anfalljahr dieses
+  Abwicklungsjahres liegt (im `full`-Beispiel betrifft das 3 Abwicklungsjahre der späten Gruppe
+  mit zusammen 11 ausgeschlossenen historischen Schäden).
+- **`eb_pool_shrinkage(large_claims_list = NULL, pools = NULL, first_orig_year = NULL,
+  last_orig_year = NULL, exposure = NULL, years_for_ibnr_pools = NULL)`** ist der optionale
+  EB-Prototyp (Punkt 8): Auf der Log-Skala positiver Poolzahlungen schrumpft ein
+  Normal-Normal-Random-Effects-Modell (DerSimonian-Laird) die Zellmittel je Pool-Familie –
+  IBNR über Abwicklungsjahre (`Cl_reserve`), Pretail über Abwicklungsjahre innerhalb jeder
+  Reserveklasse, Nachlauf über Reserveklassen (`Ind_cl_payment_cal`). Zurückgegeben werden
+  `cells` je Zelle (`n_rows`, `n_real`, `n_positive`, `observed_mean_log`, `within_var`,
+  `se_log`, `shrinkage_weight`, `eb_mean_log`, `posterior_sd_log`, `ci_low_log`,
+  `ci_high_log`, `scale_factor`), `groups` (`mu_log`, `between_sd_log`, `within_sd_log`,
+  `mu_sd_log`, `method = "DerSimonian-Laird"`), die punktuell geschrumpften `pools`
+  (Pretail/Nachlauf; Zellen ohne positive Zahlungen leihen sich die positiven Zeilen ihrer
+  Gruppe und skalieren sie auf das EB-Gruppenmittel), die gewichteten `ibnr_pools`
+  (deterministische Mixtur aus eigenem und Gruppen-Pool, Mischungsgröße 20) samt `ibnr_scale`
+  und `metadata` (`default_changed = FALSE`, Grenzenhinweis). Die Pooling-Unsicherheit steht
+  damit getrennt in `cells`/`groups`/`ibnr_scale` und wird in `sicr_pool_stability()` optional
+  in die Verteilung weitergegeben; `sicr` 1.1.1, Paper-Defaults und die Poolbildung ohne
+  `eb_pooling` bleiben unverändert.
 - **`estimate_year_of_growing_large(extended_claims_data, first_orig_year, method = c("median", "mean", "mode"))`**
   schätzt das Jahr des Großwerdens aus den Großschäden mit voller Historie
   (`Origin_year >= first_orig_year`, mehrzeilige `extended_claims_data` wird je `Claim_id` einmal
@@ -805,10 +830,14 @@ und die Festlegung von Statistik/Fenster.
   sowie die im `backtest_year` groß werdenden IBNR-Zellen (brutto) gegen die neu groß gewordenen
   Schäden geprüft; baselineseitig werden `delta_*`-Spalten ausgewiesen. Jede Variante ist eine
   benannte Liste aus `min_pool_size`, `group_from`, `min_pretail_tail_pool_size`,
-  `adaptive_target_rel_se`, `adaptive_pretail_tail_target_rel_se`, `adaptive_max_pool_size`;
+  `adaptive_target_rel_se`, `adaptive_pretail_tail_target_rel_se`, `adaptive_max_pool_size`
+  oder als eigene Variante `eb_pooling` (nicht mit den festen/adaptiven Feldern kombinierbar);
   unbekannte Felder und ein reservierter Name `baseline` werden abgelehnt. Zurückgegeben werden
   `coverage`, `coverage_detail`, `ranking` (illustrativer Abdeckungs-/PIT-Score),
-  `recommended_variant`, `pool_summary`, `pool_groups`, `cohort_cells`, Kenngrößen und eine
+  `recommended_variant`, `pool_summary` (bei vorhandener EB-Variante zusätzlich um
+  `eb_pooling`, `eb_cells`, `eb_groups`, `eb_ibnr_between_sd_log` und
+  `eb_tail_between_sd_log` ergänzt), `pool_groups` (bei EB-Variante mit `$eb` aus Zellen,
+  Gruppen, IBNR-Skalen und Metadaten), `cohort_cells`, Kenngrößen und eine
   Abgrenzungs-`note`. Die Empfehlung wird nirgends automatisch Default; Defaults und
   Paper-Konformität bleiben unverändert.
 
@@ -941,6 +970,78 @@ dünn, dass die adaptive Bündelung alle Abwicklungsjahre zu einer Gruppe zusamm
 vollständigen Tabellen stehen unter
 `ergebnisse/methode_m4_adaptive_{coverage,groups,ranking,pool_summary,thresholds}_<datensatz>.csv`.
 
+### Hierarchisches/empirisches-Bayes-Pooling (Punkt 8, optionale M4-Erweiterung)
+
+Aufruf aus der Repo-Wurzel (Bewertung 2022, Ist 2023, Seed 12345, gekoppelte
+Realisationsseeds `12345 .. 12345 + n - 1`, R 4.3.3, `sicr` 1.1.1, 2026-12-16 UTC):
+
+```sh
+Rscript skripte/methode_m4_eb.R minimal 5
+Rscript skripte/methode_m4_eb.R full 2
+```
+
+`skripte/methode_m4_eb.R` vergleicht im Vignettenbeispiel die paperkonforme Baseline mit der
+harten M4-Bündelung (`min_pool_size = 5`/`min_pretail_tail_pool_size = 5`) und dem optionalen
+EB-Prototyp in zwei Stufen: `eb_point` (`uncertainty = FALSE`, nur EB-Punktmittel) und
+`eb_uncertainty` (`uncertainty = TRUE`, Posterior-Unsicherheit je Realisation in die Verteilung
+gegeben). `eb_pool_shrinkage()` schrumpft die Log-Mittel der Poolzahlungen je Familie über
+Abwicklungsjahre (IBNR, Pretail innerhalb der Reserveklasse) bzw. Reserveklassen (Nachlauf) mit
+DerSimonian-Laird; Zellen ohne positive Zahlungen leihen sich die positiven Zeilen ihrer Gruppe
+skaliert auf das EB-Gruppenmittel, IBNR-Pools werden als gewichtete Mixtur aus eigenem und
+Gruppen-Pool gebildet und die IBNR-Ausgaben je Realisation auf das EB-Niveau skaliert. Die
+Pooling-Unsicherheit steht getrennt in `cells`/`group_summary`/`ibnr_scale` (Posterior-SD,
+95-%-Intervall, Schrumpfungsgewicht, `tau`) und wird bei `uncertainty = TRUE` zusätzlich als
+log-normaler Zellfaktor in die Verteilung gegeben. `sicr` 1.1.1, die Paper-Defaults und der
+Standardlauf ohne `eb_pooling` bleiben unverändert.
+
+EB-Gruppen (Log-Mittel `mu_log`, Zwischen-Streuung `tau` bzw. `between_sd_log` und
+Within-Streuung; Zellen mit positiven Zahlungen):
+
+| Datensatz | Gruppe | Zellen / informativ | `mu_log` | `between_sd_log` | `within_sd_log` |
+|---|---|---:|---:|---:|---:|
+| `minimal` | Pretail Klasse 1 | 15 / 10 | 9,53 | 2,57 | 0,19 |
+| `minimal` | Pretail Klasse 2 | 15 / 12 | 8,96 | 0,00 | 3,19 |
+| `minimal` | Nachlauf alle Klassen | 6 / 2 | 9,61 | 1,89 | 1,83 |
+| `minimal` | IBNR alle Abwicklungsjahre | 33 / 3 | 11,21 | 0,42 | 1,28 |
+| `full` | Pretail Klasse 1 | 15 / 15 | 8,73 | 0,30 | 1,75 |
+| `full` | Pretail Klasse 5 | 15 / 15 | 11,16 | 0,52 | 1,22 |
+| `full` | Nachlauf alle Klassen | 6 / 6 | 9,57 | 0,72 | 1,55 |
+| `full` | IBNR alle Abwicklungsjahre | 33 / 15 | 12,09 | 0,20 | 1,07 |
+
+Streuung und Schrumpfung der informativen Zellen: im `minimal`-Beispiel sind nur 31 von 129 Zellen informativ
+(Median Schrumpfungsgewicht 0, Spanne 0–0,997; Posterior-SD 0,02–2,05; Skalenfaktor 0,09–104,3,
+sehr extrem wegen Ein-Beobachtungs-Zellen), im `full`-Beispiel 100 von 129 (Median 0,47, Spanne
+0,04–0,99; Posterior-SD 0,08–1,01; Skalenfaktor 0,30–9,41). Im Nachlauf `full` reichen die
+Schrumpfungsgewichte von 0,18 (Klasse 0) bis 0,99 (Klasse 1). Die vollständigen Zell- und
+Skalentabellen stehen unter `ergebnisse/methode_m4_eb_{cells,group_summary,ibnr_scale}_<datensatz>.csv`.
+
+Vergleich mit harter M4-Bündelung (Overall-Abdeckungs-/PIT-Score; kleiner `n`, illustrativ):
+
+| Datensatz | Variante | Abdeckungsfehler | PIT-Fehler | Score | mittlerer CRPS | Rang |
+|---|---|---:|---:|---:|---:|---:|
+| `minimal` | `fixed_min_pool_size_5` | 0,172 | 0,033 | 0,206 | 10.934,5 | 1 |
+| `minimal` | `eb_point` | 0,194 | 0,040 | 0,234 | 9.449,1 | 2 |
+| `minimal` | `eb_uncertainty` | 0,194 | 0,053 | 0,248 | 9.689,6 | 3 |
+| `minimal` | Baseline | 0,217 | 0,047 | 0,263 | 11.305,0 | 4 |
+| `full` | Baseline | 0,376 | 0,002 | 0,379 | 32.630,3 | 1 |
+| `full` | `fixed_min_pool_size_5` | 0,421 | 0,036 | 0,456 | 38.152,4 | 2 |
+| `full` | `eb_point` | 0,420 | 0,085 | 0,505 | 62.571,8 | 3 |
+| `full` | `eb_uncertainty` | 0,420 | 0,086 | 0,505 | 78.041,3 | 4 |
+
+Im `minimal`-Beispiel verbessert der EB-Prototyp den Score gegenüber der Baseline und den
+mittleren CRPS gegenüber allen anderen Varianten, ohne die harte Bündelung zu schlagen; im
+`full`-Beispiel bleibt die Baseline vorn, und die IBNR-Abdeckung verschlechtert sich durch das
+EB-Pooling (Overall-Known-claims-Abdeckung 95 % in der Sicht `claims` 0,600 Baseline vs. 0,600
+`eb_point` bzw. 0,601 `eb_uncertainty`, in der Sicht `gross` 0,574 vs. 0,575; IBNR-Zellen 0,200
+Baseline vs. 0,000 `eb_point`/`eb_uncertainty`). Die Weitergabe der Pooling-Unsicherheit
+ändert im `full`-Beispiel den mittleren CRPS (62.572 → 78.041), während Coverage/PIT nahezu
+gleich bleiben. Die vollständigen Coverage-, Ranking-, Gruppen-, Pool- und Metadatentabellen
+stehen unter
+`ergebnisse/methode_m4_eb_{coverage,ranking,groups,pool_summary,metadata}_<datensatz>.csv`.
+Das ist ein Prototyp auf kleinen Beispieldaten ohne Realbestand-Validierung; keine Variante
+wird Default, und offen bleiben die Prüfung auf Realbeständen sowie eine fachliche Bewertung,
+ob das EB-Pooling gegenüber der festen Bündelung überhaupt Mehrwert bietet.
+
 ### Gekürzte Historien nach 3.2.7
 
 `skripte/methode_m4.R` schreibt den Beitrag gekürzter Historien nach
@@ -993,11 +1094,13 @@ Wirkung auf Best Estimate und Verteilung (brutto; IBNR-Anteil separat; gleiche S
 
 Die adaptiven Schwellen (`adaptive_target_rel_se`, `adaptive_max_pool_size`,
 `adaptive_pool_threshold()`) und ihre M3-Validierung im Vignettenbeispiel sind umgesetzt;
-Defaults bleiben paperkonform, die Baseline bleibt ohne Bündelung. Die
-hierarchische/empirische-Bayes-Variante mit ausgewiesener Pooling-Unsicherheit (Punkt 8) bleibt
-ein eigener späterer Schritt. Offen aus M4 sind die Prüfung/Kalibrierung des 3.2.7-Schätzers und
-der Schwellen auf Realbeständen (inklusive junger, rechtszensierter Jahrgänge) sowie die
-Owner-Entscheidung zum Alt-Schäden-Ausschluss ([`M4_AltSchaeden.md`](M4_AltSchaeden.md)).
+Defaults bleiben paperkonform, die Baseline bleibt ohne Bündelung. Die optionale
+hierarchische/empirische-Bayes-Variante mit ausgewiesener Pooling-Unsicherheit (Punkt 8) ist
+über `eb_pool_shrinkage()` und `eb_pooling` als Prototyp umgesetzt und auf Beispieldaten
+gemessen; sie bleibt optional und ohne Default-Wirkung. Offen aus M4 sind die
+Prüfung/Kalibrierung des 3.2.7-Schätzers, der Schwellen und des EB-Poolings auf Realbeständen
+(inklusive junger, rechtszensierter Jahrgänge) sowie die Owner-Entscheidung zum
+Alt-Schäden-Ausschluss ([`M4_AltSchaeden.md`](M4_AltSchaeden.md)).
 
 ## M5 — Nachlauf, Renten-Nachlauf und Langlebigkeit
 
@@ -1796,9 +1899,13 @@ Optionen mit `sicr()` und die Wirkung der gruppierten Pools im Beispiel; außerd
 `estimate_year_of_growing_large()` (Verteilung, Mittel/Median/Modus, Mehrzeiligkeit,
 Eingabeprüfungen, fehlende volle Jahrgänge), `prepare_data_growing_large()` (unveränderte volle
 Jahrgänge, geschätzte `Large_since` für gekürzte Historien, Methodenwahl, geänderte
-Nachlauf-Pools im Beispiel) und `sicr_pool_threshold_calibration()` (M3-Abdeckung bekannter
-Schäden und im Ist-Jahr groß werdender IBNR-Zellen, Ranking, Delta-Spalten, Varianten- und
-Eingabeprüfungen, Wiederherstellung des Sitzungs-Zufallsseeds).
+Nachlauf-Pools im Beispiel), `eb_pool_shrinkage()` (Zell-/Gruppentabellen mit
+Schrumpfungsgewicht und Posterior-Unsicherheit, Punkt-Pools und Gruppenleihe, IBNR-Mixtur und
+Skalentabelle, Eingabeprüfungen) und `sicr_pool_threshold_calibration()` (M3-Abdeckung bekannter
+Schäden und im Ist-Jahr groß werdender IBNR-Zellen, Ranking, Delta-Spalten, EB-Variante samt
+Kombinationsausschluss und Zusatzspalten, Varianten- und Eingabeprüfungen, Wiederherstellung des
+Sitzungs-Zufallsseeds); außerdem `sicr_pool_stability(..., eb_pooling = ...)` (EB-Punkt vs.
+Unsicherheitsweitergabe, Reproduzierbarkeit, Attribute, Kombinationsausschluss).
 `tests/methode/test-M5.R` prüft `tail_factor_form()` (lineare Gleichheit mit `sicr::tail_factor()`,
 Grenzen, nichtlineare Formen), `stress_mortality()`, den vollständigen Renten-Nachlauf-Beleg
 samt optionaler Variante `annuity_tail = "none"` (getrennte Renten-Komponente, Schadenzahlung
