@@ -533,6 +533,7 @@ und Tests stehen im jeweiligen PR).
 | PR | Was geändert wurde | Belege im Repository |
 |---|---|---|
 | [#56](https://github.com/56eli/aktuar2/pull/56) | Schritt 1: reproduzierbare Komponentenzeiten und `Rprof()`-Funktionsprofil für `minimal`/`full` mit festen Seeds, Aufwärmlauf und Vorher-Werten | [`methode/Geschwindigkeit.R`](methode/Geschwindigkeit.R), [`skripte/methode_geschwindigkeit.R`](skripte/methode_geschwindigkeit.R), [`tests/methode/test-Geschwindigkeit.R`](tests/methode/test-Geschwindigkeit.R), [`ergebnisse/methode_geschwindigkeit_komponenten_minimal.csv`](ergebnisse/methode_geschwindigkeit_komponenten_minimal.csv), [`methode/README.md`](methode/README.md) |
+| [#57](https://github.com/56eli/aktuar2/pull/57) | Schritt 2: `sicr_batch()` (Setup einmal je Aufruf, exakt gekoppelte Seeds `seed - 1 + i`) für M1/M1b/M2/M4-EB/M5/M6/E2E, exakte Gleichheitstests auf `minimal`/`full`, Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`methode/M1.R`](methode/M1.R), [`methode/M2.R`](methode/M2.R), [`methode/M4.R`](methode/M4.R), [`methode/M5.R`](methode/M5.R), [`methode/M6.R`](methode/M6.R), [`tests/methode/test-Batch.R`](tests/methode/test-Batch.R), [`methode/README.md`](methode/README.md) |
 
 ### Owner-Entscheidungen und offene Punkte
 
