@@ -31,7 +31,7 @@ und Grenzen.
 | M1 Verteilung und Risikomaße | **umgesetzt:** Realisationssummen, Quantile/VaR/TVaR, Unterdeckung, Monte-Carlo-Fehler; äußerer Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt; Regeln E1–E3 mit Owner-Entscheidung A (getrennte Ausweisung bleibt Default) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
-| Geschwindigkeitsmessung (Issue #55) | **Schritte 1–3 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E und Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard; Nachher-Werte dokumentiert; vektorisierte `distribution_coverage()` und Kernschleifen offen | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R` |
+| Geschwindigkeitsmessung (Issue #55) | **Schritte 1–4 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard und vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife; Nachher-Werte dokumentiert; profilgesteuerte Kernschleifen offen | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -425,6 +425,42 @@ Der Backtest allein sinkt in dieser Vergleichsmessung auf `minimal` um
 48 % (7,09 s → 3,68 s) und auf `full` um 32 % (27,44 s → 18,59 s); der
 Gesamtlauf um 37 % bzw. 34 %. Die versionierten CSVs
 `ergebnisse/methode_geschwindigkeit_*` bleiben die Schritt-1-Basismessung.
+
+### Vektorisierte Verteilungsabdeckung (Issue #55, Schritt 4)
+
+`distribution_coverage()` in `methode/M3.R` berechnet die Zellen nicht mehr in
+einer skalaren Schleife: Die Realisationen aller Zellen werden als Matrix
+sortiert, Quantile (Typ 7), Intervallüberdeckung (einschließende Grenzen), PIT
+(Mid-Rank bei Ties) und CRPS matrixweise je Zelle berechnet; auch die
+Gruppenzeilen entstehen ohne `data.frame` je Stufe. Semantik,
+Gruppenreihenfolge, Spalten und Attribute bleiben unverändert; `sim` und
+`actual` werden weiter validiert. `tests/methode/test-M3.R` vergleicht die
+vektorisierte Funktion per `expect_identical` mit einer skalaren Referenz der
+bisherigen Zellen-Schleife (Ties, ganzzahlige Werte, mehrere Jahre, vertauschte
+Zeilen und Spalten sowie verschiedene `levels`/`groups`).
+
+**Nachher-Werte (Schritt 4)** (2026-12-17 UTC, R 4.6.2, `sicr` 1.1.1, Linux
+aarch64; je Datensatz Aufwärmlauf und Messung mit `sicr_benchmark_lauf()` in
+Standardkonfiguration, Seed 12345, direkt auf `origin/main` `c36a290` und
+diesem Branch, je drei Läufe, Median der Komponenten; absolute Zeiten
+maschinen- und laufzeitabhängig):
+
+| Datensatz | Stand | Laufzeit gesamt | Prozess | Bootstrap | Szenarien | Diagnose | Backtest |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `minimal` | `origin/main` (`c36a290`) | 8,44 s | 0,20 s | 1,36 s | 2,16 s | 0,52 s | 3,64 s |
+| `minimal` | `distribution_coverage()` vektorisiert | 7,87 s | 0,18 s | 1,40 s | 2,26 s | 0,47 s | 2,95 s |
+| `full` | `origin/main` (`c36a290`) | 39,07 s | 0,73 s | 3,46 s | 13,88 s | 1,25 s | 19,61 s |
+| `full` | `distribution_coverage()` vektorisiert | 32,40 s | 0,74 s | 3,94 s | 13,82 s | 0,95 s | 12,72 s |
+
+Der Backtest sinkt in dieser Vergleichsmessung auf `minimal` um ca. 19 %
+(3,64 s → 2,95 s) und auf `full` um ca. 35 % (19,61 s → 12,72 s); der
+Gesamtlauf um ca. 7 % bzw. 17 %. Direkt je
+`distribution_coverage()`-Aufruf in den Realgrößen des Standard-Backtests
+(15 Zellen × 5 Realisationen bzw. 700 Zellen × 2 Realisationen, Median über
+50 bzw. 25 Wiederholungen) sinkt die Laufzeit von 26 ms auf 7 ms (ca. 3,7×)
+bzw. von 79 ms auf 11 ms (ca. 7,2×), jeweils mit `identical()`-gleichem
+Ergebnis. Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*`
+bleiben die Schritt-1-Basismessung.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
@@ -896,7 +932,9 @@ deutschen Realbeständen bleiben zurückgestellt; der FR/Proxy-only-Lauf auf CAS
   der empirische CRPS über die Realisationen berechnet und je Reserveklasse
   (`Exit_reserve_class`), Anfalljahr (`Origin_year`) und Abwicklungsjahr
   (`Kalenderjahr - Large_since + 1`) sowie insgesamt gemittelt. Die Kennzahlen sind nach
-  Empfehlung getrennt für Schadenzahlungen, Renten, brutto und RV-Anteil auswertbar.
+  Empfehlung getrennt für Schadenzahlungen, Renten, brutto und RV-Anteil auswertbar. Seit
+  Issue #55, Schritt 4, laufen Zellsortierung, Quantile, PIT, CRPS und Gruppenaggregation
+  matrixweise; `tests/methode/test-M3.R` prüft die Identität zur früheren skalaren Schleife.
 
 Die **Benchmark-Herkunft** ist im Code und in `attr(..., "benchmark_origin")` festgehalten:
 9 % (KH-Bestände) bzw. 10 % (Feuer, Sach) nach DAV-Ergebnisbericht S. 22, 43, 49, dokumentiert
