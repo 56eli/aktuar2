@@ -1,0 +1,2 @@
+"dataset","run","seed","n","n_boot","n_scenario","backtest_n","total_seconds","process_seconds","bootstrap_seconds","scenarios_seconds","diagnostics_seconds","backtest_seconds","r_version","sicr_version"
+"minimal",1,12345,5,5,2,5,13.6950700283051,0.461151838302612,1.99012613296509,3.50739812850952,0.474379777908325,7.22217011451721,"4.6.2","1.1.1"
