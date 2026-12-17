@@ -34,6 +34,9 @@ if (!exists("sicr_scenario_build", mode = "function")) {
 if (!exists("distribution_coverage", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M3.R"))
 }
+if (!exists("sicr_batch", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "Simulation.R"))
+}
 
 .m4_int_scalar <- function(x, name, min = NULL) {
    if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) ||
@@ -383,41 +386,53 @@ sicr_pool_stability <- function(n,
          years_for_ibnr_pools = years_for_ibnr_pools
       )
       eb_seed <- if (is.null(eb_opts$seed)) seed + 100000L else eb_opts$seed
-      summed <- NULL
-      first_sim <- NULL
-      for (i in seq_len(n)) {
+      eb_teile <- lapply(seq_len(n), function(i) {
          cells_i <- .m4_eb_draw_effects(
             fit$cells, eb_seed + i - 1L, eb_opts$uncertainty
          )
-         pools_i <- .m4_eb_scale_pools(fit$pools, cells_i)
-         factors_i <- .m4_eb_ibnr_factors(fit$ibnr_scale, cells_i)
-         lauf <- sicr::sicr
-         if (!is.null(fit$ibnr_pools)) {
-            env <- new.env(parent = asNamespace("sicr"))
-            env$prepare_ibnr <- function(...) {
-               list(fit$ibnr_list, fit$ibnr_pools)
-            }
-            environment(lauf) <- env
-         }
-         sim <- lauf(
-            n = 1L,
-            large_claims_list = large_claims_list,
-            first_orig_year = first_orig_year,
-            last_orig_year = last_orig_year,
-            pools = pools_i,
-            indices = indices,
-            history = history,
-            exposure = exposure,
-            years_for_ibnr_pools = years_for_ibnr_pools,
-            active_annuities = active_annuities,
-            age_shift = age_shift,
-            mortality = mortality,
-            reinsurance = reinsurance,
-            seed = seed + i - 1L,
-            progress = progress,
-            summary = summary,
-            detailed_export = detailed_export
+         list(
+            pools = .m4_eb_scale_pools(fit$pools, cells_i),
+            factors = .m4_eb_ibnr_factors(fit$ibnr_scale, cells_i)
          )
+      })
+      pools_list <- lapply(eb_teile, `[[`, "pools")
+      lauf <- sicr::sicr
+      if (!is.null(fit$ibnr_pools)) {
+         env <- new.env(parent = asNamespace("sicr"))
+         env$prepare_ibnr <- function(...) {
+            list(fit$ibnr_list, fit$ibnr_pools)
+         }
+         environment(lauf) <- env
+      }
+      sims <- sicr_batch(
+         seeds = seed - 1L + seq_len(n),
+         large_claims_list = large_claims_list,
+         first_orig_year = first_orig_year,
+         last_orig_year = last_orig_year,
+         pools = pools_list[[1L]],
+         pools_list = pools_list,
+         indices = indices,
+         history = history,
+         exposure = exposure,
+         years_for_ibnr_pools = years_for_ibnr_pools,
+         active_annuities = active_annuities,
+         age_shift = age_shift,
+         mortality = mortality,
+         reinsurance = reinsurance,
+         sim_fun = lauf,
+         progress = FALSE,
+         summary = summary,
+         detailed_export = detailed_export
+      )
+      summed <- NULL
+      first_sim <- NULL
+      for (i in seq_len(n)) {
+         if (progress) {
+            cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
+            utils::flush.console()
+         }
+         sim <- sims[[i]]
+         factors_i <- eb_teile[[i]]$factors
          if (!is.null(factors_i) && any(factors_i$factor != 1)) {
             ib <- attr(sim, "ibnr_list")
             if (!is.null(ib) && NROW(ib) > 0L) {
@@ -449,6 +464,7 @@ sicr_pool_stability <- function(n,
          if (is.null(first_sim)) first_sim <- sim
          summed <- if (is.null(summed)) sim else summed + sim
       }
+      if (progress) cat("\n")
       out <- summed / n
       dimnames(out) <- dimnames(first_sim)
       attr(out, "ibnr_list") <- attr(first_sim, "ibnr_list")

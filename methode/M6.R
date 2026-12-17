@@ -30,6 +30,9 @@ if (!exists("sicr_scenario_build", mode = "function")) {
 if (!exists("distribution_coverage", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M3.R"))
 }
+if (!exists("sicr_batch", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "Simulation.R"))
+}
 
 .m6_int_scalar <- function(x, name, min = NULL) {
    if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) ||
@@ -770,34 +773,42 @@ sicr_count_layer_run <- function(base,
       cohort_count <- cohort_gross <- cohort_ceded <-
          array(0, dim = cohort_dim, dimnames = cohort_dn)
    }
+   ibnr_list_list <- lapply(seq_len(n), function(i) {
+      sicr::ibnr_transform2dataframe(counts[, , i])
+   })
+   ibnr_prepared_list <- lapply(ibnr_list_list, function(ibnr_list_i) {
+      list(ibnr_list_i, ibnr_pools)
+   })
+   lauf <- sicr::sicr
+   env <- new.env(parent = asNamespace("sicr"))
+   env$prepare_ibnr <- .m6_make_prepare(ibnr_list_list[[1L]], ibnr_pools)
+   environment(lauf) <- env
+   sims <- sicr_batch(
+      seeds = seed - 1L + seq_len(n),
+      large_claims_list = case$large_claims_list,
+      first_orig_year = merged$first_orig_year,
+      last_orig_year = merged$last_orig_year,
+      pools = case$pools,
+      indices = case$indices,
+      history = case$history,
+      exposure = model$exposure,
+      years_for_ibnr_pools = model$years_for_ibnr_pools,
+      active_annuities = merged$active_annuities,
+      age_shift = merged$age_shift,
+      mortality = merged$mortality,
+      reinsurance = merged$reinsurance,
+      sim_fun = lauf,
+      ibnr_prepared_list = ibnr_prepared_list,
+      progress = FALSE,
+      summary = FALSE
+   )
    for (i in seq_len(n)) {
       if (progress) {
          cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
          utils::flush.console()
       }
-      ibnr_list_i <- sicr::ibnr_transform2dataframe(counts[, , i])
-      lauf <- sicr::sicr
-      env <- new.env(parent = asNamespace("sicr"))
-      env$prepare_ibnr <- .m6_make_prepare(ibnr_list_i, ibnr_pools)
-      environment(lauf) <- env
-      sim <- lauf(
-         n = 1L,
-         large_claims_list = case$large_claims_list,
-         first_orig_year = merged$first_orig_year,
-         last_orig_year = merged$last_orig_year,
-         pools = case$pools,
-         indices = case$indices,
-         history = case$history,
-         exposure = model$exposure,
-         years_for_ibnr_pools = model$years_for_ibnr_pools,
-         active_annuities = merged$active_annuities,
-         age_shift = merged$age_shift,
-         mortality = merged$mortality,
-         reinsurance = merged$reinsurance,
-         seed = seed - 1L + i,
-         progress = FALSE,
-         summary = FALSE
-      )
+      ibnr_list_i <- ibnr_list_list[[i]]
+      sim <- sims[[i]]
       n_rows <- dim(sim)[1L]
       known_rows <- if (n_known > 0L) seq_len(min(n_known, n_rows)) else integer(0)
       ibnr_rows <- if (n_rows > n_known) {

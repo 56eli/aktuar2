@@ -26,6 +26,9 @@
 if (!exists("sicr_scenario_build", mode = "function")) {
    source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "M2.R"))
 }
+if (!exists("sicr_batch", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "Simulation.R"))
+}
 
 .m5_int_scalar <- function(x, name, min = NULL) {
    if (!is.numeric(x) || length(x) != 1L || is.na(x) || !is.finite(x) ||
@@ -421,30 +424,31 @@ sicr_tail_scenario_run <- function(base,
 
    start_time <- Sys.time()
    n_known <- NROW(case$large_claims_list)
+   sims <- sicr_batch(
+      seeds = seed - 1L + seq_len(n),
+      large_claims_list = case$large_claims_list,
+      first_orig_year = merged$first_orig_year,
+      last_orig_year = merged$last_orig_year,
+      pools = case$pools,
+      indices = case$indices,
+      history = case$history,
+      exposure = merged$exposure,
+      years_for_ibnr_pools = merged$years_for_ibnr_pools,
+      active_annuities = merged$active_annuities,
+      age_shift = merged$age_shift,
+      mortality = merged$mortality,
+      reinsurance = merged$reinsurance,
+      sim_fun = lauf,
+      progress = FALSE,
+      summary = FALSE
+   )
    realisations <- vector("list", n)
    for (i in seq_len(n)) {
       if (progress) {
          cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
          utils::flush.console()
       }
-      sim <- lauf(
-         n = 1L,
-         large_claims_list = case$large_claims_list,
-         first_orig_year = merged$first_orig_year,
-         last_orig_year = merged$last_orig_year,
-         pools = case$pools,
-         indices = case$indices,
-         history = case$history,
-         exposure = merged$exposure,
-         years_for_ibnr_pools = merged$years_for_ibnr_pools,
-         active_annuities = merged$active_annuities,
-         age_shift = merged$age_shift,
-         mortality = merged$mortality,
-         reinsurance = merged$reinsurance,
-         seed = seed - 1L + i,
-         progress = FALSE,
-         summary = FALSE
-      )
+      sim <- sims[[i]]
       gross <- sum(sim[, , "Gross_sum"])
       ceded <- sum(sim[, , "Reinsurance_sum"])
       n_rows <- dim(sim)[1L]
@@ -769,6 +773,25 @@ if (!exists("distribution_coverage", mode = "function")) {
    listen <- stats::setNames(
       lapply(views, function(v) vector("list", n)), views
    )
+   sims <- sicr_batch(
+      seeds = seed - 1L + seq_len(n),
+      large_claims_list = case$large_claims_list,
+      first_orig_year = config$first_orig_year,
+      last_orig_year = config$last_orig_year,
+      pools = case$pools,
+      indices = case$indices,
+      history = case$history,
+      exposure = NULL,
+      years_for_ibnr_pools = NULL,
+      active_annuities = config$active_annuities,
+      age_shift = config$age_shift,
+      mortality = config$mortality,
+      reinsurance = config$reinsurance,
+      sim_fun = lauf,
+      progress = FALSE,
+      summary = FALSE,
+      detailed_export = TRUE
+   )
    for (i in seq_len(n)) {
       if (progress) {
          cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
@@ -776,25 +799,7 @@ if (!exists("distribution_coverage", mode = "function")) {
       }
       # Wie im M3-Vignettenbeispiel ohne Exposure/IBNR-Zeilen; die Abdeckung
       # wertet die bekannten Schaeden (drop_ibnr_claims) gegen den Ist-Wert aus.
-      sim <- lauf(
-         n = 1L,
-         large_claims_list = case$large_claims_list,
-         first_orig_year = config$first_orig_year,
-         last_orig_year = config$last_orig_year,
-         pools = case$pools,
-         indices = case$indices,
-         history = case$history,
-         exposure = NULL,
-         years_for_ibnr_pools = NULL,
-         active_annuities = config$active_annuities,
-         age_shift = config$age_shift,
-         mortality = config$mortality,
-         reinsurance = config$reinsurance,
-         seed = seed - 1L + i,
-         progress = FALSE,
-         summary = FALSE,
-         detailed_export = TRUE
-      )
+      sim <- sims[[i]]
       max_index <- min(n_known, dim(sim)[1L])
       hole <- function(cols) {
          rowSums(sim[seq_len(max_index), , cols, drop = FALSE], dims = 2)
