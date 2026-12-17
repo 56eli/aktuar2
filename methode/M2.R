@@ -11,6 +11,12 @@
 # sicr_tornado() und sicr_scenario_grid() bilden die Szenario-/Tornado-Huelle
 # um sicr(): jede Variante baut ihre Eingaben neu und zieht dieselben
 # Realisationsseeds (seed, seed + 1, ...), also gekoppelte Zufallszahlen.
+# sicr_scenario_run() nutzt sicr_batch(): das sicr()-Setup laeuft einmal je
+# Variante, jede Realisation entspricht exakt sicr(n = 1, seed = seed - 1 + i).
+
+if (!exists("sicr_batch", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "Simulation.R"))
+}
 
 .m2_default <- function(x, y) {
    if (is.null(x)) y else x
@@ -650,30 +656,30 @@ sicr_scenario_run <- function(base,
    }, add = TRUE)
 
    start_time <- Sys.time()
+   sims <- sicr_batch(
+      seeds = seed - 1L + seq_len(n),
+      large_claims_list = case$large_claims_list,
+      first_orig_year = merged$first_orig_year,
+      last_orig_year = merged$last_orig_year,
+      pools = case$pools,
+      indices = case$indices,
+      history = case$history,
+      exposure = merged$exposure,
+      years_for_ibnr_pools = merged$years_for_ibnr_pools,
+      active_annuities = merged$active_annuities,
+      age_shift = merged$age_shift,
+      mortality = merged$mortality,
+      reinsurance = merged$reinsurance,
+      progress = FALSE,
+      summary = FALSE
+   )
    realisations <- vector("list", n)
    for (i in seq_len(n)) {
       if (progress) {
          cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
          utils::flush.console()
       }
-      sim <- sicr::sicr(
-         n = 1L,
-         large_claims_list = case$large_claims_list,
-         first_orig_year = merged$first_orig_year,
-         last_orig_year = merged$last_orig_year,
-         pools = case$pools,
-         indices = case$indices,
-         history = case$history,
-         exposure = merged$exposure,
-         years_for_ibnr_pools = merged$years_for_ibnr_pools,
-         active_annuities = merged$active_annuities,
-         age_shift = merged$age_shift,
-         mortality = merged$mortality,
-         reinsurance = merged$reinsurance,
-         seed = seed - 1L + i,
-         progress = FALSE,
-         summary = FALSE
-      )
+      sim <- sims[[i]]
       gross <- sum(sim[, , "Gross_sum"])
       ceded <- sum(sim[, , "Reinsurance_sum"])
       realisations[[i]] <- data.frame(

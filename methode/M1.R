@@ -1,14 +1,20 @@
 # Empfehlung M1 (erster Schritt): Verteilung und Risikomaße ausweisen.
 #
 # Die Simulation wird Realisation fuer Realisation ausgewertet. Dafuer ruft
-# sicr_realisations() sicr() je Realisation mit n = 1 und aufsteigendem Seed auf
-# (wie sicr_series()) und sammelt die Summen je Realisation:
+# sicr_realisations() sicr_batch() mit den gekoppelten Seeds seed - 1 + i auf:
+# das sicr()-Setup laeuft einmal je Aufruf, je Realisation gilt exakt ein
+# einzelner sicr(n = 1, seed = seed - 1 + i)-Lauf (wie sicr_series()); die
+# Summen je Realisation werden gesammelt:
 #   * brutto, zediert, netto sowie die RV-Bestandteile XL und Quote,
 #   * nach Anfalljahr (einschliesslich IBNR-Zeilen),
 #   * nach Kalenderjahr.
 # risk_measures() berechnet daraus Quantile/VaR, TVaR, die mittlere Unterdeckungs-
 # wahrscheinlichkeit und den Monte-Carlo-Fehler (Bootstrap) der Risikomaße.
 # sicr_risk_report() wendet risk_measures() auf brutto, zediert und netto an.
+
+if (!exists("sicr_batch", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "Simulation.R"))
+}
 
 sicr_realisations <- function(n,
                               large_claims_list,
@@ -58,31 +64,31 @@ sicr_realisations <- function(n,
    by_calendar <- vector("list", n)
    start_time <- Sys.time()
 
+   sims <- sicr_batch(
+      seeds = seed - 1L + seq_len(n),
+      large_claims_list = large_claims_list,
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      pools = pools,
+      indices = indices,
+      history = history,
+      exposure = exposure,
+      years_for_ibnr_pools = years_for_ibnr_pools,
+      active_annuities = active_annuities,
+      age_shift = age_shift,
+      mortality = mortality,
+      reinsurance = reinsurance,
+      progress = FALSE,
+      summary = FALSE
+   )
+
    for (i in seq_len(n)) {
       if (progress) {
          cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
          utils::flush.console()
       }
 
-      sim <- sicr::sicr(
-         n = 1L,
-         large_claims_list = large_claims_list,
-         first_orig_year = first_orig_year,
-         last_orig_year = last_orig_year,
-         pools = pools,
-         indices = indices,
-         history = history,
-         exposure = exposure,
-         years_for_ibnr_pools = years_for_ibnr_pools,
-         active_annuities = active_annuities,
-         age_shift = age_shift,
-         mortality = mortality,
-         reinsurance = reinsurance,
-         seed = seed - 1L + i,
-         progress = FALSE,
-         summary = FALSE
-      )
-
+      sim <- sims[[i]]
       gross_mat <- extrahiere_matrix(sim, "Gross_sum")
       ceded_mat <- extrahiere_matrix(sim, "Reinsurance_sum")
       xl_mat <- extrahiere_matrix(sim, "Reinsurance_xl")

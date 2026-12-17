@@ -81,6 +81,9 @@
 "tests/verbesserungen/test-kombiniert.R","Kombiniert: E-F04, E-F05 und E-V01 wirken gemeinsam",TRUE,FALSE,FALSE,FALSE
 "tests/verbesserungen/test-kombiniert.R","Validierung: Positionskorrekturen weisen fehlende oder doppelte Jahre ab",TRUE,FALSE,FALSE,FALSE
 "tests/verbesserungen/test-kombiniert.R","Validierung: reinsurance_ok_v weist AAD/AAL-Spalten ab",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Batch.R","Batch: sicr_batch() entspricht sicr(n = 1) je Realisation auf minimal und full",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Batch.R","Batch: Standardlauf entspricht ungebatchter Referenz auf minimal und full",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Batch.R","Batch: M4-EB, M6-Zaehlschicht und E2E entsprechen ungebatchter Referenz",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-E2E.R","E2E: synthetischer DGP liefert bekannte Wahrheit und konsistente Basis",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-E2E.R","E2E: Normalisierung und Permutationspruefung machen Ergebnisse reihenfolgeunabhaengig",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-E2E.R","E2E: Failure-Injection schlaegt erwartet fehl",TRUE,FALSE,FALSE,FALSE

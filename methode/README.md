@@ -31,7 +31,7 @@ und Grenzen.
 | M1 Verteilung und Risikomaße | **umgesetzt:** Realisationssummen, Quantile/VaR/TVaR, Unterdeckung, Monte-Carlo-Fehler; äußerer Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt; Regeln E1–E3 mit Owner-Entscheidung A (getrennte Ausweisung bleibt Default) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
-| Geschwindigkeitsmessung (Issue #55) | **Schritt 1 umgesetzt:** reproduzierbare Komponentenzeiten (Prozess, Bootstrap, Szenarien, Diagnose, Backtest) und Rprof-Funktionsprofil für `minimal`/`full` mit festen Seeds; Vorher-Werte dokumentiert; weitere Optimierungsschritte offen | `Geschwindigkeit.R` |
+| Geschwindigkeitsmessung (Issue #55) | **Schritte 1–2 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E; Nachher-Werte dokumentiert; Case-Caching, vektorisierte `distribution_coverage()` und Kernschleifen offen | `Geschwindigkeit.R`, `Simulation.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -309,6 +309,50 @@ Damit sind die Vorher-Werte für die folgenden Schritte aus Issue #55
 `distribution_coverage()`, profilgesteuerte Kernschleifen) festgehalten; die
 Methode, paperkonformen Defaults und Ergebnis-CSVs bleiben unverändert.
 
+### Gebatchte Simulation (Issue #55, Schritt 2)
+
+`methode/Simulation.R` lädt **`sicr_batch(seeds, ..., sim_fun = NULL,
+pools_list = NULL, ibnr_prepared_list = NULL)`**. Die Funktion erzeugt aus der
+installierten `sicr::sicr()`-Funktion eine lokale Kopie mit unverändertem
+Paket-Namespace und setzt vor jeder Realisation exakt `set.seed(seeds[i])`; das
+sicr()-Setup (Validierung, `pools2matrix()`, `prepare_ibnr()`,
+Annuitätenzahlungen/-wahrscheinlichkeiten, XL-Indizes) läuft einmal je Aufruf.
+Zurückgegeben wird eine Liste mit einem vollständigen `sicr()`-Ergebnisarray je
+Realisation (inklusive `detailed_export` und Attribut `ibnr_list`), das
+bitgleich zu `sicr::sicr(n = 1, seed = seeds[i], ...)` ist; der RNG-Zustand
+nach der letzten Realisation entspricht der bisherigen Schleife. Für die
+Huellen, bei denen sich Pools (M4-EB) oder die vorbereiteten IBNR-Listen (M6)
+je Realisation ändern, aktualisiert der innere Lauf nur diese
+realisationsspezifischen Setup-Objekte, das übrige Setup bleibt geteilt.
+
+Umgestellt sind die Realisationsschleifen in `M1.R` (`sicr_realisations()`,
+worüber auch `M1b.R` und `E2E.R` laufen), `M2.R` (`sicr_scenario_run()`),
+`M4.R` (EB-Loop mit `pools_list`; der bestehende `sicr(n = n)`-Aufruf der
+Poolstabilität bleibt für exakte Seed-Gleichheit unverändert), `M5.R`
+(`sicr_tail_scenario_run()` und `.m5_variant_series()`) sowie `M6.R`
+(Zählschicht mit `ibnr_prepared_list`). Paperkonforme Defaults, Methodenregeln
+und die Ergebnis-CSVs des Standardlaufs bleiben unverändert.
+
+**Nachher-Werte** (2026-12-17 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64; eine
+Wiederholung mit Aufwärmlauf, dieselbe Konfiguration und dasselbe Skript wie
+die Vorher-Werte, Ausgabe in ein temporäres Verzeichnis):
+
+| Datensatz | n / B / Szenarien | Laufzeit gesamt | Prozess | Bootstrap | Szenarien | Diagnose | Backtest |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `minimal` | 5 / 5 × 5 / 2 | 10,74 s | 0,31 s | 1,28 s | 3,25 s | 0,46 s | 5,40 s |
+| `full` | 2 / 3 × 2 / 2 | 49,55 s | 1,14 s | 4,06 s | 17,07 s | 0,98 s | 26,12 s |
+
+Gegenüber den Vorher-Werten liegt die Gesamtzeit in dieser Einzelmessung bei
+`minimal` um ca. 22 % und bei `full` um ca. 6 % niedriger; die verbleibenden
+großen Anteile (Szenario-/Backtest-Fallaufbau und `distribution_coverage()`)
+sind die nächsten Schritte aus Issue #55. Die derzeit versionierten CSVs
+`ergebnisse/methode_geschwindigkeit_*` sind die Schritt-1-Basismessung; die
+Nachher-Messung lief über das `ausgabe`-Argument in ein temporäres Verzeichnis,
+und `skripte/methode_geschwindigkeit.R` erzeugt aktuelle Werte reproduzierbar neu. `tests/methode/test-Batch.R` prüft die
+bitgleiche Übereinstimmung von `sicr_batch()` mit `sicr(n = 1)` sowie des
+Standardlaufs (Prozess, Bootstrap, Szenarien, Backtest) und von
+M4-EB/M5/M6/E2E gegen die ungebatchte Referenz auf `minimal` und `full`.
+
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
 `source("methode/Validierung.R")` lädt die dünne Validierungsschicht auf unverändertem `sicr` 1.1.1:
@@ -462,8 +506,10 @@ empirische Typ-7-Quantile und `|z| <= mc_z`; mit kleinem `R` ist ihre Trennschä
 
 `source("methode/M1.R")` lädt drei Funktionen:
 
-- **`sicr_realisations()`** ruft `sicr()` je Realisation mit `n = 1` und den Seeds
-  `seed, seed + 1, ..., seed + n - 1` auf (entsprechend `sicr_series()`). Zurückgegeben werden
+- **`sicr_realisations()`** ruft `sicr_batch()` mit den gekoppelten Seeds
+  `seed, seed + 1, ..., seed + n - 1` auf; jede Realisation entspricht exakt
+  `sicr(n = 1, seed = seed - 1 + i)` (entsprechend `sicr_series()`), das Setup
+  läuft aber nur einmal. Zurückgegeben werden
   `totals` je Realisation (`gross`, `ceded`, `net`, `ceded_xl`, `ceded_quota`), Summen je
   Anfalljahr (`by_origin_year$gross/ceded/net`, einschließlich der IBNR-Zeilen) und je Kalenderjahr
   (`by_calendar_year$gross/ceded/net`) sowie Laufzeit und Seed-Bereich. Die Summen je Realisation
@@ -679,7 +725,8 @@ auf CASdatasets steht in [`Realdaten.md`](Realdaten.md).
   `exposure`, `active_annuities`, `age_shift`, `mortality`, `reinsurance`) Indizes,
   `prepare_data()`, `generate_pools()`, `large_claims_list` und `history` neu.
 - **`sicr_scenario_run(base, overrides, n = 1L, seed = 12345L, level = 0.95)`** zieht `n`
-  Realisationen mit `sicr(n = 1)` und den Seeds `seed, seed + 1, ..., seed + n - 1`; die
+  Realisationen gebatcht mit `sicr_batch()` (je Realisation exakt `sicr(n = 1)`)
+  und den Seeds `seed, seed + 1, ..., seed + n - 1`; die
   Sitzungs-Zufallsseed wird danach wiederhergestellt. Zurückgegeben werden Realisationen
   (`gross`, `ceded`, `net`) und Kennzahlen (Mittelwert, Standardabweichung, Median, VaR als
   Quantil Typ 7, TVaR als Mittel der Werte `>= VaR`).
@@ -906,7 +953,9 @@ dokumentiert; offen bleibt die Festlegung von Statistik/Fenster.
   log-normaler Zellfaktor mit der ausgewiesenen Posterior-Streuung gezogen und auf die
   Pretail-/Nachlauf-Poolzeilen sowie die IBNR-Ausgabezeilen (brutto, zediert und
   Komponenten; Näherung für die XL-Anteile) angewandt, bei `uncertainty = FALSE` nur das
-  EB-Punktmittel. Als Attribute hängt sie `ibnr_pool_groups` sowie `ibnr_grouping`, im adaptiven
+  EB-Punktmittel. Die EB-Realisationsschleife nutzt `sicr_batch()` (Pools je
+  Realisation, übriges `sicr()`-Setup einmal je Aufruf). Als Attribute hängt sie
+  `ibnr_pool_groups` sowie `ibnr_grouping`, im adaptiven
   Modus `ibnr_adaptive_thresholds`, bei gesetzter Seitenoption `pretail_tail_pool_groups`
   (Zusammenfassungen) sowie `pretail_tail_grouping` (Zeilenzuordnung) und ggf.
   `pretail_tail_adaptive_thresholds` an das Ergebnis; im EB-Modus zusätzlich
@@ -1276,7 +1325,8 @@ CASdatasets steht dort.
   Paket-Namespace). Bei `annuity_tail = "none"` ersetzt nur eine lokale Kopie von `sicr()` den
   Tail-Faktor-Aufruf der künftigen Rentenzahlungen durch `1`; Schadenzahlungen und Pools bleiben
   unverändert, die Rente läuft mit ihrer eigenen Sterblichkeit und ihrem Auszahlungsverlauf.
-  Realisationen laufen mit denselben gekoppelten Seeds `seed .. seed + n - 1`, der
+  Realisationen laufen gebatcht (`sicr_batch()`, je Realisation exakt `sicr(n = 1)`)
+  mit denselben gekoppelten Seeds `seed .. seed + n - 1`, der
   Sitzungs-Zufallsseed wird wiederhergestellt. Zurückgegeben werden je Realisation `gross`,
   `ceded`, `net`, `claim_payments`, `active_annuities`, `future_annuities`, `ibnr`,
   `rv_share = ceded / gross` sowie Kennzahlen (Mittel, SD, Median, VaR, TVaR; `rv_share_mean`
@@ -1308,7 +1358,8 @@ CASdatasets steht dort.
   die Serien laufen wie dort ohne Exposure/IBNR-Zeilen und werten die bekannten Schäden
   gegen die Ist-Zahlungen über alle Horizonte aus. Je Szenario laufen `sicr_series`-artige
   Realisationen mit denselben gekoppelten Seeds `seed .. seed + n - 1` durch die
-  M5-Tail-/Sterblichkeits-/Rentenhülle (je Realisation eine `sicr()`-Ziehung für alle Sichten);
+  M5-Tail-/Sterblichkeits-/Rentenhülle (gebatcht mit `sicr_batch()`, je Realisation
+  exakt `sicr(n = 1)` für alle Sichten);
   `distribution_coverage()` aus `M3.R` liefert Abdeckung, PIT und CRPS je Sicht (Zellen
   über alle Horizonte) sowie `delta_*` gegen die Baseline. Optional wird `ultimate_backtest()`
   aus `M3.R` auf die übergebenen historischen Dreiecke angewandt und als
@@ -1674,8 +1725,9 @@ unverändert und die deterministische Erwartung bleibt Vergleichsfall:
   `ibnr_count_model()` mit den übergebenen `alpha_method`-/`cell_pooling`-Varianten auf
   `case$large_claims_list` und zieht die Anzahlen mit `count_seed` (Default `seed + 100000`).
   Je Realisation wird die gezogene Zählmatrix über `ibnr_transform2dataframe()` als
-  `ibnr_list` in unverändertes `sicr()` eingespeist (lokale Kind-Umgebung ersetzt nur
-  `prepare_ibnr` für diesen Aufruf; kein Eingriff in den Paket-Namespace oder `sicr()`-Quelltext);
+  `ibnr_list` in unverändertes `sicr()` eingespeist (gebatcht über `sicr_batch()` mit
+  `ibnr_prepared_list`; lokale Kind-Umgebung ersetzt nur `prepare_ibnr`, kein Eingriff in
+  den Paket-Namespace oder `sicr()`-Quelltext);
   die Höhen werden wie bisher aus den `sicr::prepare_ibnr()`-Pools gesampelt. Bekannte Schäden,
   Renten und Rückversicherung laufen mit denselben Seeds `seed .. seed + n - 1`; die
   Zählschicht ist methodenübergreifend über `count_seed` gekoppelt. Zurückgegeben werden
@@ -2076,6 +2128,10 @@ Die Tabellen stehen unter `ergebnisse/methode_m8_{cells,tests,year_summary,metad
 `tests/methode/test-M1.R` prüft die Übereinstimmung von `sicr_realisations()` mit `sicr(n = 1)` je
 Realisation, die Summen je Anfall- und Kalenderjahr, Reproduzierbarkeit über den Seed sowie
 `risk_measures()` und `sicr_risk_report()` mit analytisch nachrechenbaren Werten.
+`tests/methode/test-Batch.R` prüft die bitgleiche Übereinstimmung von `sicr_batch()` mit
+`sicr(n = 1)` je Realisation (inklusive `detailed_export` und RNG-Zustand) sowie des
+Standardlaufs (Prozess, M1b-Bootstrap, Szenarien, M3/M5-Backtest) und von M4-EB, M5-Varianten,
+M6-Zählschicht und E2E gegen die ungebatchte Referenz auf `minimal` und `full`.
 `tests/methode/test-M1b.R` prüft das Schaden-Resampling mit seinen Renten (Schadenjahre bleiben
 zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed) und
 die optionale Kalenderjahr-Kohortenziehung (`unit = "calendar_year"`: alle Schäden eines
