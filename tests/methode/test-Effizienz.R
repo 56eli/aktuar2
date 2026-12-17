@@ -155,6 +155,34 @@ test_that("Effizienz: generate_annuity_payments entspricht sicr::generate_annuit
    expect_null(
       sicr_generate_annuity_payments(ann[0, , drop = FALSE], 2023L)
    )
+
+   # NA/Inf in Annual_payment oder Dynamic: Rueckfall auf die Paketfunktion
+   # auf einem gueltigen Fall (cut_first >= 0), damit nicht schon der
+   # negative-cut_first-Zweig greift.
+   ann_gueltig <- data.frame(
+      Claim_id = c("A", "B", "C"),
+      Annuity_start = c(2019L, 2022L, 2021L),
+      Annuity_end = c(2026L, 2029L, 0L),
+      Entering_year = c(2018L, 2021L, 2020L),
+      Calendar_year = c(2023L, 2023L, 2023L),
+      Annual_payment = c(100, 200, 300),
+      Dynamic = c(0.03, 0, 0.01),
+      stringsAsFactors = FALSE
+   )
+   grenzfaelle <- list(
+      na_payment = function(a) { a$Annual_payment[2] <- NA_real_; a },
+      na_dynamic = function(a) { a$Dynamic[1] <- NA_real_; a },
+      inf_payment = function(a) { a$Annual_payment[1] <- Inf; a },
+      inf_dynamic = function(a) { a$Dynamic[2] <- Inf; a }
+   )
+   for (fall in names(grenzfaelle)) {
+      a <- grenzfaelle[[fall]](ann_gueltig)
+      expect_identical(
+         sicr_generate_annuity_payments(a, 2023L),
+         sicr::generate_annuity_payments(a, 2023L),
+         info = fall
+      )
+   }
 })
 
 test_that("Effizienz: sicr_batch nutzt die Nachbauten und erhaelt Custom-Hooks", {

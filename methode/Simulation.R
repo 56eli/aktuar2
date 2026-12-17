@@ -126,7 +126,9 @@ sicr_generate_annuity_payments <- function(annuities,
    }
    if (any(!is.finite(leading_zeros)) || any(!is.finite(lasting)) ||
        any(!is.finite(cut_first)) || any(cut_first < 0) ||
-       any(lasting < 0)) {
+       any(lasting < 0) ||
+       any(!is.finite(annuities$Annual_payment)) ||
+       any(!is.finite(annuities$Dynamic))) {
       return(sicr::generate_annuity_payments(
          annuities = annuities, last_orig_year = last_orig_year,
          indices = indices, future_annuities = future_annuities
