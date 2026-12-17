@@ -496,6 +496,7 @@ test_that("Kernschleifen: sample_ibnr Cache-Invalidierung und Faktortabelle blei
    rng_b1 <- .Random.seed
    expect_identical(a1, b1)
    expect_identical(rng_a1, rng_b1)
+   expect_identical(rng_a1, .Random.seed)
 
    # Wechselnde IBNR-Liste (wie M6 je Realisation) aktualisiert die Metadaten.
    frame$ibnr_list <- frame$ibnr_list[c(1L, 3L), , drop = FALSE]
@@ -544,6 +545,10 @@ test_that("Kernschleifen: Future-Renten-Scan bleibt auf den Tail begrenzt und Ex
    expect_false(grepl("output <- output", bautext, fixed = TRUE))
    expect_false(grepl("array <- rbind(known_claims_realisation",
                        bautext, fixed = TRUE))
+   expect_false(grepl("known_claims_realisation", bautext, fixed = TRUE))
+   expect_false(grepl("known_claims_array", bautext, fixed = TRUE))
+   expect_false(grepl("start_array", bautext, fixed = TRUE))
+   expect_false(grepl("c(claims_count, 250, 12)", bautext, fixed = TRUE))
 
    for (datensatz in c("minimal", "full")) {
       base <- sicr_benchmark_base(datensatz)

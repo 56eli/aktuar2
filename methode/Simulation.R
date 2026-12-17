@@ -874,6 +874,15 @@ sicr_generate_annuity_payments <- function(annuities,
 # abgeleiteten Metadaten (mit Invalidierung, da M6 die IBNR-Liste je
 # Realisation wechselt), nutzt eine direkte Kalenderjahr-Faktortabelle bei
 # regulaeren indices und vektorisiert das Nullsetzen der fuehrenden Spalten.
+#
+# Schritt 6 (Issue #63, aktuar3-Audit P1.6/P1.3/P1.2): die lokale
+# sicr_batch()-Kopie fuehrt die Realisation ueber 2D-Matrizen statt ueber
+# 12-Ebenen-Zustands-/Ausgabearrays, bildet die Bruttosumme direkt als
+# lokale 2D-Matrix und akkumuliert Metadaten nur bei detailed_export; die
+# Ausgabe wird weiterhin nur in den zurueckgegebenen Ebenen (7/15)
+# allokiert. sample_ibnr() verwendet lineare Nichtnull-Indizes und gecachte
+# Leading-Zero-/Spaltenmasken mit unveraenderter Zufallsziehungsreihenfolge;
+# der Transition-Faktor des Jahresblocks wird einmal vorab berechnet.
 
 .sicr_kern_inc2cum_fast <- function(m) {
    nr <- nrow(m)
@@ -1252,6 +1261,27 @@ sicr_generate_annuity_payments <- function(annuities,
          cache$leading_zeros <- ibnr_list$Origin_year - first_orig_year +
             dev_years - 1
          cache$future_cols <- (dev_years_count - 249L):dev_years_count
+         cache$future_contig <- identical(
+            cache$future_cols,
+            seq.int(hist_dev_years_count + 1L, dev_years_count)
+         )
+         n_future <- length(cache$future_cols)
+         leading_zeros <- cache$leading_zeros
+         cache$leading_zeros_ok <- is.numeric(leading_zeros) &&
+            length(leading_zeros) == cache$n_ibnr &&
+            !anyNA(leading_zeros) && all(leading_zeros >= 1) &&
+            all(leading_zeros == floor(leading_zeros)) &&
+            all(leading_zeros <= dev_years_count)
+         cache$lzf_mask <- NULL
+         if (isTRUE(cache$leading_zeros_ok)) {
+            lzf <- pmin(pmax(leading_zeros - hist_dev_years_count, 0),
+                        n_future)
+            if (any(lzf > 0)) {
+               rr <- rep(seq_len(cache$n_ibnr), times = lzf)
+               cc <- sequence(lzf)
+               cache$lzf_mask <- cbind(rr, cc)
+            }
+         }
          cache$history_cols <- seq(hist_dev_years_count)
          cache$row_names <- paste0("IBNR", 1:cache$n_ibnr)
          cache$col_names <- first_orig_year:(last_orig_year + 250)
@@ -1318,10 +1348,13 @@ sicr_generate_annuity_payments <- function(annuities,
       }
       rownames(ibnr_payments) <- cache$row_names
       colnames(ibnr_payments) <- cache$col_names
-      nonzero <- which(ibnr_payments != 0, arr.ind = TRUE)
-      if (nrow(nonzero) > 0L) {
-         new_cal_years <- first_orig_year - 1 + nonzero[, 2]
-         original_cal_years <- new_cal_years - shift[nonzero[, 1]]
+      nonzero_lin <- which(ibnr_payments != 0)
+      if (length(nonzero_lin) > 0L) {
+         ip_nrow <- nrow(ibnr_payments)
+         nonzero_col <- (nonzero_lin - 1L) %/% ip_nrow + 1L
+         nonzero_row <- (nonzero_lin - 1L) %% ip_nrow + 1L
+         new_cal_years <- first_orig_year - 1 + nonzero_col
+         original_cal_years <- new_cal_years - shift[nonzero_row]
          use_direct <- isTRUE(cache$factor_lookup) && !ungueltig &&
             is.numeric(first_orig_year) && length(first_orig_year) == 1L &&
             is.finite(first_orig_year) &&
@@ -1350,28 +1383,16 @@ sicr_generate_annuity_payments <- function(annuities,
             factors <- indices$Transition_factor
             index_ratio <- factors[new_match] / factors[original_match]
          }
-         ibnr_payments[nonzero] <- ibnr_payments[nonzero] * index_ratio
+         ibnr_payments[nonzero_lin] <-
+            ibnr_payments[nonzero_lin] * index_ratio
       }
       leading_zeros <- cache$leading_zeros
       future_spalten <- cache$future_cols
-      n_future <- length(future_spalten)
       fut_pay <- ibnr_payments[, future_spalten, drop = FALSE]
-      future_contig <- identical(
-         future_spalten,
-         seq.int(hist_dev_years_count + 1L, dev_years_count)
-      )
-      if (future_contig && is.numeric(leading_zeros) &&
-          length(leading_zeros) == cache$n_ibnr &&
-          !anyNA(leading_zeros) && all(leading_zeros >= 1) &&
-          all(leading_zeros == floor(leading_zeros)) &&
-          all(leading_zeros <= dev_years_count)) {
+      if (isTRUE(cache$future_contig) && isTRUE(cache$leading_zeros_ok)) {
          ibnr_large_claim_payments <- fut_pay
-         lzf <- pmin(pmax(leading_zeros - hist_dev_years_count, 0),
-                     n_future)
-         if (any(lzf > 0)) {
-            rr <- rep(seq_len(cache$n_ibnr), times = lzf)
-            cc <- sequence(lzf)
-            ibnr_large_claim_payments[cbind(rr, cc)] <- 0
+         if (!is.null(cache$lzf_mask)) {
+            ibnr_large_claim_payments[cache$lzf_mask] <- 0
          }
       } else {
          ibnr_large_claim_payments <- ibnr_payments
@@ -1494,7 +1515,10 @@ sicr_generate_annuity_payments <- function(annuities,
 }
 
 
-.sicr_kern_future_annuities <- function(known_claims_realisation,
+.sicr_kern_future_annuities <- function(known_claims_idx1, known_claims_idx2,
+                                          known_claims_idx3, known_claims_idx4,
+                                          known_claims_idx5,
+                                          known_claims_future,
                                           future_annuities_payments,
                                           future_annuities_probabilities,
                                           last_orig_year, indices,
@@ -1503,16 +1527,32 @@ sicr_generate_annuity_payments <- function(annuities,
                                           roll_out_fun, apply_index_fun,
                                           tail_factor_fun,
                                           default_tail_factor) {
-   # Issue #63, Schritt 4: Future-Renten nur im Tail scannen, Index-Ratio
-   # je benoetigter Spalte und Tailfaktor-Nenner einmal vorberechnen; die
-   # roll_out_annuity()-Ziehungen bleiben einzeln in unveraenderter
-   # Reihenfolge. Benutzerdefinierte tail_factor-Overrides (M5) laufen auf
-   # dem bisherigen dynamischen Pfad.
-   future_annuities_indices <- known_claims_realisation[
-      , seq_len(end_of_tail), 4:8, drop = FALSE
-   ]
-   positive_indices <- which(future_annuities_indices > 0, arr.ind = TRUE)
-   if (NROW(positive_indices) > 0L) {
+   # Issue #63, Schritt 4/6: Future-Renten nur im Tail scannen (2D-Matrizen
+   # statt 12-Ebenen-Array), Index-Ratio je benoetigter Spalte und
+   # Tailfaktor-Nenner einmal vorberechnen; die roll_out_annuity()-Ziehungen
+   # bleiben einzeln in exakt derselben RNG-Reihenfolge wie beim 3D-Scan.
+   n_tail <- length(seq_len(end_of_tail))
+   index_mats <- list(
+      known_claims_idx1, known_claims_idx2, known_claims_idx3,
+      known_claims_idx4, known_claims_idx5
+   )
+   pos_rows <- integer(0)
+   pos_cols <- integer(0)
+   pos_values <- numeric(0)
+   for (k in seq_len(5L)) {
+      m <- index_mats[[k]]
+      if (ncol(m) != n_tail) {
+         m <- m[, seq_len(end_of_tail), drop = FALSE]
+      }
+      nz <- which(m > 0)
+      if (length(nz)) {
+         nr <- nrow(m)
+         pos_rows <- c(pos_rows, (nz - 1L) %% nr + 1L)
+         pos_cols <- c(pos_cols, (nz - 1L) %/% nr + 1L)
+         pos_values <- c(pos_values, m[nz])
+      }
+   }
+   if (length(pos_rows) > 0L) {
       use_fast <- identical(tail_factor_fun, default_tail_factor) &&
          is.numeric(last_orig_year) && length(last_orig_year) == 1L &&
          !is.na(last_orig_year) && is.finite(last_orig_year) &&
@@ -1523,56 +1563,46 @@ sicr_generate_annuity_payments <- function(annuities,
       if (use_fast) {
          cal_years <- indices$Calendar_year
          orig_match <- match(last_orig_year, cal_years)
-         needed_cols <- sort(unique(positive_indices[, 2L]))
+         needed_cols <- sort(unique(pos_cols))
          new_match <- match(last_orig_year + needed_cols, cal_years)
          if (!anyNA(orig_match) && !anyNA(new_match)) {
             factors <- indices$Transition_factor
             ratio <- rep(NA_real_, max(needed_cols))
             ratio[needed_cols] <- factors[new_match] / factors[orig_match]
             denom <- end_of_tail - start_of_tail + 1
-            for (i in seq_len(NROW(positive_indices))) {
-               current_row <- positive_indices[i, 1L]
-               current_column <- positive_indices[i, 2L]
-               current_matrix <- positive_indices[i, 3L]
-               index <- future_annuities_indices[
-                  current_row, current_column, current_matrix
-               ]
+            for (i in seq_along(pos_rows)) {
+               current_row <- pos_rows[i]
+               current_column <- pos_cols[i]
+               index <- pos_values[i]
                dev_year <- large_claims_list$Dev_year_since_large[
                   current_row
                ] + current_column
                tf <- pmin(1, 1 - pmin(1,
                   (dev_year - start_of_tail) / denom))
-               known_claims_realisation[
+               known_claims_future[
                   current_row,
-                  current_column:(current_column + 129),
-                  11L
-               ] <- known_claims_realisation[
+                  current_column:(current_column + 129)
+               ] <- known_claims_future[
                   current_row,
-                  current_column:(current_column + 129),
-                  11L
+                  current_column:(current_column + 129)
                ] + roll_out_fun(
                   future_annuities_payments[index, ],
                   future_annuities_probabilities[index, ]
                ) * ratio[current_column] * tf
             }
-            return(known_claims_realisation)
+            return(known_claims_future)
          }
       }
-      for (i in seq_len(NROW(positive_indices))) {
-         current_row <- positive_indices[i, 1L]
-         current_column <- positive_indices[i, 2L]
-         current_matrix <- positive_indices[i, 3L]
-         index <- future_annuities_indices[
-            current_row, current_column, current_matrix
-         ]
-         known_claims_realisation[
+      for (i in seq_along(pos_rows)) {
+         current_row <- pos_rows[i]
+         current_column <- pos_cols[i]
+         index <- pos_values[i]
+         known_claims_future[
             current_row,
-            current_column:(current_column + 129),
-            11L
-         ] <- known_claims_realisation[
+            current_column:(current_column + 129)
+         ] <- known_claims_future[
             current_row,
-            current_column:(current_column + 129),
-            11L
+            current_column:(current_column + 129)
          ] + apply_index_fun(
             roll_out_fun(
                future_annuities_payments[index, ],
@@ -1590,16 +1620,40 @@ sicr_generate_annuity_payments <- function(annuities,
          )
       }
    }
-   known_claims_realisation
+   known_claims_future
+}
+
+.sicr_batch_patch_prefix_arrays <- function(prefix) {
+   # Issue #63, Schritt 6: die beiden 12-Ebenen-Arrays (Summe und
+   # Startzustand) werden durch 2D-Matrizen in der Realisationsschleife
+   # ersetzt; ihre Allokationen aus dem Paket-Praefix entfallen.
+   norm <- function(x) gsub("[[:space:]]", "", paste(deparse(x), collapse = ""))
+   aus <- list()
+   for (i in seq_along(prefix)) {
+      e <- prefix[[i]]
+      n <- norm(e)
+      if (identical(n,
+                    "known_claims_array<-array(data=0,dim=c(claims_count,250,12))") ||
+          identical(n, "start_array<-array(0,dim=c(claims_count,250,12))") ||
+          identical(n,
+                    "start_array[,1,1]<-large_claims_list$Exit_reserve_class") ||
+          identical(n,
+                    "start_array[,1,2]<-large_claims_list$Dev_year_since_large")) {
+         next
+      }
+      aus[[length(aus) + 1L]] <- e
+   }
+   aus
 }
 
 .sicr_batch_patch_suffix <- function(suffix) {
-   # Issue #63, Schritt 4 (Ergaenzung aus dem aktuar3-Audit): neue
-   # Future-Renten entstehen nur in den Jahren 1:end_of_tail; der Scan ueber
-   # alle 250 Jahre und die ungenutzte Kopie der Randindex-Spalte entfallen.
+   # Issue #63, Schritt 4/6: neue Future-Renten entstehen nur in den Jahren
+   # 1:end_of_tail; der Scan ueber alle 250 Jahre und die ungenutzte Kopie
+   # der Randindex-Spalte entfallen. Schritt 6 fuehrt die Realisation ueber
+   # 2D-Matrizen (Zahlungen, Renten, Brutto; Metadaten nur bei
+   # detailed_export) statt ueber 12-/15-Ebenen-Arrays und bildet die
+   # Bruttosumme einmal direkt als 2D-Matrix.
    norm <- function(x) gsub("[[:space:]]", "", paste(deparse(x), collapse = ""))
-   ziel_slice <- "known_claims_realisation[,,4:8,drop=FALSE]"
-   ziel_array <- "rbind(known_claims_realisation[,,9])"
    besuche <- function(e) {
       if (!is.call(e)) return(e)
       op <- e[[1L]]
@@ -1629,9 +1683,11 @@ sicr_generate_annuity_payments <- function(annuities,
             }
             return(substitute(
                if (include_future_annuities)
-                  known_claims_realisation <-
+                  known_claims_future <-
                      .sicr_kern_future_annuities(
-                        known_claims_realisation,
+                        known_claims_idx1, known_claims_idx2,
+                        known_claims_idx3, known_claims_idx4,
+                        known_claims_idx5, known_claims_future,
                         future_annuities_payments,
                         future_annuities_probabilities,
                         last_orig_year, indices, large_claims_list,
@@ -1653,32 +1709,237 @@ sicr_generate_annuity_payments <- function(annuities,
          return(res)
       }
       if (identical(op, as.name("<-"))) {
+         n <- norm(e)
          if (identical(
-            norm(e),
+            n,
             paste0("output[1:claims_count,,c(1,3:5,8:15)]<-",
                    "known_claims_array[,,c(12,3,10:11,1:2,4:9)]")
          )) {
             return(quote(if (detailed_export) {
-               output[1:claims_count, , c(1, 3:5, 8:15)] <-
-                  known_claims_array[, , c(12, 3, 10:11, 1:2, 4:9)]
+               output[1:claims_count, , 1] <- known_claims_gross_sum
+               output[1:claims_count, , 3] <- known_claims_payment_sum
+               output[1:claims_count, , 4] <- known_claims_active_sum
+               output[1:claims_count, , 5] <- known_claims_future_sum
+               output[1:claims_count, , 8] <- known_claims_reserve_sum
+               output[1:claims_count, , 9] <- known_claims_dev_sum
+               if (known_claims_tail_n > 0L) {
+                  output[1:claims_count, seq_len(known_claims_tail_n), 10] <-
+                     known_claims_idx1_sum
+                  output[1:claims_count, seq_len(known_claims_tail_n), 11] <-
+                     known_claims_idx2_sum
+                  output[1:claims_count, seq_len(known_claims_tail_n), 12] <-
+                     known_claims_idx3_sum
+                  output[1:claims_count, seq_len(known_claims_tail_n), 13] <-
+                     known_claims_idx4_sum
+                  output[1:claims_count, seq_len(known_claims_tail_n), 14] <-
+                     known_claims_idx5_sum
+                  output[1:claims_count, seq_len(known_claims_tail_n), 15] <-
+                     known_claims_random_sum
+               }
             } else {
-               output[1:claims_count, , c(1, 3:5)] <-
-                  known_claims_array[, , c(12, 3, 10:11)]
+               output[1:claims_count, , 1] <- known_claims_gross_sum
+               output[1:claims_count, , 3] <- known_claims_payment_sum
+               output[1:claims_count, , 4] <- known_claims_active_sum
+               output[1:claims_count, , 5] <- known_claims_future_sum
             }))
+         }
+         if (identical(n, "known_claims_realisation<-start_array")) {
+            return(quote({
+               known_claims_payment <- matrix(0, nrow = claims_count,
+                                              ncol = 250)
+               known_claims_active <- matrix(0, nrow = claims_count,
+                                             ncol = 250)
+               known_claims_future <- matrix(0, nrow = claims_count,
+                                             ncol = 250)
+               known_claims_reserve <- matrix(0, nrow = claims_count,
+                                              ncol = 250)
+               known_claims_reserve[, 1L] <-
+                  large_claims_list$Exit_reserve_class
+               known_claims_dev <- matrix(0, nrow = claims_count,
+                                          ncol = 250)
+               known_claims_dev[, 1L] <-
+                  large_claims_list$Dev_year_since_large
+               known_claims_idx1 <- matrix(0, nrow = claims_count,
+                                           ncol = known_claims_tail_n)
+               known_claims_idx2 <- matrix(0, nrow = claims_count,
+                                           ncol = known_claims_tail_n)
+               known_claims_idx3 <- matrix(0, nrow = claims_count,
+                                           ncol = known_claims_tail_n)
+               known_claims_idx4 <- matrix(0, nrow = claims_count,
+                                           ncol = known_claims_tail_n)
+               known_claims_idx5 <- matrix(0, nrow = claims_count,
+                                           ncol = known_claims_tail_n)
+               if (detailed_export) {
+                  known_claims_random <- matrix(0, nrow = claims_count,
+                                                ncol = known_claims_tail_n)
+               }
+            }))
+         }
+         if (identical(
+            n,
+            paste0("known_claims_one_year<-sample_next_year(",
+                   "classes_vector_before=known_claims_realisation[,year,1],",
+                   "dev_year_vector_before=known_claims_realisation[,year,2])")
+         )) {
+            return(quote(
+               known_claims_one_year <- sample_next_year(
+                  classes_vector_before = known_claims_reserve[, year],
+                  dev_year_vector_before = known_claims_dev[, year]
+               )
+            ))
+         }
+         if (identical(
+            n,
+            "known_claims_realisation[,year,3:9]<-known_claims_one_year[,c(1,3:8)]"
+         )) {
+            return(quote({
+               known_claims_payment[, year] <- known_claims_one_year[, 1L]
+               known_claims_idx1[, year] <- known_claims_one_year[, 3L]
+               known_claims_idx2[, year] <- known_claims_one_year[, 4L]
+               known_claims_idx3[, year] <- known_claims_one_year[, 5L]
+               known_claims_idx4[, year] <- known_claims_one_year[, 6L]
+               known_claims_idx5[, year] <- known_claims_one_year[, 7L]
+               if (detailed_export) {
+                  known_claims_random[, year] <- known_claims_one_year[, 8L]
+               }
+            }))
+         }
+         if (identical(
+            n,
+            "known_claims_realisation[,year+1,2]<-known_claims_realisation[,year,2]+1"
+         )) {
+            return(quote(
+               known_claims_dev[, year + 1] <- known_claims_dev[, year] + 1
+            ))
+         }
+         if (identical(
+            n,
+            "known_claims_realisation[,year+1,1]<-known_claims_one_year[,2]"
+         )) {
+            return(quote(
+               known_claims_reserve[, year + 1] <- known_claims_one_year[, 2]
+            ))
+         }
+         if (identical(
+            n,
+            paste0("known_claims_realisation[,year,3]<-",
+                   "known_claims_realisation[,year,3]*",
+                   "tail(indices$Transition_factor,250)[year]")
+         )) {
+            return(quote(
+               known_claims_payment[, year] <- known_claims_payment[, year] *
+                  known_claims_transition_factors[year]
+            ))
+         }
+         if (startsWith(
+            n,
+            "known_claims_realisation[,1:130,10]<-roll_out_active_annuities("
+         )) {
+            e[[2L]] <- quote(known_claims_active[, 1:130])
+            return(e)
+         }
+         if (identical(
+            n,
+            paste0("known_claims_realisation[,,12]<-",
+                   "known_claims_realisation[,,3]+",
+                   "known_claims_realisation[,,10]+",
+                   "known_claims_realisation[,,11]")
+         )) {
+            return(quote(
+               known_claims_gross <- known_claims_payment +
+                  known_claims_active + known_claims_future
+            ))
+         }
+         if (identical(
+            n,
+            "known_claims_array<-known_claims_array+known_claims_realisation"
+         )) {
+            return(quote({
+               if (realisation == 1L) {
+                  known_claims_gross_sum <- known_claims_gross
+                  known_claims_payment_sum <- known_claims_payment
+                  if (include_active_annuities) {
+                     known_claims_active_sum <- known_claims_active
+                  } else {
+                     known_claims_active_sum <- matrix(0, nrow = claims_count,
+                                                      ncol = 250)
+                  }
+                  if (include_future_annuities) {
+                     known_claims_future_sum <- known_claims_future
+                  } else {
+                     known_claims_future_sum <- matrix(0, nrow = claims_count,
+                                                      ncol = 250)
+                  }
+                  if (detailed_export) {
+                     known_claims_reserve_sum <- known_claims_reserve
+                     known_claims_dev_sum <- known_claims_dev
+                     known_claims_idx1_sum <- known_claims_idx1
+                     known_claims_idx2_sum <- known_claims_idx2
+                     known_claims_idx3_sum <- known_claims_idx3
+                     known_claims_idx4_sum <- known_claims_idx4
+                     known_claims_idx5_sum <- known_claims_idx5
+                     known_claims_random_sum <- known_claims_random
+                  }
+               } else {
+                  known_claims_gross_sum <- known_claims_gross_sum +
+                     known_claims_gross
+                  known_claims_payment_sum <- known_claims_payment_sum +
+                     known_claims_payment
+                  if (include_active_annuities) {
+                     known_claims_active_sum <- known_claims_active_sum +
+                        known_claims_active
+                  }
+                  if (include_future_annuities) {
+                     known_claims_future_sum <- known_claims_future_sum +
+                        known_claims_future
+                  }
+                  if (detailed_export) {
+                     known_claims_reserve_sum <- known_claims_reserve_sum +
+                        known_claims_reserve
+                     known_claims_dev_sum <- known_claims_dev_sum +
+                        known_claims_dev
+                     known_claims_idx1_sum <- known_claims_idx1_sum +
+                        known_claims_idx1
+                     known_claims_idx2_sum <- known_claims_idx2_sum +
+                        known_claims_idx2
+                     known_claims_idx3_sum <- known_claims_idx3_sum +
+                        known_claims_idx3
+                     known_claims_idx4_sum <- known_claims_idx4_sum +
+                        known_claims_idx4
+                     known_claims_idx5_sum <- known_claims_idx5_sum +
+                        known_claims_idx5
+                     known_claims_random_sum <- known_claims_random_sum +
+                        known_claims_random
+                  }
+               }
+            }))
+         }
+         if (identical(n, "known_claims_array<-known_claims_array/n")) {
+            return(quote(
+               if (n != 1L) {
+                  known_claims_gross_sum <- known_claims_gross_sum / n
+                  known_claims_payment_sum <- known_claims_payment_sum / n
+                  if (include_active_annuities) {
+                     known_claims_active_sum <- known_claims_active_sum / n
+                  }
+                  if (include_future_annuities) {
+                     known_claims_future_sum <- known_claims_future_sum / n
+                  }
+                  if (detailed_export) {
+                     known_claims_reserve_sum <- known_claims_reserve_sum / n
+                     known_claims_dev_sum <- known_claims_dev_sum / n
+                     known_claims_idx1_sum <- known_claims_idx1_sum / n
+                     known_claims_idx2_sum <- known_claims_idx2_sum / n
+                     known_claims_idx3_sum <- known_claims_idx3_sum / n
+                     known_claims_idx4_sum <- known_claims_idx4_sum / n
+                     known_claims_idx5_sum <- known_claims_idx5_sum / n
+                     known_claims_random_sum <- known_claims_random_sum / n
+                  }
+               }
+            ))
          }
          if (!is.symbol(e[[2L]])) return(e)
          nm <- as.character(e[[2L]])
-         if (identical(nm, "future_annuities_indices") &&
-             identical(norm(e[[3L]]), ziel_slice)) {
-            return(quote(future_annuities_indices <-
-                            known_claims_realisation[
-                               , seq_len(end_of_tail), 4:8, drop = FALSE
-                            ]))
-         }
-         if (identical(nm, "array") &&
-             identical(norm(e[[3L]]), ziel_array)) {
-            return(NULL)
-         }
          if (identical(nm, "output") &&
              is.call(e[[3L]]) &&
              identical(e[[3L]][[1L]], as.name("array"))) {
@@ -1709,7 +1970,27 @@ sicr_generate_annuity_payments <- function(annuities,
       }
       e
    }
-   besuche(suffix)
+   ersetze <- function(e, alt, neu) {
+      if (!is.call(e)) return(e)
+      if (identical(norm(e), alt)) return(neu)
+      for (j in seq_along(e)[-1L]) {
+         if (is.call(e[[j]])) e[[j]] <- ersetze(e[[j]], alt, neu)
+      }
+      e
+   }
+   aus <- besuche(suffix)
+   aus <- ersetze(aus, "rbind(known_claims_realisation[,,12])",
+                  as.name("known_claims_gross"))
+   aus <- ersetze(aus, "known_claims_realisation[,,12]",
+                  as.name("known_claims_gross"))
+   text <- paste(deparse(aus), collapse = "")
+   if (grepl("known_claims_realisation", text, fixed = TRUE) ||
+       grepl("known_claims_array", text, fixed = TRUE) ||
+       grepl("start_array", text, fixed = TRUE)) {
+      stop("sicr()-Quelltext enthaelt unerwartete 3D-Array-Zugriffe.",
+           call. = FALSE)
+   }
+   aus
 }
 
 .sicr_batch_build <- function(sim_fun) {
@@ -1735,6 +2016,7 @@ sicr_generate_annuity_payments <- function(annuities,
    loop_idx <- which(treffer)
    prefix <- exprs[seq_len(loop_idx - 1L)]
    prefix <- .sicr_kern_patch_prefix(prefix)
+   prefix <- .sicr_batch_patch_prefix_arrays(prefix)
    suffix <- exprs[loop_idx:length(exprs)]
    letzte <- suffix[[length(suffix)]]
    if (!is.call(letzte) || !identical(letzte[[1L]], as.name("return")) ||
@@ -1796,8 +2078,8 @@ sicr_generate_annuity_payments <- function(annuities,
                      as.integer(100 * .sicr_batch_i / length(seeds))))
          utils::flush.console()
       }
-      known_claims_array <- array(data = 0,
-                                  dim = c(claims_count, 250, 12))
+      known_claims_tail_n <- length(seq_len(end_of_tail))
+      known_claims_transition_factors <- tail(indices$Transition_factor, 250)
       reinsurance_xl_array <- array(data = 0, dim = c(claims_count, 250))
       if (include_ibnr) {
          ibnr_array <- ibnr_reinsurance_xl_array <-
