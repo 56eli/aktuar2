@@ -228,8 +228,8 @@ sicr_add_missing_years <- function(claims_data, last_orig_year) {
    fast <- is.data.frame(claims_data) &&
       identical(class(claims_data), "data.frame") &&
       identical(names(claims_data), erwartet) &&
-      identical(names(attributes(claims_data)),
-                c("names", "row.names", "class")) &&
+      identical(sort(names(attributes(claims_data))),
+                c("class", "names", "row.names")) &&
       is.character(claims_data$Claim_id) &&
       !anyNA(claims_data$Claim_id) &&
       is.integer(claims_data$Origin_year) &&
@@ -276,14 +276,19 @@ sicr_add_missing_years <- function(claims_data, last_orig_year) {
    year_span <- as.numeric(
       max(c(out_cal, right_cal, as.numeric(last_int))) - min_year
    ) + 1
-   if (length(ids) * year_span > 2^52) {
+   if (length(ids) * year_span * year_span > 2^52) {
       return(sicr::add_missing_years(claims_data, last_orig_year))
    }
-   right_key <- (id_code - 1) * year_span + (right_cal - min_year)
+   right_origin <- claims_data$Origin_year
+   right_key <- ((id_code - 1) * year_span +
+                    (right_origin - min_year)) * year_span +
+      (right_cal - min_year)
    if (anyDuplicated(right_key)) {
       return(sicr::add_missing_years(claims_data, last_orig_year))
    }
-   left_key <- (out_id_code - 1) * year_span + (out_cal - min_year)
+   left_key <- ((out_id_code - 1) * year_span +
+                   (out_origin - min_year)) * year_span +
+      (out_cal - min_year)
    idx <- match(left_key, right_key)
    out <- data.frame(
       Claim_id = claim_ids[rep_idx],

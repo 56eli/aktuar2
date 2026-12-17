@@ -45,6 +45,11 @@ test_that("Hotspots: sicr_add_missing_years entspricht sicr::add_missing_years",
       An_reserve = c(1, 2, 3, 4),
       stringsAsFactors = FALSE
    )
+   # dplyr-/tibble-Attributreihenfolge wie im dplyr-Pipeline-Ergebnis, damit
+   # die Fast-Pfad-Pruefungen und die Reihenfolge tatsaechlich durchlaufen.
+   attributes(x) <- attributes(x)[c("names", "row.names", "class")]
+   expect_identical(names(attributes(x)),
+                    c("names", "row.names", "class"))
    expect_identical(
       sicr_add_missing_years(x, 2022L),
       sicr::add_missing_years(x, 2022L)
@@ -64,6 +69,25 @@ test_that("Hotspots: sicr_add_missing_years entspricht sicr::add_missing_years",
    expect_identical(
       sicr_add_missing_years(x_dup, 2022L),
       sicr::add_missing_years(x_dup, 2022L)
+   )
+   # Mehr als ein Origin_year je Claim_id: der Join-Schluessel muss auch
+   # Origin_year enthalten, sonst greift die fruehere Origin auf eine
+   # Zahlung der spaeteren Origin zu.
+   multi_origin <- data.frame(
+      Claim_id = c("a", "a"),
+      Origin_year = c(2020L, 2021L),
+      Calendar_year = c(2020, 2022),
+      Cl_payment_cal = c(0, 2),
+      Cl_reserve = c(0, 0),
+      An_payment_cal = c(0, 0),
+      An_reserve = c(0, 0),
+      stringsAsFactors = FALSE
+   )
+   attributes(multi_origin) <-
+      attributes(multi_origin)[c("names", "row.names", "class")]
+   expect_identical(
+      sicr_add_missing_years(multi_origin, 2022L),
+      sicr::add_missing_years(multi_origin, 2022L)
    )
    expect_null(sicr_add_missing_years(NULL, 2022L))
    expect_error(sicr_add_missing_years(1:3, 2022L))

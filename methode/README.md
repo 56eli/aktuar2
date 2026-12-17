@@ -613,9 +613,10 @@ Validierungs-Memo `minimal` 5,625 s (−4,8 %) / `full` 26,291 s (−6,0 %), Set
 `minimal` im Bereich der Laufzeitschwankung, auf `full` klar darüber; alle drei Punkte
 bleiben wegen der bitgleichen Ergebnisse und des klaren `full`-Gewinns im PR enthalten.
 Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die
-Schritt-1-Basismessung. Die übrigen mittleren und hohen Punkte aus Issue #63
-(`prepare_data()`/`generate_pools()`-Hotspots, Kernschleife/Setup-Sharing, vollständige
-Neufassung, Szenario-/Backtest-Architektur) bleiben nächste Schritte.
+Schritt-1-Basismessung. Zum Stand von Schritt 1 blieben die übrigen mittleren und hohen Punkte
+aus Issue #63 nächste Schritte; die gezielten `prepare_data()`/`generate_pools()`-Hotspots
+folgten mit Schritt 3, offen bleiben Kernschleife/Setup-Sharing, die vollständige Neufassung und
+die Szenario-/Backtest-Architektur.
 
 ### Bootstrap-Vorbereitung (Issue #63, Schritt 2)
 
@@ -696,9 +697,10 @@ an `sicr` 1.1.1, paperkonformen Defaults, Methodenregeln oder Ergebnis-CSVs umge
   nichtlineare `M5`-Nachlaufformen mit eigenem `tail_factor` und ungewöhnliche Eingaben
   bleiben auf dem Paketpfad.
 
-`tests/methode/test-Hotspots.R` prüft in drei Blöcken (16 Erwartungen im Quelltext) die
+`tests/methode/test-Hotspots.R` prüft in drei Blöcken (18 Erwartungen im Quelltext) die
 Gleichheit beider Wrapper mit den Paketfunktionen auf `minimal`/`full`, unsortierten,
-NA-behafteten, leeren, doppelten und Zusatzspalten-Eingaben, Ausreißer-/Jahres-/Tail-
+NA-behafteten, leeren, doppelten und Zusatzspalten-Eingaben (inklusive mehrerer
+`Origin_year`-Werte je `Claim_id` und dplyr-Attributreihenfolge), Ausreißer-/Jahres-/Tail-
 Varianten, leerem `extended` samt Dummy-Zellen und Rückfallfällen sowie die Einbindung in
 `sicr_prepare_data()` und den Wrapper-Aufruf in `sicr_scenario_build()`.
 
@@ -2542,7 +2544,8 @@ gegen den bisherigen Pfad.
 `tests/methode/test-Hotspots.R` prüft die gezielten `prepare_data()`/`generate_pools()`-
 Hotspots aus Issue #63: `sicr_add_missing_years()` und `sicr_generate_pools()` per
 `expect_identical` gegen die Paketfunktionen auf `minimal`/`full`, unsortierten/NA-/leeren/
-doppelten/Zusatzspalten-Eingaben, Ausreißer-/Jahres-/Tail-Varianten, leerem `extended` und
+doppelten/Zusatzspalten-Eingaben (inklusive mehrerer `Origin_year`-Werte je `Claim_id` und
+dplyr-Attributreihenfolge), Ausreißer-/Jahres-/Tail-Varianten, leerem `extended` und
 Rückfallfällen sowie die Einbindung in `sicr_prepare_data()` und `sicr_scenario_build()`.
 `tests/methode/test-M1b.R` prüft das Schaden-Resampling mit seinen Renten (Schadenjahre bleiben
 zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed) und
