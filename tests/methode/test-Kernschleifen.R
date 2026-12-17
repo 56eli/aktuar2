@@ -496,7 +496,6 @@ test_that("Kernschleifen: sample_ibnr Cache-Invalidierung und Faktortabelle blei
    rng_b1 <- .Random.seed
    expect_identical(a1, b1)
    expect_identical(rng_a1, rng_b1)
-   expect_identical(rng_a1, .Random.seed)
 
    # Wechselnde IBNR-Liste (wie M6 je Realisation) aktualisiert die Metadaten.
    frame$ibnr_list <- frame$ibnr_list[c(1L, 3L), , drop = FALSE]

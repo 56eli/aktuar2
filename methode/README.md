@@ -914,7 +914,7 @@ umgesetzt:
   PR #6) bleibt als nächster Schritt offen; die bestehende `xl_cashflow()`-Optimierung aus
   Schritt 4 bleibt unverändert.
 
-`tests/methode/test-Kernschleifen.R` prüft in acht Blöcken (50 Erwartungen im Quelltext) die
+`tests/methode/test-Kernschleifen.R` prüft in acht Blöcken (49 Erwartungen im Quelltext) die
 bisherigen Kernschleifen-Pfade und zusätzlich, dass die gebaute Hülle keine 12-Ebenen-Arrays
 mehr enthält; die Cache-/Leading-Maske-Gleichheit von `sample_ibnr()` wird samt
 `.Random.seed` geprüft. Neu `tests/methode/test-Kernschleifen-2D.R` prüft in zwei Blöcken
