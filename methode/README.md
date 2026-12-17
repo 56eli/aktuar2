@@ -382,11 +382,18 @@ Die Hüllen `sicr_scenario_build()`, `sicr_scenario_run()`, `sicr_scenarios()`
 (M2), `.m5_build_case()`, `sicr_tail_scenario_run()`, `sicr_tail_scenarios()`,
 `sicr_tail_scenario_calibration()`, `sicr_tail_calibration_diagnostic()`,
 `sicr_tail_scenario_timeseries()` (M5), `sicr_uncertainty_report()` (M1b) und
-`sicr_standard_report()` (Standard) nehmen optional `cache = NULL`; ohne
-übergebenen Cache legt jeder Top-Level-Aufruf einen frischen an und reicht ihn
-an verschachtelte Aufrufe weiter, sodass keine Zustandsreste zwischen Aufrufen
-entstehen. Der Parameterbootstrap baut je Replikation bewusst frische Fälle,
-weil jede Ziehung neue `claims_data` erzeugt. Im Standardlauf teilen Diagnose,
+`sicr_standard_report()` (Standard) nehmen optional `cache = NULL`. Die
+zusammengesetzten Wrapper (`sicr_scenarios()`, `sicr_tail_scenarios()`,
+`sicr_tail_scenario_calibration()`, `sicr_tail_scenario_timeseries()`,
+`sicr_uncertainty_report()` und `sicr_standard_report()`) legen ohne
+übergebenen Cache einen frischen an und reichen ihn an verschachtelte Aufrufe
+weiter (`sicr_tail_calibration_diagnostic()` reicht ihn an
+`sicr_tail_scenario_calibration()` weiter), sodass keine Zustandsreste zwischen
+Aufrufen entstehen; die Basis-Funktionen `sicr_scenario_build()`,
+`sicr_scenario_run()`, `.m5_build_case()` und `sicr_tail_scenario_run()` geben
+`cache = NULL` lediglich weiter und bauen dann frisch ohne Cache-Umgebung. Der
+Parameterbootstrap baut je Replikation bewusst frische Fälle, weil jede Ziehung
+neue `claims_data` erzeugt. Im Standardlauf teilen Diagnose,
 Prozess, Szenario-Ensemble und Backtest denselben Cache; im Backtest teilen
 alle fünf Szenarien je Stichtag die Vorbereitung (1 Vorbereitungslauf statt 6),
 und die drei linearen Szenarien teilen die Pools (3 Poolläufe statt 6 Aufbauten
