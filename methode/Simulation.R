@@ -21,6 +21,136 @@
 
 .sicr_batch_cache <- new.env(parent = emptyenv())
 
+# Effizienzpfade im Methoden-Layer (Issue #55, Schritt 6: C-V02/D-V01).
+#
+# Die Paketfunktionen sicr::ibnr_transform2dataframe() und
+# sicr::generate_annuity_payments() werden fuer die Methode lokal nachgebaut,
+# ohne Paket-Namespace oder Quelltext von sicr 1.1.1 zu veraendern. Die
+# Nachbauten liefern fuer gueltige Eingaben identische Ergebnisse (gleiche
+# Spalten, Typen, Reihenfolge, Namen und Attribute) und sind nur auf den
+# Hotspot-Pfaden schneller: C-V02 ersetzt die dplyr/tidyr-Kette durch
+# expand.grid()/rep() in base-R, D-V01 baut die Rentenzahlungsmatrix ohne
+# Zeilenschleife auf. Fuer ungewoehnliche oder ungueltige Eingaben (fehlende
+# Spalten, NA/Werte ausserhalb des gueltigen Bereichs, negative cut_first)
+# greifen die Nachbauten auf die Paketfunktion zurueck.
+
+sicr_ibnr_transform2dataframe <- function(expected_rounded_ibnr_numbers) {
+   if (!is.matrix(expected_rounded_ibnr_numbers) ||
+       !is.numeric(expected_rounded_ibnr_numbers) ||
+       is.null(rownames(expected_rounded_ibnr_numbers)) ||
+       is.null(colnames(expected_rounded_ibnr_numbers)) ||
+       anyNA(expected_rounded_ibnr_numbers) ||
+       any(expected_rounded_ibnr_numbers < 0) ||
+       any(expected_rounded_ibnr_numbers !=
+           floor(expected_rounded_ibnr_numbers))) {
+      return(sicr::ibnr_transform2dataframe(expected_rounded_ibnr_numbers))
+   }
+   origin_years <- suppressWarnings(as.integer(rownames(
+      expected_rounded_ibnr_numbers
+   )))
+   dev_years <- suppressWarnings(as.integer(colnames(
+      expected_rounded_ibnr_numbers
+   )))
+   if (anyNA(origin_years) || anyNA(dev_years)) {
+      return(sicr::ibnr_transform2dataframe(expected_rounded_ibnr_numbers))
+   }
+   last_orig_year <- max(origin_years)
+
+   # Reihenfolge wie as.vector(matrix): Origin_year laeuft am schnellsten.
+   grid <- expand.grid(
+      Origin_year = origin_years,
+      Dev_year_of_growing_large = dev_years,
+      KEEP.OUT.ATTRS = FALSE,
+      stringsAsFactors = FALSE
+   )
+   numbers <- as.vector(expected_rounded_ibnr_numbers)
+   grid <- grid[rep(seq_len(NROW(grid)), numbers), , drop = FALSE]
+   grid$Dev_year_since_large <- last_orig_year - grid$Origin_year -
+      grid$Dev_year_of_growing_large + 2
+   grid <- grid[order(-grid$Origin_year,
+                      grid$Dev_year_of_growing_large), , drop = FALSE]
+   rownames(grid) <- NULL
+   grid
+}
+
+sicr_prepare_ibnr <- function(large_claims_list,
+                              first_orig_year,
+                              last_orig_year,
+                              exposure = NULL,
+                              years_for_ibnr_pools = NULL) {
+   if (is.null(exposure)) {
+      exposure <- data.frame(
+         Origin_year = first_orig_year:last_orig_year,
+         Exposure = 1
+      )
+   }
+   if (is.null(years_for_ibnr_pools)) {
+      years_for_ibnr_pools <- first_orig_year:last_orig_year
+   }
+   additive_model <- sicr::get_additive_ibnr_model(
+      large_claims_list, first_orig_year, last_orig_year, exposure,
+      years_for_ibnr_pools
+   )
+   expected <- sicr::get_expected_ibnr_numbers(additive_model, exposure)
+   rounded <- sicr::round_expected_ibnr_numbers(expected)
+   df <- sicr_ibnr_transform2dataframe(rounded)
+   pools <- sicr::generate_ibnr_pools(
+      large_claims_list, first_orig_year, last_orig_year,
+      years_for_ibnr_pools
+   )
+   list(df, pools)
+}
+
+sicr_generate_annuity_payments <- function(annuities,
+                                           last_orig_year,
+                                           indices = NULL,
+                                           future_annuities = FALSE) {
+   if (NROW(annuities) < 1) {
+      return(NULL)
+   }
+   required <- c("Annuity_start", "Entering_year", "Annuity_end",
+                 "Calendar_year", "Annual_payment", "Dynamic")
+   if (!is.data.frame(annuities) || !all(required %in% names(annuities))) {
+      return(sicr::generate_annuity_payments(
+         annuities = annuities, last_orig_year = last_orig_year,
+         indices = indices, future_annuities = future_annuities
+      ))
+   }
+   leading_zeros <- pmax(0, annuities$Annuity_start -
+      annuities$Entering_year)
+   lasting <- ifelse(annuities$Annuity_end == 0, 130,
+                     annuities$Annuity_end - annuities$Annuity_start)
+   cut_first <- annuities$Calendar_year - annuities$Entering_year + 1
+   if (future_annuities) {
+      cut_first <- cut_first - 1
+   }
+   if (any(!is.finite(leading_zeros)) || any(!is.finite(lasting)) ||
+       any(!is.finite(cut_first)) || any(cut_first < 0) ||
+       any(lasting < 0) ||
+       any(!is.finite(annuities$Annual_payment)) ||
+       any(!is.finite(annuities$Dynamic))) {
+      return(sicr::generate_annuity_payments(
+         annuities = annuities, last_orig_year = last_orig_year,
+         indices = indices, future_annuities = future_annuities
+      ))
+   }
+   if (any(annuities$Calendar_year != last_orig_year)) {
+      indexed_payment_per_year <- sicr::apply_index(
+         payments = annuities$Annual_payment,
+         original_cal_years = annuities$Calendar_year,
+         new_cal_years = last_orig_year,
+         indices = indices
+      )
+   } else {
+      indexed_payment_per_year <- annuities$Annual_payment
+   }
+   exponents <- outer(cut_first - leading_zeros, 0:129, "+")
+   valid <- exponents >= 0 & exponents <= lasting
+   # pmax(..., 0) verhindert 0^negative_Exponent fuer ungueltige Zellen.
+   powers <- (1 + annuities$Dynamic)^pmax(exponents, 0)
+   valid * indexed_payment_per_year * powers
+}
+
 # Kernschleifen-Optimierungen (Issue #55, Schritt 5).
 #
 # Die Paketfunktionen sicr::xl_cashflow() und sicr:::get_matrix_info() sowie
@@ -395,6 +525,18 @@
    env$.sicr_kern_make_sample_ibnr <- .sicr_kern_make_sample_ibnr
    env$.sicr_kern_make_sample_next_year <-
       .sicr_kern_make_sample_next_year
+   # Schritt 6 nur setzen, wenn der Aufrufer (z. B. M4/M6) prepare_ibnr
+   # nicht bereits durch eine fachliche Variante ersetzt hat.
+   if (identical(get("prepare_ibnr", envir = parent, inherits = TRUE),
+                 sicr::prepare_ibnr)) {
+      env$prepare_ibnr <- sicr_prepare_ibnr
+   }
+   if (identical(
+      get("generate_annuity_payments", envir = parent, inherits = TRUE),
+      sicr::generate_annuity_payments
+   )) {
+      env$generate_annuity_payments <- sicr_generate_annuity_payments
+   }
    env
 }
 

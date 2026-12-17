@@ -186,7 +186,7 @@ ibnr_pool_groups <- function(large_claims_list,
            call. = FALSE)
    }
 
-   basis <- sicr::prepare_ibnr(
+   basis <- sicr_prepare_ibnr(
       large_claims_list = large_claims_list,
       first_orig_year = first_orig_year,
       last_orig_year = last_orig_year,
@@ -1876,7 +1876,7 @@ sicr_pool_threshold_calibration <- function(base,
    n_known <- NROW(case$large_claims_list)
 
    # IBNR-Zellen, die im backtest_year gross werden (M3-Abdeckung der Hoehen).
-   prep <- sicr::prepare_ibnr(
+   prep <- sicr_prepare_ibnr(
       large_claims_list = case$large_claims_list,
       first_orig_year = vignette_base$first_orig_year,
       last_orig_year = vignette_base$last_orig_year,

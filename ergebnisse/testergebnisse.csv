@@ -93,6 +93,10 @@
 "tests/methode/test-E2E.R","E2E: Normalisierung und Permutationspruefung machen Ergebnisse reihenfolgeunabhaengig",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-E2E.R","E2E: Failure-Injection schlaegt erwartet fehl",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-E2E.R","E2E: Kalibrierung liefert Bias-, Abdeckungs- und SBC-Kennzahlen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Effizienz.R","Effizienz: ibnr_transform2dataframe entspricht sicr::ibnr_transform2dataframe",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Effizienz.R","Effizienz: sicr_prepare_ibnr entspricht sicr::prepare_ibnr",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Effizienz.R","Effizienz: generate_annuity_payments entspricht sicr::generate_annuity_payments",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Effizienz.R","Effizienz: sicr_batch nutzt die Nachbauten und erhaelt Custom-Hooks",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Geschwindigkeit.R","Geschwindigkeit: Basis und feste Seed-Parameter sind deterministisch",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Geschwindigkeit.R","Geschwindigkeit: Profil liefert Funktionszeiten aus Rprof",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Geschwindigkeit.R","Geschwindigkeit: Profil ist mit dem Standardlauf gekoppelt",TRUE,FALSE,FALSE,FALSE
