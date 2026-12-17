@@ -22,7 +22,11 @@ if (!datensatz_arg %in% c("minimal", "full", "beide")) {
 }
 lies_int <- function(position, name, minimum = 1L) {
    if (length(args) < position) return(NULL)
-   wert <- suppressWarnings(as.integer(args[[position]]))
+   text <- args[[position]]
+   if (!grepl("^[0-9]+$", text)) {
+      stop(name, " muss eine ganze Zahl >= ", minimum, " sein.", call. = FALSE)
+   }
+   wert <- suppressWarnings(as.integer(text))
    if (is.na(wert) || wert < minimum) {
       stop(name, " muss eine ganze Zahl >= ", minimum, " sein.", call. = FALSE)
    }

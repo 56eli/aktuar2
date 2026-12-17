@@ -144,4 +144,14 @@ test_that("Geschwindigkeit: Skript schreibt Komponentenzeiten mit Backtest", {
    expect_gt(daten$backtest_seconds, 0)
    expect_equal(daten$sicr_version, as.character(utils::packageVersion("sicr")))
    expect_true(nzchar(daten$r_version))
+
+   log_bad <- suppressWarnings(system2(
+      rscript,
+      c("skripte/methode_geschwindigkeit.R", "minimal", "1.5"),
+      stdout = TRUE, stderr = TRUE
+   ))
+   expect_false(is.null(attr(log_bad, "status")))
+   expect_true(any(grepl("n muss eine ganze Zahl >= 1 sein", log_bad,
+                         fixed = TRUE)),
+               info = paste(log_bad, collapse = "\n"))
 })
