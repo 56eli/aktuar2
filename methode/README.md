@@ -32,7 +32,7 @@ und Grenzen.
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
 | Geschwindigkeitsmessung (Issue #55) | **Schritte 1–6 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard, vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife, profilgesteuerte Kernschleifen in der lokalen `sicr_batch()`-Kopie (`xl_cashflow()`, `sample_next_year()`/`get_matrix_info()`, `sample_ibnr()`) und Effizienzpfade `C-V02`/`D-V01` als Methoden-Layer-Nachbauten für `ibnr_transform2dataframe()`/`prepare_ibnr()`/`generate_annuity_payments()`; Nachher-Werte dokumentiert | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R`, `M4.R`, `M6.R` |
-| Geschwindigkeitsmessung (Issue #63) | **Schritt 1 (leicht) umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; mittlere/hohe Punkte aus Issue #63 bleiben nächste Schritte | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R` |
+| Geschwindigkeitsmessung (Issue #63) | **Schritte 1–2 umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`) sowie optimierte Bootstrap-Vorbereitung (invariante Basis einmal, Replikat-Setup aus wiederverwendeten Claim-Blöcken, konservativer Fallback) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; übrige mittlere/hohe Punkte aus Issue #63 bleiben nächste Schritte | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R`, `M1b.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -613,9 +613,64 @@ Validierungs-Memo `minimal` 5,625 s (−4,8 %) / `full` 26,291 s (−6,0 %), Set
 `minimal` im Bereich der Laufzeitschwankung, auf `full` klar darüber; alle drei Punkte
 bleiben wegen der bitgleichen Ergebnisse und des klaren `full`-Gewinns im PR enthalten.
 Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die
-Schritt-1-Basismessung. Die mittleren und hohen Punkte aus Issue #63 (Bootstrap-Vorbereitung,
-`prepare_data()`/`generate_pools()`-Hotspots, Kernschleife/Setup-Sharing, vollständige
+Schritt-1-Basismessung. Die übrigen mittleren und hohen Punkte aus Issue #63
+(`prepare_data()`/`generate_pools()`-Hotspots, Kernschleife/Setup-Sharing, vollständige
 Neufassung, Szenario-/Backtest-Architektur) bleiben nächste Schritte.
+
+### Bootstrap-Vorbereitung (Issue #63, Schritt 2)
+
+Der mittlere Punkt **Bootstrap-Vorbereitung optimieren** ist ohne Änderung an `sicr` 1.1.1,
+paperkonformen Defaults, Methodenregeln oder Ergebnis-CSVs umgesetzt:
+
+- **Invariante Basis einmal vorbereiten:** `.m1b_bootstrap_plan()` trennt die Prüfung und
+  Zerlegung der Bootstrap-Basis (Claim- und Rentenzeilen je `Claim_id`) von der Ziehung je
+  Seed; `.m1b_bootstrap_draw()` zieht je Replikat nur noch die Einheiten und baut die
+  `Claim_id`-Zuordnung aus demselben Plan. `bootstrap_claims()` und `sicr_bootstrap()`
+  bleiben in Signatur, Rückgabe und RNG-Verhalten unverändert. `.m2_scenario_prepare()` teilt
+  den Validierungs-/Cache-Pfad mit `sicr_scenario_build()`; `sicr_uncertainty_report()` reicht
+  den bereits gebauten Basisfall an den Bootstrap durch.
+- **Replikat-Setup bündeln:** Der Fast-Pfad in `.m1b_bootstrap_config()` baut die
+  vorbereiteten Claim-Blöcke der Basis einmal auf und setzt jede Replikation in Base R aus den
+  gezogenen Blöcken zusammen (neue `Claim_id`, `order(..., method = "radix")` wie
+  `dplyr::arrange()`, danach unverändert `attach_future_annuities()`, `generate_pools()`,
+  Claims-Liste und Historie). Damit entfallen `prepare_data()`/`claims_data_ok()` und die
+  erneute Zerlegung je Replikat.
+- **Konservativer Fallback:** Bei Warnungen (z. B. mehr als fünf neue Renten je Schaden und
+  Kalenderjahr), leerem verlängertem Datensatz oder wenn in einer Replikation ein
+  Basis-Kalenderjahr fehlt (mögliche Verschiebung der `reduce_data()`-Schwelle), greift je
+  Replikat der bisherige `sicr_scenario_build()`-Pfad mit unverändertem Warn-/Fehlerverhalten.
+  Die gezogenen Schäden, bekannten Schäden, Pools, Historien, IBNR-Listen und alle
+  Ergebnis-/RNG-Zustände sind bitgleich.
+
+`tests/methode/test-Bootstrap-Vorbereitung.R` prüft in vier Blöcken (36 Erwartungen) den
+aktiven Fast-Pfad per `expect_identical` gegen den frischen Aufbau auf `minimal` und `full`
+(inklusive `Claim_id`-Sortierung mit mehrstelligen Ziehungsnummern), Plan/Draw und
+`calendar_year`-Einheit samt Zufallsseed, die Fallback-Fälle (Warnung mit genau einer Warnung
+je Replikat, leeres `extended`, fehlendes Kalenderjahr) sowie die bitgleiche
+`sicr_bootstrap()`-Ausgabe gegen den bisherigen Pfad.
+
+**Messung vorher/nachher** (2026-12-17 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
+Aufwärmlauf, je drei Standardläufe mit `sicr_benchmark_lauf()`, Seed 12345, Median; der
+Memo-Cache wird vor jedem gemessenen Lauf zurückgesetzt; absolute Zeiten sind maschinen- und
+laufzeitabhängig):
+
+| Datensatz | Stand | Laufzeit gesamt | Prozess | Bootstrap | Szenarien | Diagnose | Backtest |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `minimal` | `origin/main` (`d1a9603`) | 5,519 s | 0,183 s | 1,143 s | 1,565 s | 0,417 s | 2,165 s |
+| `minimal` | Branch (#65) | 5,017 s | 0,152 s | 0,713 s | 1,643 s | 0,417 s | 2,104 s |
+| `full` | `origin/main` (`d1a9603`) | 23,301 s | 0,435 s | 2,913 s | 9,787 s | 0,803 s | 9,275 s |
+| `full` | Branch (#65) | 21,980 s | 0,542 s | 2,000 s | 9,603 s | 0,791 s | 9,087 s |
+
+Der Standardlauf sinkt damit auf `minimal` um ca. 9,1 % (5,519 → 5,017 s) und auf `full` um
+ca. 5,7 % (23,301 → 21,980 s); die Bootstrap-Komponente sinkt auf `minimal` um ca. 37,6 %
+(1,143 → 0,713 s) und auf `full` um ca. 31,3 % (2,913 → 2,000 s). Die übrigen Komponenten
+liegen im Laufzeitrauschen. Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*`
+bleiben unverändert die Schritt-1-Basismessung.
+
+Als nächste Schritte aus Issue #63 bleiben die gezielten
+`prepare_data()`/`generate_pools()`-Hotspots (`%in%`, `duplicated.data.frame()`,
+`add_missing_years()`), Kernschleife/Setup-Sharing, die vollständige Neufassung und die
+Szenario-/Backtest-Architektur offen.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
@@ -2424,6 +2479,11 @@ identischer Ausgabe für ungültige Eingaben und Nicht-Speicherung von Fehlern, 
 von `sicr_prepare_data()` mit `sicr::prepare_data()`, die memoisierten Setup-Helfer
 (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`) inklusive
 Warnungs-/Fehlerverhalten und Custom-Hook-Erhalt in `sicr_batch()`.
+`tests/methode/test-Bootstrap-Vorbereitung.R` prüft die Bootstrap-Vorbereitung aus Issue #63:
+aktiver Fast-Pfad und `expect_identical` zu Boot/Config/Case auf `minimal` und `full`,
+Plan/Draw und `calendar_year`-Einheit samt Zufallsseed, Fallback bei Warnung, leerem
+`extended` und fehlendem Basiskalenderjahr sowie die bitgleiche `sicr_bootstrap()`-Ausgabe
+gegen den bisherigen Pfad.
 `tests/methode/test-M1b.R` prüft das Schaden-Resampling mit seinen Renten (Schadenjahre bleiben
 zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed) und
 die optionale Kalenderjahr-Kohortenziehung (`unit = "calendar_year"`: alle Schäden eines
