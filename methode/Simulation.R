@@ -21,6 +21,383 @@
 
 .sicr_batch_cache <- new.env(parent = emptyenv())
 
+# Kernschleifen-Optimierungen (Issue #55, Schritt 5).
+#
+# Die Paketfunktionen sicr::xl_cashflow() und sicr:::get_matrix_info() sowie
+# die inneren Helfer sample_ibnr()/sample_next_year() werden fuer die lokale
+# sicr()-Kopie nur im Methoden-Layer beschleunigt; Paket-Namespace und
+# Quelltext von sicr 1.1.1 bleiben unveraendert. Die Optimierungen veraendern
+# weder RNG-Reihenfolge noch Rechenreihenfolge: xl_cashflow() arbeitet nur auf
+# den Zeilen mit nichtverschwindenden Zukunftszahlungen und schneidet
+# abschliessende Nullspalten ab (beide lassen das Ergebnis exakt null),
+# get_matrix_info() nutzt vorberechnete, exakt gleiche Lookup-Tabellen, und
+# sample_ibnr() ersetzt Vectorize() durch direkte Matrixzuweisung bei
+# unveraenderter Zufallsziehung.
+
+.sicr_kern_make_xl_cashflow <- function(orig_xl, parent) {
+   inc2cum <- get("inc2cum", envir = parent, inherits = TRUE)
+   cum2inc <- get("cum2inc", envir = parent, inherits = TRUE)
+   gen_xl_idx <- get("generate_xl_indices_per_claim", envir = parent,
+                     inherits = TRUE)
+   state <- new.env(parent = emptyenv())
+   function(future_payments, claims_list, history, reinsurance,
+            indices = NULL, xl_indices_per_claim = NULL,
+            output = "future") {
+      if (!identical(output, "future") ||
+          !is.matrix(future_payments) || !is.matrix(history) ||
+          !is.numeric(future_payments) || !is.numeric(history) ||
+          is.data.frame(future_payments) || is.data.frame(history)) {
+         return(orig_xl(future_payments = future_payments,
+                        claims_list = claims_list, history = history,
+                        reinsurance = reinsurance, indices = indices,
+                        xl_indices_per_claim = xl_indices_per_claim,
+                        output = output))
+      }
+      n <- nrow(future_payments)
+      h_count <- ncol(history)
+      f_count <- ncol(future_payments)
+      if (n < 1L || h_count < 1L || f_count < 1L ||
+          n != nrow(history) || anyNA(future_payments) ||
+          anyNA(history) || length(claims_list$Origin_year) != n) {
+         return(orig_xl(future_payments = future_payments,
+                        claims_list = claims_list, history = history,
+                        reinsurance = reinsurance, indices = indices,
+                        xl_indices_per_claim = xl_indices_per_claim,
+                        output = output))
+      }
+      if (is.null(xl_indices_per_claim)) {
+         if (is.null(indices) || is.null(colnames(history))) {
+            return(orig_xl(future_payments = future_payments,
+                           claims_list = claims_list, history = history,
+                           reinsurance = reinsurance, indices = indices,
+                           xl_indices_per_claim = xl_indices_per_claim,
+                           output = output))
+         }
+         first_orig_year <- min(as.integer(colnames(history)))
+         last_orig_year <- max(as.integer(colnames(history)))
+         if (is.na(first_orig_year) || is.na(last_orig_year)) {
+            return(orig_xl(future_payments = future_payments,
+                           claims_list = claims_list, history = history,
+                           reinsurance = reinsurance, indices = indices,
+                           xl_indices_per_claim = xl_indices_per_claim,
+                           output = output))
+         }
+         if (!exists("xl_base", envir = state, inherits = FALSE) ||
+             !identical(state$first_orig_year, first_orig_year) ||
+             !identical(state$last_orig_year, last_orig_year) ||
+             !identical(state$reinsurance, reinsurance) ||
+             !identical(state$indices, indices)) {
+            synthetisch <- data.frame(
+               Origin_year = first_orig_year:last_orig_year,
+               Claim_id = as.character(first_orig_year:last_orig_year)
+            )
+            state$xl_base <- gen_xl_idx(
+               claims_list = synthetisch, reinsurance = reinsurance,
+               indices = indices, first_orig_year = first_orig_year,
+               last_orig_year = last_orig_year
+            )
+            state$first_orig_year <- first_orig_year
+            state$last_orig_year <- last_orig_year
+            state$reinsurance <- reinsurance
+            state$indices <- indices
+         }
+         row_idx <- match(as.character(claims_list$Origin_year),
+                          rownames(state$xl_base))
+         if (anyNA(row_idx)) {
+            return(orig_xl(future_payments = future_payments,
+                           claims_list = claims_list, history = history,
+                           reinsurance = reinsurance, indices = indices,
+                           xl_indices_per_claim = NULL,
+                           output = output))
+         }
+         xl_indices_per_claim <- state$xl_base[row_idx, , drop = FALSE]
+         rownames(xl_indices_per_claim) <- claims_list$Claim_id
+      }
+      if (!is.matrix(xl_indices_per_claim) ||
+          nrow(xl_indices_per_claim) != n ||
+          ncol(xl_indices_per_claim) < h_count + f_count) {
+         return(orig_xl(future_payments = future_payments,
+                        claims_list = claims_list, history = history,
+                        reinsurance = reinsurance, indices = indices,
+                        xl_indices_per_claim = xl_indices_per_claim,
+                        output = output))
+      }
+      origin_years_all <- match(claims_list$Origin_year,
+                                reinsurance$Origin_year)
+      if (anyNA(origin_years_all)) {
+         return(orig_xl(future_payments = future_payments,
+                        claims_list = claims_list, history = history,
+                        reinsurance = reinsurance, indices = indices,
+                        xl_indices_per_claim = xl_indices_per_claim,
+                        output = output))
+      }
+      nz <- future_payments != 0
+      active <- which(rowSums(nz) > 0L)
+      out <- matrix(0, nrow = n, ncol = f_count)
+      rn <- rownames(history)
+      if (is.null(rn)) rn <- rownames(future_payments)
+      if (!is.null(rn)) rownames(out) <- rn
+      cn <- colnames(future_payments)
+      if (!is.null(cn)) {
+         colnames(out) <- cn
+      } else if (!is.null(colnames(history))) {
+         colnames(out) <- rep("", f_count)
+      }
+      if (!length(active)) return(out)
+      k <- max(which(colSums(nz[active, , drop = FALSE]) > 0L))
+      hist_a <- history[active, , drop = FALSE]
+      fut_a <- future_payments[active, seq_len(k), drop = FALSE]
+      idx_a <- xl_indices_per_claim[active, seq_len(h_count + k),
+                                    drop = FALSE]
+      expanded_a <- cbind(hist_a, fut_a)
+      cum_gross <- pmax(inc2cum(expanded_a), 0)
+      indexed_cum <- pmax(inc2cum(expanded_a / idx_a), 0)
+      ix <- which(cum_gross > 0)
+      adj <- rep(1, nrow(expanded_a) * ncol(expanded_a))
+      adj[ix] <- cum_gross[ix] / indexed_cum[ix]
+      origin_years <- origin_years_all[active]
+      ind_prio <- reinsurance$Priority[origin_years] * adj
+      ind_limit <- reinsurance$Limit[origin_years] * adj
+      after_quota <- cum_gross *
+         (1 - reinsurance$Quota_share[origin_years])
+      xl <- cum2inc(pmax(pmin(after_quota - ind_prio, ind_limit), 0))
+      xl_future <- xl[, h_count + seq_len(k), drop = FALSE]
+      if (length(active) == 1L) {
+         out[active, seq_len(k)] <- as.numeric(xl_future)
+      } else {
+         out[active, seq_len(k)] <- xl_future
+      }
+      out
+   }
+}
+
+.sicr_kern_matrix_info_lookup <- function(start_of_tail,
+                                           number_of_reserve_classes,
+                                           lengths_vector, orig_gmi) {
+   grid_dv <- rep(2:start_of_tail, times = number_of_reserve_classes)
+   grid_rc <- rep(0:(number_of_reserve_classes - 1L),
+                  each = start_of_tail - 1L)
+   list(
+      start = orig_gmi(
+         dev_year = grid_dv, reserve_class = grid_rc,
+         start_of_tail = start_of_tail,
+         number_of_reserve_classes = number_of_reserve_classes,
+         lengths_vector = lengths_vector, output = "start"
+      ),
+      sample_size = orig_gmi(
+         dev_year = grid_dv, reserve_class = grid_rc,
+         start_of_tail = start_of_tail,
+         number_of_reserve_classes = number_of_reserve_classes,
+         lengths_vector = lengths_vector, output = "sample_size"
+      )
+   )
+}
+
+.sicr_kern_make_sample_next_year <- function(frame) {
+   fn_env <- new.env(parent = frame)
+   cache <- new.env(parent = emptyenv())
+   fn_env$cache <- cache
+   orig_gmi <- get("get_matrix_info", envir = frame, inherits = TRUE)
+   fn_env$orig_gmi <- orig_gmi
+   fn <- function(classes_vector_before, dev_year_vector_before) {
+      lengths_vector <- pools_as_matrix[[1]]
+      st <- start_of_tail
+      nres <- number_of_reserve_classes
+      dv <- dev_year_vector_before + 1
+      if (!exists("lengths", envir = cache, inherits = FALSE) ||
+          !identical(cache$lengths, lengths_vector) ||
+          !identical(cache$start, st) ||
+          !identical(cache$nres, nres)) {
+         lookup <- .sicr_kern_matrix_info_lookup(
+            st, nres, lengths_vector, orig_gmi
+         )
+         cache$lengths <- lengths_vector
+         cache$start <- st
+         cache$nres <- nres
+         cache$start_lookup <- lookup$start
+         cache$size_lookup <- lookup$sample_size
+      }
+      if (anyNA(dv) || anyNA(classes_vector_before) ||
+          any(dv < 2L) || any(classes_vector_before < 0L) ||
+          any(classes_vector_before > nres - 1L)) {
+         di <- dv
+         ueber <- di > (st - 1L)
+         if (any(ueber)) di[ueber] <- st
+         ok <- !is.na(di) & !is.na(classes_vector_before) &
+            di >= 2L & classes_vector_before >= 0L &
+            classes_vector_before <= nres - 1L
+         start_of_pool_in_matrix <- rep(NA_real_, length(dv))
+         sample_sizes <- rep(NA_real_, length(dv))
+         if (any(ok)) {
+            idx_ok <- (di[ok] - 2) + classes_vector_before[ok] *
+               (st - 1L) + 1
+            start_of_pool_in_matrix[ok] <- cache$start_lookup[idx_ok]
+            sample_sizes[ok] <- cache$size_lookup[idx_ok]
+         }
+         if (any(!ok)) {
+            start_of_pool_in_matrix[!ok] <- orig_gmi(
+               dev_year = dv[!ok],
+               reserve_class = classes_vector_before[!ok],
+               start_of_tail = st,
+               number_of_reserve_classes = nres,
+               lengths_vector = lengths_vector, output = "start"
+            )
+            sample_sizes[!ok] <- orig_gmi(
+               dev_year = dv[!ok],
+               reserve_class = classes_vector_before[!ok],
+               start_of_tail = st,
+               number_of_reserve_classes = nres,
+               lengths_vector = lengths_vector, output = "sample_size"
+            )
+         }
+      } else {
+         di <- dv
+         ueber <- di > (st - 1L)
+         if (any(ueber)) di[ueber] <- st
+         idx <- (di - 2) + classes_vector_before * (st - 1L) + 1
+         start_of_pool_in_matrix <- cache$start_lookup[idx]
+         sample_sizes <- cache$size_lookup[idx]
+      }
+      random_row <- floor(runif(claims_count, 1, sample_sizes + 1))
+      result <- matrix(0, nrow = claims_count, ncol = 8)
+      active_claims <- which(dv <= end_of_tail)
+      result[active_claims, 1:7] <-
+         pools_as_matrix[[2]][start_of_pool_in_matrix[active_claims] - 1 +
+            random_row[active_claims], ]
+      result[, 1] <- result[, 1] *
+         tail_factor(dev_year = dv, start_of_tail = st,
+                     end_of_tail = end_of_tail)
+      result[active_claims, 8] <- random_row[active_claims]
+      result
+   }
+   environment(fn) <- fn_env
+   fn
+}
+
+.sicr_kern_make_sample_ibnr <- function(frame) {
+   force(frame)
+   fn <- function(gross_result_known_claims) {
+      ibnr_indices <- sapply(ibnr_list$Dev_year_of_growing_large,
+                             function(year) {
+         sample_1(ibnr_pools[[year - 1]], 1)
+      })
+      shift <- ibnr_list$Origin_year -
+         large_claims_list$Origin_year[ibnr_indices]
+      ungueltig <- length(shift) != NROW(ibnr_list) || anyNA(shift) ||
+         any(shift < 0) || any(shift != floor(shift))
+      if (ungueltig) {
+         non_vec_history <- function(shift, index) {
+            return(c(rep(0, shift), history[index, ],
+                     gross_result_known_claims[index, ])[seq(dev_years_count)])
+         }
+         vec_history <- Vectorize(non_vec_history,
+                                  vectorize.args = c("shift", "index"))
+         ibnr_payments <- t(vec_history(shift = shift,
+                                        index = ibnr_indices))
+      } else {
+         n_ibnr <- length(shift)
+         ibnr_payments <- matrix(0, nrow = n_ibnr,
+                                 ncol = dev_years_count)
+         for (i in seq_len(n_ibnr)) {
+            s <- shift[[i]]
+            idx <- ibnr_indices[[i]]
+            if (s < dev_years_count) {
+               h_end <- min(dev_years_count,
+                            s + hist_dev_years_count)
+               if (s + 1L <= h_end) {
+                  ibnr_payments[i, (s + 1L):h_end] <-
+                     history[idx, seq_len(h_end - s)]
+               }
+               g_start <- s + hist_dev_years_count + 1L
+               if (g_start <= dev_years_count) {
+                  ibnr_payments[i, g_start:dev_years_count] <-
+                     gross_result_known_claims[idx,
+                        seq_len(dev_years_count - g_start + 1L)]
+               }
+            }
+         }
+      }
+      rownames(ibnr_payments) <- paste0("IBNR", 1:NROW(ibnr_list))
+      colnames(ibnr_payments) <- first_orig_year:(last_orig_year + 250)
+      nonzero <- which(ibnr_payments != 0, arr.ind = TRUE)
+      if (nrow(nonzero) > 0L) {
+         new_cal_years <- first_orig_year - 1 + nonzero[, 2]
+         original_cal_years <- new_cal_years - shift[nonzero[, 1]]
+         cal_years <- indices$Calendar_year
+         new_match <- match(new_cal_years, cal_years)
+         original_match <- match(original_cal_years, cal_years)
+         if (anyNA(new_match) || anyNA(original_match)) {
+            stop(paste("Each year of original_cal_years and new_cal_years",
+                       "must appear in indices"), call. = FALSE)
+         }
+         factors <- indices$Transition_factor
+         index_ratio <- factors[new_match] / factors[original_match]
+         ibnr_payments[nonzero] <- ibnr_payments[nonzero] * index_ratio
+      }
+      leading_zeros <- ibnr_list$Origin_year - first_orig_year +
+         ibnr_list$Dev_year_of_growing_large - 1
+      ibnr_large_claim_payments <- ibnr_payments
+      for (current_row in seq(nrow(ibnr_large_claim_payments))) {
+         ibnr_large_claim_payments[current_row,
+            seq(leading_zeros[current_row])] <- 0
+      }
+      future_spalten <- (dev_years_count - 249L):dev_years_count
+      ibnr_large_claim_payments <-
+         ibnr_large_claim_payments[, future_spalten, drop = FALSE]
+      if (include_reinsurance) {
+         ibnr_reinsurance <- xl_cashflow(
+            future_payments = ibnr_payments[, future_spalten,
+                                            drop = FALSE],
+            claims_list = data.frame(Origin_year = ibnr_list$Origin_year,
+                                     Claim_id = rownames(ibnr_payments)),
+            history = ibnr_payments[, seq(hist_dev_years_count),
+                                    drop = FALSE],
+            reinsurance = reinsurance, indices = indices
+         )
+      } else {
+         ibnr_reinsurance <- matrix(0, nrow(ibnr_list), 250)
+      }
+      return(list(
+         ibnr_large_claim_payments = ibnr_large_claim_payments,
+         ibnr_reinsurance = ibnr_reinsurance
+      ))
+   }
+   environment(fn) <- frame
+   fn
+}
+
+.sicr_kern_patch_prefix <- function(prefix) {
+   ersetze <- function(name, fabrik) {
+      treffer <- vapply(prefix, function(e) {
+         is.call(e) && identical(e[[1L]], as.name("<-")) &&
+            identical(e[[2L]], as.name(name)) &&
+            is.call(e[[3L]]) &&
+            identical(e[[3L]][[1L]], as.name("function"))
+      }, logical(1L))
+      if (sum(treffer) == 1L) {
+         idx <- which(treffer)
+         prefix[[idx]] <<- call(
+            "<-", as.name(name),
+            as.call(list(as.name(fabrik), quote(environment())))
+         )
+      }
+   }
+   ersetze("sample_next_year", ".sicr_kern_make_sample_next_year")
+   ersetze("sample_ibnr", ".sicr_kern_make_sample_ibnr")
+   prefix
+}
+
+.sicr_kern_env <- function(parent) {
+   env <- new.env(parent = parent)
+   orig_xl <- get("xl_cashflow", envir = parent, inherits = TRUE)
+   env$xl_cashflow <- .sicr_kern_make_xl_cashflow(orig_xl, parent)
+   env$.sicr_kern_make_sample_ibnr <- .sicr_kern_make_sample_ibnr
+   env$.sicr_kern_make_sample_next_year <-
+      .sicr_kern_make_sample_next_year
+   env
+}
+
+
 .sicr_batch_build <- function(sim_fun) {
    if (!is.function(sim_fun)) {
       stop("sim_fun muss eine Funktion sein.", call. = FALSE)
@@ -43,6 +420,7 @@
    }
    loop_idx <- which(treffer)
    prefix <- exprs[seq_len(loop_idx - 1L)]
+   prefix <- .sicr_kern_patch_prefix(prefix)
    suffix <- exprs[loop_idx:length(exprs)]
    letzte <- suffix[[length(suffix)]]
    if (!is.call(letzte) || !identical(letzte[[1L]], as.name("return")) ||
@@ -167,7 +545,7 @@
    fun <- sim_fun
    formals(fun) <- tpl$formals
    body(fun) <- tpl$body
-   environment(fun) <- environment(sim_fun)
+   environment(fun) <- .sicr_kern_env(environment(sim_fun))
    fun
 }
 

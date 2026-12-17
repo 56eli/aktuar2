@@ -31,7 +31,7 @@ und Grenzen.
 | M1 Verteilung und Risikomaße | **umgesetzt:** Realisationssummen, Quantile/VaR/TVaR, Unterdeckung, Monte-Carlo-Fehler; äußerer Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt; Regeln E1–E3 mit Owner-Entscheidung A (getrennte Ausweisung bleibt Default) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
-| Geschwindigkeitsmessung (Issue #55) | **Schritte 1–4 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard und vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife; Nachher-Werte dokumentiert; profilgesteuerte Kernschleifen offen | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R` |
+| Geschwindigkeitsmessung (Issue #55) | **Schritte 1–5 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard, vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife und profilgesteuerte Kernschleifen in der lokalen `sicr_batch()`-Kopie (`xl_cashflow()`, `sample_next_year()`/`get_matrix_info()`, `sample_ibnr()`); Nachher-Werte dokumentiert; optional Schritt 6 (`C-V02`/`D-V01`) offen | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -461,6 +461,51 @@ Gesamtlauf um ca. 7 % bzw. 17 %. Direkt je
 bzw. von 79 ms auf 11 ms (ca. 7,2×), jeweils mit `identical()`-gleichem
 Ergebnis. Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*`
 bleiben die Schritt-1-Basismessung.
+
+### Kernschleifen-Optimierungen (Issue #55, Schritt 5)
+
+`methode/Simulation.R` beschleunigt die lokale `sicr()`-Kopie in `sicr_batch()` an den
+Profil-Hotspots aus Schritt 1, ohne Paket-Namespace oder Quelltext von `sicr` 1.1.1 zu
+ändern und ohne RNG-Reihenfolge oder Rechenreihenfolge zu verändern:
+
+- **`xl_cashflow()`** verarbeitet nur Zeilen mit nichtverschwindenden Zukunftszahlungen
+  und schneidet abschließende Nullspalten ab (beide Teile sind im Ergebnis exakt null);
+  die indizierte/XL-Rechnung läuft dadurch auf einer kleineren Teilmatrix. Die
+  XL-Indextabelle für IBNR-Aufrufe (ohne `xl_indices_per_claim`) wird je Aufruf
+  einmal erzeugt und für weitere IBNR-Realisierungen wiederverwendet.
+- **`sample_next_year()`/`get_matrix_info()`** ersetzen die `ifelse()`-Abfragen durch
+  einmal vorberechnete, exakt gleiche Lookup-Tabellen je `start_of_tail`,
+  `number_of_reserve_classes` und `pools_as_matrix[[1]]`; `tail_factor()` bleibt
+  unverändert aufgerufen, damit auch M5-Overrides (nichtlineare Tail-Formen) erhalten
+  bleiben.
+- **`sample_ibnr()`** ersetzt `Vectorize(non_vec_history)` durch direkte
+  Matrixzuweisung, schneidet die Zukunftsspalten per Index statt Doppeltransponierung und
+  berechnet die Indexfaktoren ohne doppelte `%in%`-Suche; die Zufallsziehungen
+  (`sample_1()`) bleiben in Anzahl und Reihenfolge exakt gleich.
+
+`tests/methode/test-Kernschleifen.R` prüft die Lookup-Tabellen gegen `get_matrix_info()`,
+das optimierte `xl_cashflow()` per `expect_identical` auf `minimal`/`full` (inklusive
+Nullzahlungen, einer aktiven Zeile, `xl_indices`-Cache sowie `history`/`total`) und
+`sicr_batch()` gegen `sicr(n = 1)` mit exaktem RNG-Zustand, Wiederholung und ohne
+Rückversicherung.
+
+**Nachher-Werte (Schritt 5)** (2026-12-17 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
+Aufwärmlauf, je fünf Läufe, Median; maschinen- und laufzeitabhängig):
+
+- Direkte Kernschleife `sicr_batch(full, n = 20, seeds 12345..12364)` gegen
+  `origin/main` `d8c989a`: **4,373 s → 3,427 s (−21,6 %)**; im `Rprof()`-Profil
+  (gleiche 20 Realisationen) sinkt `xl_cashflow()` von 1,21 s auf 0,38 s,
+  `sample_next_year()` inklusive `get_matrix_info()` von 0,38 s auf 0,25 s und
+  `sample_ibnr()` von 0,23 s auf 0,20 s.
+- Standardlauf `sicr_benchmark_lauf()` (Standardkonfiguration, Seed 12345, je Datensatz
+  drei Läufe, Median gegen `d8c989a`): `minimal` 6,52 s → 6,38 s, `full`
+  29,08 s → 29,33 s (der Standardlauf ist nach den Schritten 2–4 stark von Setup und
+  übrigen Komponenten geprägt, die Schritt-5-Differenz liegt hier in der
+  Laufzeitschwankung; die Prozess-Komponente `full` sinkt von 0,66 s auf 0,57 s).
+  Gegenüber der Schritt-1-Basismessung (13,70 s / 52,83 s) liegt der Standardlauf nach
+  den Schritten 2–5 bei 6,38 s / 29,33 s (−53 % / −44 %).
+- Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die
+  Schritt-1-Basismessung.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
@@ -2254,6 +2299,10 @@ Realisation, die Summen je Anfall- und Kalenderjahr, Reproduzierbarkeit über de
 `sicr(n = 1)` je Realisation (inklusive `detailed_export` und RNG-Zustand) sowie des
 Standardlaufs (Prozess, M1b-Bootstrap, Szenarien, M3/M5-Backtest) und von M4-EB, M5-Varianten,
 M6-Zählschicht und E2E gegen die ungebatchte Referenz auf `minimal` und `full`.
+`tests/methode/test-Kernschleifen.R` prüft die Lookup-Tabellen gegen `get_matrix_info()`,
+das optimierte `xl_cashflow()` per `expect_identical` auf `minimal`/`full` (inklusive
+Null-/Einzelzeilen, Cache und `history`/`total`) sowie die bitgleiche `sicr_batch()`-
+Ausgabe und den exakten RNG-Zustand mit Wiederholung und ohne Rückversicherung.
 `tests/methode/test-M1b.R` prüft das Schaden-Resampling mit seinen Renten (Schadenjahre bleiben
 zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed) und
 die optionale Kalenderjahr-Kohortenziehung (`unit = "calendar_year"`: alle Schäden eines
