@@ -364,7 +364,7 @@ pool_diagnostics <- function(pools,
       }
       first_orig_year <- .m2_int_scalar(first_orig_year, "first_orig_year")
       last_orig_year <- .m2_int_scalar(last_orig_year, "last_orig_year")
-      prep <- sicr::prepare_ibnr(
+      prep <- sicr_prepare_ibnr(
          large_claims_list = large_claims_list,
          first_orig_year = first_orig_year,
          last_orig_year = last_orig_year,
@@ -564,7 +564,7 @@ pool_composition <- function(pools,
          stop("first_orig_year und last_orig_year sind fuer IBNR-Pools noetig.",
               call. = FALSE)
       }
-      prep <- sicr::prepare_ibnr(
+      prep <- sicr_prepare_ibnr(
          large_claims_list = large_claims_list,
          first_orig_year = first_orig_year,
          last_orig_year = last_orig_year,

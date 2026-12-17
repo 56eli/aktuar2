@@ -394,7 +394,7 @@ ibnr_count_model <- function(large_claims_list,
       additive_model = additive_model,
       expected = expected,
       deterministic = deterministic,
-      deterministic_claims = sicr::ibnr_transform2dataframe(deterministic),
+      deterministic_claims = sicr_ibnr_transform2dataframe(deterministic),
       exposure = exp_sorted,
       first_orig_year = first_orig_year,
       last_orig_year = last_orig_year,
@@ -727,7 +727,7 @@ sicr_count_layer_run <- function(base,
    )
    counts <- draw_ibnr_counts(model, n = n, seed = count_seed,
                               method = model$method)
-   prep <- sicr::prepare_ibnr(
+   prep <- sicr_prepare_ibnr(
       large_claims_list = case$large_claims_list,
       first_orig_year = merged$first_orig_year,
       last_orig_year = merged$last_orig_year,
@@ -774,7 +774,7 @@ sicr_count_layer_run <- function(base,
          array(0, dim = cohort_dim, dimnames = cohort_dn)
    }
    ibnr_list_list <- lapply(seq_len(n), function(i) {
-      sicr::ibnr_transform2dataframe(counts[, , i])
+      sicr_ibnr_transform2dataframe(counts[, , i])
    })
    ibnr_prepared_list <- lapply(ibnr_list_list, function(ibnr_list_i) {
       list(ibnr_list_i, ibnr_pools)

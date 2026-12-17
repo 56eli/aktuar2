@@ -327,7 +327,7 @@ sicr_bootstrap <- function(base,
          seed = process_seed,
          progress = FALSE
       )
-      ibnr_list <- sicr::prepare_ibnr(
+      ibnr_list <- sicr_prepare_ibnr(
          large_claims_list = case$large_claims_list,
          first_orig_year = cfg$first_orig_year,
          last_orig_year = cfg$last_orig_year,
