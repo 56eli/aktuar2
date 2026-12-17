@@ -77,10 +77,10 @@ if (!exists("sicr_batch", mode = "function")) {
 # --- Case-Cache (Issue #55, Schritt 3) --------------------------------------
 # prepare_data() und generate_pools() sind deterministisch. Der Cache haelt
 # die vorbereiteten Daten (Indizes, extended, bekannte Schaeden, Historie) und
-# die Pools je wirksamer Eingabekonfiguration. Schluessel sind
-# gzip-komprimierte serialize()-Bytes aller wirksamen Eingaben; sie werden per
-# identical() verglichen (verlustfreie Kompression, also exakte Gleichheit
-# ohne Hash-Kollisionsrisiko). Geaenderte Eingaben erzeugen einen anderen
+# die Pools je wirksamer Eingabekonfiguration. Schluessel sind unkomprimierte
+# serialize()-Bytes aller wirksamen Eingaben; sie werden per identical()
+# verglichen (exakte Gleichheit ohne Hash-Kollisionsrisiko, ohne die gzip-
+# Kompression je Schluessel). Geaenderte Eingaben erzeugen einen anderen
 # Schluessel und bauen automatisch neu. Oeffentliche Huelle-Funktionen legen je
 # Top-Level-Aufruf einen frischen Cache an oder nutzen einen uebergebenen,
 # sodass keine Zustandsreste zwischen Aufrufen entstehen;
@@ -121,7 +121,7 @@ sicr_case_cache_stats <- function(cache) {
 }
 
 .m2_case_key <- function(x) {
-   memCompress(serialize(x, connection = NULL, version = 2L), type = "gzip")
+   serialize(x, connection = NULL, version = 2L)
 }
 
 .m2_case_tail_key <- function(tail_form, tail_shape, tail_rate) {
@@ -712,7 +712,7 @@ sicr_scenario_build <- function(config, cache = NULL) {
                                        index_re_future = index_re_future),
          index_year = index_year
       )
-      extended <- sicr::prepare_data(
+      extended <- sicr_prepare_data(
          claims_data = config$claims_data,
          indices = indices,
          threshold = threshold,

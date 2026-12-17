@@ -21,6 +21,228 @@
 
 .sicr_batch_cache <- new.env(parent = emptyenv())
 
+# Memoisierung reiner Validierungs- und Setup-Helfer (Issue #63, Schritt 1).
+#
+# Validierungspruefungen und reine Setup-Helfer laufen in Szenario-/Backtest-
+# Aufrufen fuer exakt dieselben Eingaben wiederholt. Der Cache haelt je Scope
+# eine Liste aus Schluessel (die tatsaechlichen Argumente) und Ergebnis und
+# vergleicht per identical(); damit ist die Gleichheit exakt und ohne
+# Hash-Kollisionsrisiko. Ergebnisse mit Warnung werden nicht gespeichert und
+# erneut berechnet, damit Warnungen unveraendert wiederholt werden; Fehler
+# werden nie gespeichert. Validierungspruefungen speichern nur erfolgreiche
+# TRUE-Ergebnisse, ungueltige Eingaben laufen daher weiter durch die
+# Paketpruefung und melden sich mit identischer Ausgabe. Je Scope werden
+# hoechstens 64 Eintraege gehalten (aeltester weicht), damit der Cache in
+# langen Sitzungen begrenzt bleibt. Ein Reset ist ueber .sicr_memo_reset()
+# moeglich; .sicr_memo_stats() liefert Diagnosezaehler.
+
+.sicr_memo_cache <- new.env(parent = emptyenv())
+.sicr_memo_cache$entries <- list()
+.sicr_memo_cache$stats <- list()
+
+.sicr_memo_stats <- function(scope = NULL) {
+   if (is.null(scope)) return(.sicr_memo_cache$stats)
+   stats <- .sicr_memo_cache$stats[[scope]]
+   if (is.null(stats)) stats <- c(hits = 0L, misses = 0L, entries = 0L)
+   stats
+}
+
+.sicr_memo_reset <- function(scope = NULL) {
+   if (is.null(scope)) {
+      .sicr_memo_cache$entries <- list()
+      .sicr_memo_cache$stats <- list()
+   } else {
+      .sicr_memo_cache$entries[[scope]] <- NULL
+      .sicr_memo_cache$stats[[scope]] <- NULL
+   }
+   invisible(NULL)
+}
+
+.sicr_memo_get <- function(scope, key, compute, only_true = FALSE,
+                           cache_if = NULL, max_entries = 64L) {
+   entries <- .sicr_memo_cache$entries[[scope]]
+   stats <- .sicr_memo_cache$stats[[scope]]
+   if (is.null(stats)) stats <- c(hits = 0L, misses = 0L, entries = 0L)
+   if (!is.null(entries)) {
+      for (i in seq_along(entries)) {
+         if (identical(entries[[i]]$key, key)) {
+            stats[["hits"]] <- stats[["hits"]] + 1L
+            .sicr_memo_cache$stats[[scope]] <- stats
+            return(entries[[i]]$value)
+         }
+      }
+   }
+   stats[["misses"]] <- stats[["misses"]] + 1L
+   .sicr_memo_cache$stats[[scope]] <- stats
+   warned <- FALSE
+   value <- withCallingHandlers(
+      compute(),
+      warning = function(w) {
+         warned <<- TRUE
+      }
+   )
+   ok <- if (only_true) isTRUE(value) else TRUE
+   if (!is.null(cache_if)) ok <- ok && isTRUE(cache_if(value))
+   if (!warned && ok) {
+      if (length(entries) >= max_entries) {
+         entries <- entries[-1L]
+      }
+      entries[[length(entries) + 1L]] <- list(key = key, value = value)
+      .sicr_memo_cache$entries[[scope]] <- entries
+      stats[["entries"]] <- length(entries)
+      .sicr_memo_cache$stats[[scope]] <- stats
+   }
+   value
+}
+
+sicr_memo_claims_data_ok <- function(claims_data, last_orig_year) {
+   .sicr_memo_get(
+      "claims_data_ok", list(claims_data, last_orig_year),
+      function() sicr::claims_data_ok(claims_data, last_orig_year),
+      only_true = TRUE
+   )
+}
+
+sicr_memo_historic_indices_ok <- function(historic_indices, first_orig_year,
+                                          last_orig_year) {
+   .sicr_memo_get(
+      "historic_indices_ok",
+      list(historic_indices, first_orig_year, last_orig_year),
+      function() {
+         sicr::historic_indices_ok(historic_indices, first_orig_year,
+                                   last_orig_year)
+      },
+      only_true = TRUE
+   )
+}
+
+sicr_memo_exposure_ok <- function(exposure, first_orig_year,
+                                  last_orig_year) {
+   .sicr_memo_get(
+      "exposure_ok", list(exposure, first_orig_year, last_orig_year),
+      function() {
+         sicr::exposure_ok(exposure, first_orig_year, last_orig_year)
+      },
+      only_true = TRUE
+   )
+}
+
+sicr_memo_pool_of_annuities_ok <- function(pool_of_annuities) {
+   .sicr_memo_get(
+      "pool_of_annuities_ok", list(pool_of_annuities),
+      function() sicr::pool_of_annuities_ok(pool_of_annuities),
+      only_true = TRUE
+   )
+}
+
+sicr_memo_active_annuities_ok <- function(active_annuities,
+                                          last_orig_year) {
+   .sicr_memo_get(
+      "active_annuities_ok", list(active_annuities, last_orig_year),
+      function() sicr::active_annuities_ok(active_annuities, last_orig_year),
+      only_true = TRUE
+   )
+}
+
+sicr_memo_age_shift_ok <- function(age_shift) {
+   .sicr_memo_get(
+      "age_shift_ok", list(age_shift),
+      function() sicr::age_shift_ok(age_shift),
+      only_true = TRUE
+   )
+}
+
+sicr_memo_mortality_ok <- function(mortality) {
+   .sicr_memo_get(
+      "mortality_ok", list(mortality),
+      function() sicr::mortality_ok(mortality),
+      only_true = TRUE
+   )
+}
+
+sicr_memo_indices_ok <- function(indices, first_orig_year, last_orig_year) {
+   .sicr_memo_get(
+      "indices_ok", list(indices, first_orig_year, last_orig_year),
+      function() {
+         sicr::indices_ok(indices, first_orig_year, last_orig_year)
+      },
+      only_true = TRUE
+   )
+}
+
+sicr_memo_reinsurance_ok <- function(reinsurance, indices,
+                                     first_orig_year, last_orig_year) {
+   .sicr_memo_get(
+      "reinsurance_ok",
+      list(reinsurance, indices, first_orig_year, last_orig_year),
+      function() {
+         sicr::reinsurance_ok(reinsurance, indices, first_orig_year,
+                              last_orig_year)
+      },
+      only_true = TRUE
+   )
+}
+
+sicr_memo_pools2matrix <- function(pools) {
+   .sicr_memo_get(
+      "pools2matrix", list(pools),
+      function() {
+         get("pools2matrix", envir = asNamespace("sicr"),
+             inherits = FALSE)(pools)
+      }
+   )
+}
+
+sicr_memo_generate_annuity_probabilities <- function(annuities, mortality,
+                                                     age_shift) {
+   .sicr_memo_get(
+      "generate_annuity_probabilities",
+      list(annuities, mortality, age_shift),
+      function() {
+         sicr::generate_annuity_probabilities(
+            annuities = annuities, mortality = mortality,
+            age_shift = age_shift
+         )
+      }
+   )
+}
+
+# Lokale prepare_data()-Kopie mit memoisierten Eingabepruefungen; Verhalten
+# und Rueckgabe entsprechen sicr::prepare_data() (gleicher Funktionskoerper,
+# nur claims_data_ok/indices_ok/pool_of_annuities_ok aufgeloest ueber die
+# memoisierten Wrapper).
+.sicr_prepare_data_clone <- function() {
+   if (exists("prepare_data_impl", envir = .sicr_memo_cache,
+              inherits = FALSE)) {
+      return(get("prepare_data_impl", envir = .sicr_memo_cache,
+                 inherits = FALSE))
+   }
+   fn <- sicr::prepare_data
+   env <- new.env(parent = environment(fn))
+   env$claims_data_ok <- sicr_memo_claims_data_ok
+   env$indices_ok <- sicr_memo_indices_ok
+   env$pool_of_annuities_ok <- sicr_memo_pool_of_annuities_ok
+   environment(fn) <- env
+   assign("prepare_data_impl", fn, envir = .sicr_memo_cache)
+   fn
+}
+
+sicr_prepare_data <- function(claims_data, indices, threshold,
+                              first_orig_year, last_orig_year,
+                              expected_year_of_growing_large = 3,
+                              reserve_classes, pool_of_annuities = NULL) {
+   .sicr_prepare_data_clone()(
+      claims_data = claims_data,
+      indices = indices,
+      threshold = threshold,
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      expected_year_of_growing_large = expected_year_of_growing_large,
+      reserve_classes = reserve_classes,
+      pool_of_annuities = pool_of_annuities
+   )
+}
+
 # Effizienzpfade im Methoden-Layer (Issue #55, Schritt 6: C-V02/D-V01).
 #
 # Die Paketfunktionen sicr::ibnr_transform2dataframe() und
@@ -87,18 +309,25 @@ sicr_prepare_ibnr <- function(large_claims_list,
    if (is.null(years_for_ibnr_pools)) {
       years_for_ibnr_pools <- first_orig_year:last_orig_year
    }
-   additive_model <- sicr::get_additive_ibnr_model(
-      large_claims_list, first_orig_year, last_orig_year, exposure,
-      years_for_ibnr_pools
+   .sicr_memo_get(
+      "prepare_ibnr",
+      list(large_claims_list, first_orig_year, last_orig_year, exposure,
+           years_for_ibnr_pools),
+      function() {
+         additive_model <- sicr::get_additive_ibnr_model(
+            large_claims_list, first_orig_year, last_orig_year, exposure,
+            years_for_ibnr_pools
+         )
+         expected <- sicr::get_expected_ibnr_numbers(additive_model, exposure)
+         rounded <- sicr::round_expected_ibnr_numbers(expected)
+         df <- sicr_ibnr_transform2dataframe(rounded)
+         pools <- sicr::generate_ibnr_pools(
+            large_claims_list, first_orig_year, last_orig_year,
+            years_for_ibnr_pools
+         )
+         list(df, pools)
+      }
    )
-   expected <- sicr::get_expected_ibnr_numbers(additive_model, exposure)
-   rounded <- sicr::round_expected_ibnr_numbers(expected)
-   df <- sicr_ibnr_transform2dataframe(rounded)
-   pools <- sicr::generate_ibnr_pools(
-      large_claims_list, first_orig_year, last_orig_year,
-      years_for_ibnr_pools
-   )
-   list(df, pools)
 }
 
 sicr_generate_annuity_payments <- function(annuities,
@@ -536,6 +765,36 @@ sicr_generate_annuity_payments <- function(annuities,
       sicr::generate_annuity_payments
    )) {
       env$generate_annuity_payments <- sicr_generate_annuity_payments
+   }
+   # Issue #63, Schritt 1: wiederholte Setup-/Validierungshelfer in der
+   # lokalen sicr()-Kopie nur bei unveraenderten Paketfunktionen ersetzen.
+   if (identical(
+      get("generate_annuity_probabilities", envir = parent, inherits = TRUE),
+      sicr::generate_annuity_probabilities
+   )) {
+      env$generate_annuity_probabilities <-
+         sicr_memo_generate_annuity_probabilities
+   }
+   orig_pools2matrix <- get("pools2matrix", envir = asNamespace("sicr"),
+                            inherits = FALSE)
+   if (identical(get("pools2matrix", envir = parent, inherits = TRUE),
+                 orig_pools2matrix)) {
+      env$pools2matrix <- sicr_memo_pools2matrix
+   }
+   memo_pruefer <- list(
+      active_annuities_ok = sicr_memo_active_annuities_ok,
+      pool_of_annuities_ok = sicr_memo_pool_of_annuities_ok,
+      mortality_ok = sicr_memo_mortality_ok,
+      age_shift_ok = sicr_memo_age_shift_ok,
+      exposure_ok = sicr_memo_exposure_ok,
+      indices_ok = sicr_memo_indices_ok,
+      reinsurance_ok = sicr_memo_reinsurance_ok
+   )
+   for (nm in names(memo_pruefer)) {
+      orig <- get(nm, envir = asNamespace("sicr"), inherits = FALSE)
+      if (identical(get(nm, envir = parent, inherits = TRUE), orig)) {
+         env[[nm]] <- memo_pruefer[[nm]]
+      }
    }
    env
 }

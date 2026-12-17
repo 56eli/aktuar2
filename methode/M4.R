@@ -997,7 +997,7 @@ prepare_data_growing_large <- function(claims_data,
                                        method = c("median", "mean",
                                                   "mode")) {
    method <- match.arg(method)
-   probe <- sicr::prepare_data(
+   probe <- sicr_prepare_data(
       claims_data = claims_data,
       indices = indices,
       threshold = threshold,
@@ -1009,7 +1009,7 @@ prepare_data_growing_large <- function(claims_data,
    )
    est <- estimate_year_of_growing_large(probe, first_orig_year,
                                          method = method)
-   out <- sicr::prepare_data(
+   out <- sicr_prepare_data(
       claims_data = claims_data,
       indices = indices,
       threshold = threshold,

@@ -159,6 +159,11 @@
 "tests/methode/test-M8.R","M8: sicr_m8_synthetic_panel() erzeugt reproduzierbare Panels mit bekanntem Effekt",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M8.R","M8: sicr_m8_backtest_panel() baut Residualpanel aus ultimate_backtest()",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M8.R","M8: Evidenzdoku und Verlinkung sind vorhanden",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Memo.R","Memo: Case-Cache-Schluessel sind unkomprimierte serialize()-Bytes",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Memo.R","Memo: Validierung memoisiert Erfolge und laesst Fehler unveraendert",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Memo.R","Memo: prepare_data entspricht sicr::prepare_data und memoisiert Pruefungen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Memo.R","Memo: Setup-Helfer speichern nur warnungsfreie exakte Eingaben",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Memo.R","Memo: sicr_batch nutzt die memoisierten Helfer und bleibt bitgleich",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-README.R","README: drei Stufen und Kernverweise sind vorhanden",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-README.R","README: relative Links und Anker sind auflösbar",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-README.R","README: Änderungsliste nennt jeden PR seit #3",TRUE,FALSE,FALSE,FALSE

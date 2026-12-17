@@ -324,7 +324,7 @@ generation_table <- function(mortality = NULL,
                                        index_re_future = index_re_future),
          index_year = index_year
       )
-      extended <- sicr::prepare_data(
+      extended <- sicr_prepare_data(
          claims_data = config$claims_data,
          indices = indices,
          threshold = threshold,

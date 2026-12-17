@@ -52,7 +52,7 @@ Reproduktionsbefehle, Kennungen und Lizenzhinweise.
 | Befunde | 30 belegt: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
 | Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
 | Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Absicherung | 189 `test_that`-Blöcke mit 2702 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render-, Wächter- und Seitenprüfungen |
+| Absicherung | 194 `test_that`-Blöcke mit 2772 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render-, Wächter- und Seitenprüfungen |
 | Methode | M1–M6, M8-Evidenzprüfung und Validierung als optionale Hülle um sicr 1.1.1; paperkonforme Defaults, bestätigte Owner-Entscheidungen; M3–M6 auf dem öffentlichen CASdatasets-Feuerbestand als FR/Proxy-only kalibriert, deutsche Realdaten weiterhin zurückgestellt |
 
 **→ [Vollständiger Prüfbericht](bericht/bericht.md)** ·
@@ -271,7 +271,7 @@ illustrieren den Mechanismus.
   prüft – wo vorhanden – zusätzlich die Korrektur. Die Both-ways-Prüfung hat alle 30 Fehler gegen
   Original, Korrektur und Mutant geprüft (30/30), die Nachprüfung wiederholte das mit eigenen
   Mutanten für 10 der 30 Fehler (10/10) und prüfte alle 12 Verbesserungen mit einem falschen
-  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 189 `test_that`-Blöcke mit 2702
+  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 194 `test_that`-Blöcke mit 2772
   Erwartungen, alle grün; die GitHub-Action
   [`r-tests.yml`](.github/workflows/r-tests.yml) führt Tests, Wächterprüfungen, das
   Rendern und die Node-Tests der Methodenseite bei jedem Push aus.
@@ -424,7 +424,7 @@ Both-ways-Auswertung erfolgt seit PR [#46](https://github.com/56eli/aktuar2/pull
 kanonisch in R (`gegenpruefung/skripte/both_ways_auswerten.R`) und reproduziert
 `gegenpruefung/both_ways.csv` byte-identisch.
 
-Die Testsuite wuchs von 76 Blöcken/200 Erwartungen am Anfang auf 189 Blöcke/2702 Erwartungen.
+Die Testsuite wuchs von 76 Blöcken/200 Erwartungen am Anfang auf 194 Blöcke/2772 Erwartungen.
 PR [#47](https://github.com/56eli/aktuar2/pull/47) gliederte dieses README in die drei Stufen
 und ergänzte die vollständige Änderungsliste; PR
 [#48](https://github.com/56eli/aktuar2/pull/48) ergänzte die statische, selbstenthaltene
@@ -528,7 +528,7 @@ und Tests stehen im jeweiligen PR).
 | [#53](https://github.com/56eli/aktuar2/pull/53) | README-Entwicklungsstand und PR-Trail durch #49, #50 und #52 aktualisiert: FR/Proxy-only-Kalibrierstatus statt zurückgestellter Kalibrierung, Testzahlen, Links und Testwächter | [`README.md`](README.md), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`docs/README.md`](docs/README.md) |
 | [#54](https://github.com/56eli/aktuar2/pull/54) | Doku: aktuellen `/sicr`-Deploy-Stand beschrieben (CSV-Uploads mit trennzeichengebundenem Dezimalzeichen, CSV-Exporte inklusive R-Hinweisen, optionale browser-adaptierte Methodendiagnose M1/M1b und Backtest/Zählschicht M3/M5/M6, HTTP-Basic-Auth-Login-Bremse, Realdaten-Empfänger mit 1-GiB-Volumen und Aufbewahrung bis Löschung) | [`README.md`](README.md), [`docs/README.md`](docs/README.md), [`docs/index.html`](docs/index.html), [`methode/README.md`](methode/README.md), [`methode/Realdaten.md`](methode/Realdaten.md), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`tests/methode/test-Seite.R`](tests/methode/test-Seite.R) |
 
-#### Geschwindigkeitsmessung (Issue #55, PR #56–#57, #59–#62)
+#### Geschwindigkeitsmessung (Issue #55/63, PR #56–#57, #59–#62, #64)
 
 | PR | Was geändert wurde | Belege im Repository |
 |---|---|---|
@@ -538,6 +538,7 @@ und Tests stehen im jeweiligen PR).
 | [#60](https://github.com/56eli/aktuar2/pull/60) | Schritt 4: `distribution_coverage()` vektorisiert (Zellsortierung, Quantile, PIT/CRPS und Gruppenaggregation matrixweise; Mid-Rank-/Intervall-Semantik unverändert), Gleichheitstest per `expect_identical` gegen die skalare Referenz, Nachher-Messung | [`methode/M3.R`](methode/M3.R), [`tests/methode/test-M3.R`](tests/methode/test-M3.R), [`methode/README.md`](methode/README.md) |
 | [#61](https://github.com/56eli/aktuar2/pull/61) | Schritt 5: profilgesteuerte Kernschleifen in der lokalen `sicr_batch()`-Kopie (`xl_cashflow()`, `sample_next_year()`/`get_matrix_info()`, `sample_ibnr()`), Lookup-Tabellen und RNG-exakte Gleichheitstests, Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`tests/methode/test-Kernschleifen.R`](tests/methode/test-Kernschleifen.R), [`methode/README.md`](methode/README.md) |
 | [#62](https://github.com/56eli/aktuar2/pull/62) | Schritt 6: Profilprüfung `C-V02`/`D-V01` nach Schritt 5, Methoden-Layer-Nachbauten für `ibnr_transform2dataframe()`/`prepare_ibnr()` und `generate_annuity_payments()` ohne Namespace-Änderung, Gleichheitstests per `expect_identical`, Rückfallpfade und Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`methode/M1b.R`](methode/M1b.R), [`methode/M2.R`](methode/M2.R), [`methode/M4.R`](methode/M4.R), [`methode/M6.R`](methode/M6.R), [`tests/methode/test-Effizienz.R`](tests/methode/test-Effizienz.R), [`methode/README.md`](methode/README.md) |
+| [#64](https://github.com/56eli/aktuar2/pull/64) | Issue #63, Schritt 1: unkomprimierte Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`), Gleichheits-/Can-fail-Tests, Vorher-/Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`methode/Validierung.R`](methode/Validierung.R), [`methode/M2.R`](methode/M2.R), [`methode/M4.R`](methode/M4.R), [`methode/M5.R`](methode/M5.R), [`tests/methode/test-Memo.R`](tests/methode/test-Memo.R), [`methode/README.md`](methode/README.md) |
 
 ### Owner-Entscheidungen und offene Punkte
 
