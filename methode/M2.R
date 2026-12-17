@@ -746,7 +746,7 @@ pool_parameters <- function(pools,
            large_claims_list = large_claims_list, history = history)
    }
    baue_pools <- function(extended) {
-      sicr::generate_pools(
+      sicr_generate_pools(
          extended_claims_data = extended,
          reserve_classes = config$reserve_classes,
          years_for_pools = config$years_for_pools,

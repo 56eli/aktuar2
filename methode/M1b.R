@@ -356,7 +356,7 @@ bootstrap_claims <- function(claims_data,
       extended, settings$history_column,
       settings$first_orig_year, settings$last_orig_year
    )
-   pools <- sicr::generate_pools(
+   pools <- sicr_generate_pools(
       extended_claims_data = extended,
       reserve_classes = config$reserve_classes,
       years_for_pools = config$years_for_pools,
