@@ -85,6 +85,10 @@
 "tests/methode/test-E2E.R","E2E: Normalisierung und Permutationspruefung machen Ergebnisse reihenfolgeunabhaengig",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-E2E.R","E2E: Failure-Injection schlaegt erwartet fehl",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-E2E.R","E2E: Kalibrierung liefert Bias-, Abdeckungs- und SBC-Kennzahlen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Geschwindigkeit.R","Geschwindigkeit: Basis und feste Seed-Parameter sind deterministisch",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Geschwindigkeit.R","Geschwindigkeit: Profil liefert Funktionszeiten aus Rprof",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Geschwindigkeit.R","Geschwindigkeit: Profil ist mit dem Standardlauf gekoppelt",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Geschwindigkeit.R","Geschwindigkeit: Skript schreibt Komponentenzeiten mit Backtest",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: sicr_realisations() entspricht sicr(n = 1) je Realisation",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: risk_measures() berechnet Quantile, TVaR und Unterdeckung",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: sicr_risk_report() weist brutto, zediert und netto aus",TRUE,FALSE,FALSE,FALSE

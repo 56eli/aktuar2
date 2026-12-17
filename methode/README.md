@@ -31,6 +31,7 @@ und Grenzen.
 | M1 Verteilung und Risikomaße | **umgesetzt:** Realisationssummen, Quantile/VaR/TVaR, Unterdeckung, Monte-Carlo-Fehler; äußerer Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt; Regeln E1–E3 mit Owner-Entscheidung A (getrennte Ausweisung bleibt Default) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
+| Geschwindigkeitsmessung (Issue #55) | **Schritt 1 umgesetzt:** reproduzierbare Komponentenzeiten (Prozess, Bootstrap, Szenarien, Diagnose, Backtest) und Rprof-Funktionsprofil für `minimal`/`full` mit festen Seeds; Vorher-Werte dokumentiert; weitere Optimierungsschritte offen | `Geschwindigkeit.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -248,6 +249,65 @@ Die maschinenlesbaren Tabellen stehen versioniert unter
 `scenario_tornado`, `pool_occupancy`, `pool_composition`, `pool_parameters`,
 `validation`, `backtest_coverage`, `backtest_ultimate`, `backtest_ultimate_series`,
 `backtest_ultimate_summary`, `backtest_runs` und `metadata`.
+
+### Geschwindigkeitsmessung (Issue #55, Schritt 1)
+
+`skripte/methode_geschwindigkeit.R` misst denselben Standardlauf reproduzierbar auf
+`minimal`/`full` mit festen Seeds (`seed = process_seed = scenario_seed = 12345`,
+Backtest-Seed `12345`), Komponentenzeiten aus `sicr_standard_report()` und einem
+Funktionsprofil über `Rprof()` (Intervall 0,01 s). Die Standardwerte sind
+`minimal` mit `n = 5`, `n_boot = 5`, `n_scenario = 2` und `full` mit `n = 2`,
+`n_boot = 3`, `n_scenario = 2`; der Backtest nutzt wie im Standardlauf drei
+Stichtage (`vy2020`–`vy2022`), vier Szenarien plus Baseline, `backtest n = n` und
+Benchmark 10 %. Vor der ersten Messung je Datensatz läuft ein Aufwärmlauf mit
+derselben Konfiguration (nicht gemessen), damit die JIT-Kompilierung die Zeiten
+nicht verfälscht; `AKTUAR_BENCHMARK_WARMUP=nein` überspringt ihn. Das Skript
+schreibt keine Standardlauf-Ergebnis-CSVs und lässt Defaults sowie Ergebnisse
+unverändert.
+
+```sh
+Rscript skripte/methode_geschwindigkeit.R minimal 5 5 2
+Rscript skripte/methode_geschwindigkeit.R full 2 3 2
+Rscript skripte/methode_geschwindigkeit.R  # beide Datensätze mit Standardwerten
+```
+
+Je Datensatz entstehen
+`ergebnisse/methode_geschwindigkeit_komponenten_<datensatz>.csv` (Spalten u. a.
+`total_seconds`, `process_seconds`, `bootstrap_seconds`, `scenarios_seconds`,
+`diagnostics_seconds`, `backtest_seconds`) und
+`ergebnisse/methode_geschwindigkeit_profil_<datensatz>.csv` (Funktionszeiten und
+-prozente aus `Rprof`). Optional folgen `wiederholungen`, `ausgabe` und
+`profil = ja|nein` als Argumente 5–7.
+
+**Vorher-Werte** (2026-12-17 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64; eine
+Wiederholung, Aufwärmlauf eingerechnet, Werte maschinen- und laufzeitabhängig):
+
+| Datensatz | n / B / Szenarien | Laufzeit gesamt | Prozess | Bootstrap | Szenarien | Diagnose | Backtest |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `minimal` | 5 / 5 × 5 / 2 | 13,70 s | 0,46 s | 1,99 s | 3,51 s | 0,47 s | 7,22 s |
+| `full` | 2 / 3 × 2 / 2 | 52,83 s | 1,23 s | 4,08 s | 19,77 s | 0,86 s | 26,70 s |
+
+Funktionsprofil (Ausschnitt, Gesamtzeitanteile; Elternfunktionen überlappen sich,
+vollständige Profile in den CSVs):
+
+| Funktion | `minimal` | Anteil | `full` | Anteil |
+|---|---:|---:|---:|---:|
+| `sicr::sicr` | 2,85 s | 20,1 % | 12,62 s | 24,4 % |
+| `sicr_scenarios` | 3,68 s | 25,9 % | 18,03 s | 34,9 % |
+| `sicr_scenario_build` | 3,17 s | 22,3 % | 10,95 s | 21,2 % |
+| `.m5_variant_series` | 3,37 s | 23,7 % | 10,65 s | 20,6 % |
+| `.m5_build_case` | 2,50 s | 17,6 % | 8,67 s | 16,8 % |
+| `distribution_coverage` | 1,42 s | 10,0 % | 6,63 s | 12,8 % |
+| `xl_cashflow` | 0,34 s | 2,4 % | 4,57 s | 8,8 % |
+| `sicr_bootstrap` | 2,07 s | 14,6 % | 4,32 s | 8,4 % |
+| `sample_next_year` | 0,44 s | 3,1 % | 1,32 s | 2,6 % |
+| `sample_ibnr` | 0,20 s | 1,4 % | 0,89 s | 1,7 % |
+| `get_matrix_info` | 0,28 s | 2,0 % | 0,74 s | 1,4 % |
+
+Damit sind die Vorher-Werte für die folgenden Schritte aus Issue #55
+(Batched-Seed/Prepared-Simulation, Case-Caching, vektorisierte
+`distribution_coverage()`, profilgesteuerte Kernschleifen) festgehalten; die
+Methode, paperkonformen Defaults und Ergebnis-CSVs bleiben unverändert.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
