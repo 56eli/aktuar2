@@ -31,7 +31,7 @@ und Grenzen.
 | M1 Verteilung und Risikomaße | **umgesetzt:** Realisationssummen, Quantile/VaR/TVaR, Unterdeckung, Monte-Carlo-Fehler; äußerer Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt; Regeln E1–E3 mit Owner-Entscheidung A (getrennte Ausweisung bleibt Default) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
-| Geschwindigkeitsmessung (Issue #55) | **Schritte 1–5 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard, vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife und profilgesteuerte Kernschleifen in der lokalen `sicr_batch()`-Kopie (`xl_cashflow()`, `sample_next_year()`/`get_matrix_info()`, `sample_ibnr()`); Nachher-Werte dokumentiert; optional Schritt 6 (`C-V02`/`D-V01`) offen | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R` |
+| Geschwindigkeitsmessung (Issue #55) | **Schritte 1–6 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard, vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife, profilgesteuerte Kernschleifen in der lokalen `sicr_batch()`-Kopie (`xl_cashflow()`, `sample_next_year()`/`get_matrix_info()`, `sample_ibnr()`) und Effizienzpfade `C-V02`/`D-V01` als Methoden-Layer-Nachbauten für `ibnr_transform2dataframe()`/`prepare_ibnr()`/`generate_annuity_payments()`; Nachher-Werte dokumentiert | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R`, `M4.R`, `M6.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -506,6 +506,49 @@ Aufwärmlauf, je fünf Läufe, Median; maschinen- und laufzeitabhängig):
   den Schritten 2–5 bei 6,38 s / 29,33 s (−53 % / −44 %).
 - Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die
   Schritt-1-Basismessung.
+
+### Effizienzpfade C-V02/D-V01 (Issue #55, Schritt 6)
+
+Die Profilprüfung nach den Schritten 1–5 auf `origin/main` `022fd91` zeigt, dass
+`prepare_ibnr()` bzw. `ibnr_transform2dataframe()` weiterhin ein messbarer Setup-Hotspot ist:
+im `Rprof()`-Profil (Standardkonfiguration, Seed 12345) entfallen auf
+`ibnr_transform2dataframe()` 0,70 s von 6,60 s auf `minimal` (10,6 %) und 0,65 s von 27,77 s
+auf `full` (2,3 %); gezählt werden 43 (`minimal`) bzw. 39 (`full`) `prepare_ibnr()`-Aufrufe
+(ca. 0,66 s / 0,62 s). `generate_annuity_payments()` liegt mit 0,01 s (`minimal`) bzw. 0,11 s
+(`full`, 0,4 %) auf demselben Setup-Pfad und wird mitgenommen.
+
+`methode/Simulation.R` enthält daher lokale Methoden-Layer-Nachbauten ohne Änderung am
+`sicr`-Namespace oder Quelltext von `sicr` 1.1.1:
+
+- **`sicr_ibnr_transform2dataframe()` (C-V02)** ersetzt die dplyr/tidyr-Kette durch
+  `expand.grid()` + `rep()` in base-R (gleiche Spalten, Typen, Reihenfolge und Attribute);
+  **`sicr_prepare_ibnr()`** bildet den unveränderten `sicr::prepare_ibnr()`-Ablauf mit diesem
+  Nachbau nach. Die direkten Aufrufe in `M1b.R`, `M2.R`, `M4.R` und `M6.R` nutzen ihn.
+- **`sicr_generate_annuity_payments()` (D-V01)** baut die Rentenzahlungsmatrix ohne
+  Zeilenschleife auf; für negative `cut_first`/`lasting` oder ungewöhnliche Eingaben fällt er
+  wie der IBNR-Nachbau auf die Paketfunktion zurück.
+- **`.sicr_kern_env()`** setzt `prepare_ibnr` und `generate_annuity_payments` in der lokalen
+  `sicr_batch()`-Kopie nur dann, wenn der Aufrufer (M4-EB, gruppierte Pools, M6) keinen eigenen
+  fachlichen Hook gesetzt hat; Custom-Hooks bleiben unverändert.
+
+`tests/methode/test-Effizienz.R` prüft die Nachbauten per `expect_identical` gegen die
+Paketfunktionen (Doku- und Randfälle, `minimal`/`full`, indexierte und künftige Renten,
+Rückfallpfad) sowie die Einbindung in `sicr_batch()` inklusive Erhalt eines Custom-`prepare_ibnr`.
+
+**Nachher-Werte (Schritt 6)** (2026-12-17 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
+Aufwärmlauf, je drei Standardläufe, Median; maschinen- und laufzeitabhängig): `minimal`
+6,97 s → 6,12 s, `full` 28,12 s → 28,05 s (die `full`-Gesamtdifferenz liegt in der
+Laufzeitschwankung; der Profil-Hotspot sinkt dort von 0,65 s auf ca. 0,30 s). Im
+`Rprof()`-Profil sinkt der `prepare_ibnr()`-Anteil auf `minimal` von 0,60 s auf 0,21 s
+(0,17 s über die `sicr_batch()`-Aufrufstelle plus 0,04 s direkte Aufrufe) und auf `full` von
+0,62 s auf 0,30 s; `ibnr_transform2dataframe()` fällt unter die Profil-Schwelle.
+Direkt gemessen (Median mehrerer Serien mit `Sys.time()`): `ibnr_transform2dataframe()` auf
+den realen gerundeten Matrizen 9,83 → 0,29 ms (`minimal`) bzw. 9,59 → 0,28 ms (`full`),
+`prepare_ibnr()` 15,50 → 5,57 ms bzw. 16,63 → 6,81 ms, jeweils `identical = TRUE`.
+`generate_annuity_payments()` gewinnt auf `full` 2,3 → 0,8 ms (bekannte Renten) bzw.
+1,7 → 1,2 ms (künftige Renten); auf den winzigen `minimal`-Vektoren liegt der Nachbau im
+Bereich der Messschwankung. Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*`
+bleiben unverändert die Schritt-1-Basismessung.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
@@ -2303,6 +2346,11 @@ M6-Zählschicht und E2E gegen die ungebatchte Referenz auf `minimal` und `full`.
 das optimierte `xl_cashflow()` per `expect_identical` auf `minimal`/`full` (inklusive
 Null-/Einzelzeilen, Cache und `history`/`total`) sowie die bitgleiche `sicr_batch()`-
 Ausgabe und den exakten RNG-Zustand mit Wiederholung und ohne Rückversicherung.
+`tests/methode/test-Effizienz.R` prüft die Methoden-Layer-Nachbauten für
+`ibnr_transform2dataframe()`/`prepare_ibnr()` und `generate_annuity_payments()` per
+`expect_identical` gegen die Paketfunktionen auf `minimal`/`full`, synthetischen Randfällen
+und dem Rückfallpfad sowie die Einbindung in `sicr_batch()` ohne Überschreiben eigener
+`prepare_ibnr`-Hooks.
 `tests/methode/test-M1b.R` prüft das Schaden-Resampling mit seinen Renten (Schadenjahre bleiben
 zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed) und
 die optionale Kalenderjahr-Kohortenziehung (`unit = "calendar_year"`: alle Schäden eines
