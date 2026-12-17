@@ -838,7 +838,8 @@ sicr_generate_annuity_payments <- function(annuities,
             is.finite(st)
          end_finite <- is.numeric(end) && length(end) == 1L &&
             !is.na(end) && is.finite(end)
-         if (identical(tf_fun, default_tf) && st_finite && end_finite) {
+         if (identical(tf_fun, default_tf) && st_finite && end_finite &&
+             end >= st) {
             n_tab <- suppressWarnings(as.integer(max(end, st) + 1L))
             if (length(n_tab) == 1L && !is.na(n_tab) && n_tab >= 1L &&
                 n_tab <= 100000L) {
@@ -907,7 +908,7 @@ sicr_generate_annuity_payments <- function(annuities,
       valid_default <- identical(tf_fun, default_tf) &&
          is.numeric(st) && length(st) == 1L && !is.na(st) &&
          is.finite(st) && is.numeric(end) && length(end) == 1L &&
-         !is.na(end) && is.finite(end)
+         !is.na(end) && is.finite(end) && end >= st
       if (slow || !valid_default) {
          result <- matrix(0, nrow = claims_count, ncol = 8)
          active_claims <- which(dv <= end)
@@ -1331,16 +1332,17 @@ sicr_generate_annuity_payments <- function(annuities,
                as.name("tail_factor")
             }
             return(substitute(
-               known_claims_realisation <-
-                  .sicr_kern_future_annuities(
-                     known_claims_realisation,
-                     future_annuities_payments,
-                     future_annuities_probabilities,
-                     last_orig_year, indices, large_claims_list,
-                     start_of_tail, end_of_tail,
-                     roll_out_annuity, apply_index, TSYM,
-                     .sicr_default_tail_factor
-                  ),
+               if (include_future_annuities)
+                  known_claims_realisation <-
+                     .sicr_kern_future_annuities(
+                        known_claims_realisation,
+                        future_annuities_payments,
+                        future_annuities_probabilities,
+                        last_orig_year, indices, large_claims_list,
+                        start_of_tail, end_of_tail,
+                        roll_out_annuity, apply_index, TSYM,
+                        .sicr_default_tail_factor
+                     ),
                list(TSYM = tail_sym)
             ))
          }

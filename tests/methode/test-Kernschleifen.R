@@ -523,4 +523,30 @@ test_that("Kernschleifen: Future-Renten-Scan bleibt auf den Tail begrenzt und Ex
                           info = paste(datensatz, "detailed_export", det))
       }
    }
+
+   # Ohne Future-Renten (age_shift fehlt) und mit deaktiviertem Pool duerfen
+   # die 4:8-Indizes nicht verarbeitet werden; der Batch-Aufruf muss wie sicr()
+   # durchlaufen und bitgleich bleiben.
+   base <- sicr_benchmark_base("full")
+   ohne_renten <- kern_common_args(base)
+   ohne_renten$age_shift <- NULL
+   for (det in c(FALSE, TRUE)) {
+      direkt <- do.call(sicr::sicr, c(ohne_renten, list(
+         n = 1L, seed = 20261224L, detailed_export = det
+      )))
+      batched <- do.call(sicr_batch, c(ohne_renten, list(
+         seeds = 20261224L, detailed_export = det
+      )))[[1L]]
+      expect_identical(batched, direkt,
+                       info = paste("ohne Renten", det))
+   }
+   nur_aktive <- kern_common_args(base)
+   nur_aktive$pools[3L] <- list(NULL)
+   direkt <- do.call(sicr::sicr, c(nur_aktive, list(
+      n = 1L, seed = 20261225L, detailed_export = FALSE
+   )))
+   batched <- do.call(sicr_batch, c(nur_aktive, list(
+      seeds = 20261225L, detailed_export = FALSE
+   )))[[1L]]
+   expect_identical(batched, direkt, info = "ohne Future-Rentenpool")
 })
