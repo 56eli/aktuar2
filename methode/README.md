@@ -807,18 +807,21 @@ teilen** samt den zugehörigen Ergänzungen aus dem aktuar3-Audit ist ohne Ände
   Überlebensreihen einmal aus der (ggf. um `min_age` erweiterten) Mortalitätstabelle auf,
   statt je Annuität `Gender == ... & Age %in% ...` zu filtern und `cumprod()` neu zu
   rechnen. Grenzwarnungen (untere/obere `Birth_year`-Grenze in Zeilenreihenfolge), Texte,
-  `min_age`-Erweiterung und Ergebnisse bleiben exakt wie im Paket; `NA`/`Inf`, unbekannte
-  Geschlechter, nicht-ganzzahlige Alter, doppelte Schlüssel und leere Eingaben fallen auf
-  `sicr::generate_annuity_probabilities()` zurück. Der bestehende Memo-Wrapper aus Schritt 1
-  ruft auf einem Cache-Miss diesen schnellen Pfad auf.
+  `min_age`-Erweiterung und Ergebnisse bleiben exakt wie im Paket; zusätzliche Spalten in
+  `annuities` werden vom Schnellpfad akzeptiert. `NA`/`Inf`, unbekannte Geschlechter,
+  nicht-ganzzahlige Alter, doppelte Schlüssel, fehlende oder umbenannte Pflichtspalten,
+  abweichende Spaltenlisten in `mortality`/`age_shift`, unpassende Typen/Attribute und
+  leere Eingaben fallen auf `sicr::generate_annuity_probabilities()` zurück. Der bestehende
+  Memo-Wrapper aus Schritt 1 ruft auf einem Cache-Miss diesen schnellen Pfad auf.
 - **`generate_history_per_claim()` über Integer-Codes:** `sicr_generate_history_per_claim()`
   filtert `Origin_year`, kodiert `Claim_id` und `Calendar_year` als lineare Indizes und
   summiert doppelte Schaden-/Jahreskombinationen per `rowsum()`, statt je Aufruf `xtabs()`
   über ein Formel-`model.frame` zu bauen; Ergebnis, `dim`/`dimnames`, `class =
   c("xtabs", "table")` und fehlendes `call`-Attribut nach dem Subset bleiben identisch.
-  Fehlende Kalenderjahre (bisheriger `merge()`-Pfad), `NA`-Werte, Zusatzspalten,
-  Einzel-/Leerzeilen und nicht-character `Claim_id` fallen auf das Paket zurück. Eingebunden
-  in die Fallvorbereitung in `M1b.R`, `M2.R` und `M5.R`.
+  Zusätzliche Spalten werden vom Schnellpfad akzeptiert; fehlende Kalenderjahre
+  (bisheriger `merge()`-Pfad), `NA`-Werte, Einzel-/Leerzeilen, nicht-character `Claim_id`
+  oder unpassende Typen/Attribute fallen auf das Paket zurück. Eingebunden in die
+  Fallvorbereitung in `M1b.R`, `M2.R` und `M5.R`.
 - **Annuitäten- und XL-Setup über wirksame Felder geteilt:** In der lokalen
   `sicr_batch()`-Kopie werden `generate_annuity_payments()` und
   `generate_xl_indices_per_claim()` nur bei unveränderten Paketfunktionen durch
