@@ -9,6 +9,15 @@
 # Brutto = Zediert + Netto und Zediert = XL + Quote auf den Realisationen und
 # Mittelwerten. Es werden keine Eingaben korrigiert und keine Defaults
 # geaendert; Fehler werden nur gemeldet, nicht still behoben.
+#
+# Issue #63, Schritt 1: Erfolgreiche Basispruefungen und bestandene
+# Einzelpruefungen werden je exakter Eingabe memoisiert (gemeinsamer Cache in
+# Simulation.R); ungueltige Eingaben laufen immer erneut durch die Pruefung
+# und melden sich unveraendert.
+
+if (!exists(".sicr_memo_get", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "Simulation.R"))
+}
 
 .v_check_row <- function(check, area, severity, passed, observed = "",
                          expected = "", message = "") {
@@ -575,35 +584,35 @@
    have_years <- first_ok && last_ok
    run_existing(
       "eingabe_claims_data", "eingabe",
-      if (have_years) sicr::claims_data_ok(claims, last_i) else stop("Jahresbereich ungueltig.")
+      if (have_years) sicr_memo_claims_data_ok(claims, last_i) else stop("Jahresbereich ungueltig.")
    )
    run_existing(
       "eingabe_historic_indices", "eingabe",
       if (have_years) {
-         sicr::historic_indices_ok(hist, first_i, last_i)
+         sicr_memo_historic_indices_ok(hist, first_i, last_i)
       } else stop("Jahresbereich ungueltig.")
    )
    run_existing(
       "eingabe_exposure", "eingabe",
-      if (have_years) sicr::exposure_ok(exposure, first_i, last_i) else stop("Jahresbereich ungueltig.")
+      if (have_years) sicr_memo_exposure_ok(exposure, first_i, last_i) else stop("Jahresbereich ungueltig.")
    )
    run_existing(
       "eingabe_pool_of_annuities", "eingabe",
-      sicr::pool_of_annuities_ok(base$pool_of_annuities)
+      sicr_memo_pool_of_annuities_ok(base$pool_of_annuities)
    )
    run_existing(
       "eingabe_active_annuities", "eingabe",
       if (have_years) {
-         sicr::active_annuities_ok(base$active_annuities, last_i)
+         sicr_memo_active_annuities_ok(base$active_annuities, last_i)
       } else stop("Jahresbereich ungueltig.")
    )
    run_existing(
       "eingabe_age_shift", "eingabe",
-      sicr::age_shift_ok(base$age_shift)
+      sicr_memo_age_shift_ok(base$age_shift)
    )
    run_existing(
       "eingabe_mortality", "eingabe",
-      sicr::mortality_ok(base$mortality)
+      sicr_memo_mortality_ok(base$mortality)
    )
 
    idx_build <- list(ok = FALSE, idx = NULL, output = "nicht gebaut")
@@ -638,7 +647,7 @@
    } else {
       run_existing(
          "eingabe_indices", "eingabe",
-         sicr::indices_ok(idx_build$idx, first_i, last_i)
+         sicr_memo_indices_ok(idx_build$idx, first_i, last_i)
       )
    }
 
@@ -656,7 +665,7 @@
       if (idx_build$ok && have_years) {
          run_existing(
             "eingabe_reinsurance", "eingabe",
-            sicr::reinsurance_ok(reins, idx_build$idx, first_i, last_i)
+            sicr_memo_reinsurance_ok(reins, idx_build$idx, first_i, last_i)
          )
       } else {
          add("eingabe_reinsurance", "eingabe", "error", FALSE,
@@ -878,13 +887,25 @@
    )
 }
 
+.v_base_checks_memo <- function(base) {
+   .sicr_memo_get(
+      "validate_base", list(base),
+      function() .v_base_checks(base),
+      cache_if = function(rows) {
+         !any(vapply(rows, function(row) {
+            !isTRUE(row$passed) && identical(row$severity, "error")
+         }, logical(1L)))
+      }
+   )
+}
+
 sicr_validate <- function(base, report = NULL, tolerance = 1e-8) {
    if (!is.numeric(tolerance) || length(tolerance) != 1L ||
        is.na(tolerance) || !is.finite(tolerance) || tolerance < 0) {
       stop("tolerance muss eine nichtnegative endliche Zahl sein.",
            call. = FALSE)
    }
-   rows <- .v_base_checks(base)
+   rows <- .v_base_checks_memo(base)
    if (!is.null(report)) {
       rows <- c(rows, .v_reconcile_checks(report, tolerance))
    }
