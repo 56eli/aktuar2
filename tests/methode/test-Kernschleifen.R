@@ -74,6 +74,26 @@ test_that("Kernschleifen: Lookup-Tabellen entsprechen get_matrix_info()", {
                              lengths_syn, "sample_size"))
 })
 
+test_that("Kernschleifen: sample_next_year Slow-Pfad behandelt NA elementweise", {
+   base <- sicr_benchmark_base("minimal")
+   case <- sicr_scenario_build(base)
+   pools_mat <- get("pools2matrix", envir = asNamespace("sicr"))(case$pools)
+   frame <- new.env(parent = asNamespace("sicr"))
+   frame$pools_as_matrix <- pools_mat
+   frame$start_of_tail <- as.integer(attr(case$pools, "start_of_tail"))
+   frame$end_of_tail <- as.integer(attr(case$pools, "end_of_tail"))
+   frame$number_of_reserve_classes <-
+      length(attr(case$pools, "reserve_classes")) + 1L
+   frame$claims_count <- 2L
+   fn <- .sicr_kern_make_sample_next_year(frame)
+   set.seed(77)
+   expect_warning(
+      res <- fn(c(0, 1), c(NA_real_, 1)),
+      "NAs produced"
+   )
+   expect_true(is.na(res[1L, 1L]))
+})
+
 test_that("Kernschleifen: optimiertes xl_cashflow() ist bitgleich", {
    orig_xl <- sicr::xl_cashflow
    opt_xl <- .sicr_kern_make_xl_cashflow(orig_xl, asNamespace("sicr"))

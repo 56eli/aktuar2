@@ -52,7 +52,7 @@ Reproduktionsbefehle, Kennungen und Lizenzhinweise.
 | Befunde | 30 belegt: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
 | Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
 | Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Absicherung | 184 `test_that`-Blöcke mit 2680 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render-, Wächter- und Seitenprüfungen |
+| Absicherung | 185 `test_that`-Blöcke mit 2682 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render-, Wächter- und Seitenprüfungen |
 | Methode | M1–M6, M8-Evidenzprüfung und Validierung als optionale Hülle um sicr 1.1.1; paperkonforme Defaults, bestätigte Owner-Entscheidungen; M3–M6 auf dem öffentlichen CASdatasets-Feuerbestand als FR/Proxy-only kalibriert, deutsche Realdaten weiterhin zurückgestellt |
 
 **→ [Vollständiger Prüfbericht](bericht/bericht.md)** ·
@@ -271,7 +271,7 @@ illustrieren den Mechanismus.
   prüft – wo vorhanden – zusätzlich die Korrektur. Die Both-ways-Prüfung hat alle 30 Fehler gegen
   Original, Korrektur und Mutant geprüft (30/30), die Nachprüfung wiederholte das mit eigenen
   Mutanten für 10 der 30 Fehler (10/10) und prüfte alle 12 Verbesserungen mit einem falschen
-  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 184 `test_that`-Blöcke mit 2680
+  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 185 `test_that`-Blöcke mit 2682
   Erwartungen, alle grün; die GitHub-Action
   [`r-tests.yml`](.github/workflows/r-tests.yml) führt Tests, Wächterprüfungen, das
   Rendern und die Node-Tests der Methodenseite bei jedem Push aus.
@@ -424,7 +424,7 @@ Both-ways-Auswertung erfolgt seit PR [#46](https://github.com/56eli/aktuar2/pull
 kanonisch in R (`gegenpruefung/skripte/both_ways_auswerten.R`) und reproduziert
 `gegenpruefung/both_ways.csv` byte-identisch.
 
-Die Testsuite wuchs von 76 Blöcken/200 Erwartungen am Anfang auf 184 Blöcke/2680 Erwartungen.
+Die Testsuite wuchs von 76 Blöcken/200 Erwartungen am Anfang auf 185 Blöcke/2682 Erwartungen.
 PR [#47](https://github.com/56eli/aktuar2/pull/47) gliederte dieses README in die drei Stufen
 und ergänzte die vollständige Änderungsliste; PR
 [#48](https://github.com/56eli/aktuar2/pull/48) ergänzte die statische, selbstenthaltene

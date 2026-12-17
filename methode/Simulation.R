@@ -222,7 +222,8 @@
           any(classes_vector_before > nres - 1L)) {
          di <- dv
          ueber <- di > (st - 1L)
-         if (any(ueber)) di[ueber] <- st
+         ueber_idx <- which(ueber)
+         if (length(ueber_idx)) di[ueber_idx] <- st
          ok <- !is.na(di) & !is.na(classes_vector_before) &
             di >= 2L & classes_vector_before >= 0L &
             classes_vector_before <= nres - 1L
