@@ -544,6 +544,10 @@ test_that("Kernschleifen: Future-Renten-Scan bleibt auf den Tail begrenzt und Ex
    expect_false(grepl("output <- output", bautext, fixed = TRUE))
    expect_false(grepl("array <- rbind(known_claims_realisation",
                        bautext, fixed = TRUE))
+   expect_false(grepl("known_claims_realisation", bautext, fixed = TRUE))
+   expect_false(grepl("known_claims_array", bautext, fixed = TRUE))
+   expect_false(grepl("start_array", bautext, fixed = TRUE))
+   expect_false(grepl("c(claims_count, 250, 12)", bautext, fixed = TRUE))
 
    for (datensatz in c("minimal", "full")) {
       base <- sicr_benchmark_base(datensatz)

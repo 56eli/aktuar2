@@ -32,7 +32,7 @@ und Grenzen.
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
 | Geschwindigkeitsmessung (Issue #55) | **Schritte 1–6 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard, vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife, profilgesteuerte Kernschleifen in der lokalen `sicr_batch()`-Kopie (`xl_cashflow()`, `sample_next_year()`/`get_matrix_info()`, `sample_ibnr()`) und Effizienzpfade `C-V02`/`D-V01` als Methoden-Layer-Nachbauten für `ibnr_transform2dataframe()`/`prepare_ibnr()`/`generate_annuity_payments()`; Nachher-Werte dokumentiert | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R`, `M4.R`, `M6.R` |
-| Geschwindigkeitsmessung (Issue #63) | **Schritte 1–5 umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`), optimierte Bootstrap-Vorbereitung (invariante Basis einmal, Replikat-Setup aus wiederverwendeten Claim-Blöcken, konservativer Fallback), gezielte `prepare_data()`/`generate_pools()`-Hotspots (`add_missing_years()` und `generate_pools()` über Integer-Schlüssel/vektorierte Masken mit Paket-Fallback), weiter geschärfte Kernschleifen (`xl_cashflow()`, `sample_next_year()`, `sample_ibnr()` mit Nichtnull-Indexzugriff, gecachtem Tailfaktor und direkter Faktortabelle ohne RNG-/Rechenreihenfolge-Änderung) sowie Setup-Sharing über Szenario-/Backtest-Aufrufe (`generate_annuity_probabilities()` und `generate_history_per_claim()` lokal nachgebaut, Annuitätenzahlungs-/XL-Indizes-Memo über wirksame Felder, wiederverwendete Standard-`sicr_batch()`-Hülle) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; übrige hohe Punkte aus Issue #63 bleiben nächste Schritte | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R`, `M1b.R` |
+| Geschwindigkeitsmessung (Issue #63) | **Schritte 1–6 umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`), optimierte Bootstrap-Vorbereitung (invariante Basis einmal, Replikat-Setup aus wiederverwendeten Claim-Blöcken, konservativer Fallback), gezielte `prepare_data()`/`generate_pools()`-Hotspots (`add_missing_years()` und `generate_pools()` über Integer-Schlüssel/vektorierte Masken mit Paket-Fallback), weiter geschärfte Kernschleifen (`xl_cashflow()`, `sample_next_year()`, `sample_ibnr()` mit Nichtnull-Indexzugriff, gecachtem Tailfaktor und direkter Faktortabelle ohne RNG-/Rechenreihenfolge-Änderung), Setup-Sharing über Szenario-/Backtest-Aufrufe (`generate_annuity_probabilities()` und `generate_history_per_claim()` lokal nachgebaut, Annuitätenzahlungs-/XL-Indizes-Memo über wirksame Felder, wiederverwendete Standard-`sicr_batch()`-Hülle) sowie 2D-Matrizen statt 12-/15-Ebenen-Arrays in der lokalen `sicr_batch()`-Kopie (Metadaten nur bei `detailed_export`, geblockte Future-Renten-Indizes, linearer `sample_ibnr()`-Scan mit gecachter Leading-Maske) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; übrige hohe Punkte aus Issue #63 bleiben nächste Schritte | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R`, `M1b.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -615,9 +615,9 @@ bleiben wegen der bitgleichen Ergebnisse und des klaren `full`-Gewinns im PR ent
 Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die
 Schritt-1-Basismessung. Zum Stand von Schritt 1 blieben die übrigen mittleren und hohen Punkte
 aus Issue #63 nächste Schritte; die gezielten `prepare_data()`/`generate_pools()`-Hotspots
-folgten mit Schritt 3, die Kernschleife mit Schritt 4 und Setup-Sharing mit Schritt 5;
-offen bleiben die vollständige Neufassung von `prepare_data()`/`generate_pools()` und die
-Szenario-/Backtest-Kontext-Architektur.
+folgten mit Schritt 3, die Kernschleife mit Schritt 4, Setup-Sharing mit Schritt 5 und die
+2D-Matrizen/Ausgabeallokation mit Schritt 6; offen bleiben die vollständige Neufassung von
+`prepare_data()`/`generate_pools()` und die Szenario-/Backtest-Kontext-Architektur.
 
 ### Bootstrap-Vorbereitung (Issue #63, Schritt 2)
 
@@ -726,10 +726,10 @@ Wiederholungen nach Aufwärmlauf): `add_missing_years()` 0,0405 → 0,0141 s je 
 0,47 s self statt 2,17 s / 1,96 s. Die versionierten CSVs
 `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die Schritt-1-Basismessung.
 
-Die Kernschleife folgte mit Schritt 4 und Setup-Sharing über Szenario-/Backtest-Aufrufe mit
-Schritt 5; als nächste Schritte aus Issue #63 bleiben die hohen Punkte (vollständige
-Base-R-Neufassung von `prepare_data()`/`generate_pools()`, Szenario-/Backtest-Kontext-
-Architektur) offen.
+Die Kernschleife folgte mit Schritt 4, Setup-Sharing über Szenario-/Backtest-Aufrufe mit
+Schritt 5 und die 2D-Matrix-Ablösung der 12-/15-Ebenen-Arrays mit Schritt 6; als nächste
+Schritte aus Issue #63 bleiben die hohen Punkte (vollständige Base-R-Neufassung von
+`prepare_data()`/`generate_pools()`, Szenario-/Backtest-Kontext-Architektur) offen.
 
 ### Kernschleifen weiter schärfen (Issue #63, Schritt 4)
 
@@ -881,6 +881,71 @@ laufzeitabhängig):
   `generate_annuity_probabilities()` 11,47 ms → 3,18 ms (−72,3 %), `minimal`
   `generate_annuity_probabilities()` 0,730 ms → 0,493 ms (−32,5 %);
   `prepare_ibnr()` direkt (Cache-Miss, `minimal`) 15,12 ms.
+
+### 2D-Matrizen und Ausgabeallokation in der Kernschleife (Issue #63, Schritt 6)
+
+Der verbliebene Kernschleifen-Auditpunkt aus Abschnitt 1 des aktuar3-Audits (P1.6/P1.3/P1.2)
+ist ohne Änderung an `sicr` 1.1.1, paperkonformen Defaults, Methodenregeln oder Ergebnis-CSVs
+umgesetzt:
+
+- **2D-Matrizen statt 12-/15-Ebenen-Arrays:** Die lokale `sicr_batch()`-Kopie baut die
+  Realisation über 2D-Arbeitsmatrizen für Zahlungen, aktive/zukünftige Renten und Brutto statt
+  über `known_claims_realisation`/`known_claims_array`/`start_array`; die Metadaten-Ebenen
+  (Reserveklasse, Entwicklungsjahr, Future-Renten-Indizes, Zufallsindex) werden nur bei
+  `detailed_export = TRUE` mitgeführt, bei `FALSE` entfallen sie aus der Akkumulation und
+  Ausgabe. Die Bruttosumme wird direkt als lokale 2D-Matrix aus Schadenzahlungen, aktiven und
+  künftigen Renten gebildet und für XL, IBNR, `sum()` sowie die Ausgabe wiederverwendet; das
+  Ausgabe-Array allokiert weiterhin nur die tatsächlich zurückgegebenen 7 bzw. 15 Ebenen
+  (keine 15-Ebenen-Allokation mit anschließendem Slicing). Die erste Realisation übernimmt die
+  Matrizen ohne zusätzliche Nullsumme, die Division durch `n` entfällt beim gebatchten `n = 1`;
+  die Additionsreihenfolge über mehrere Realisierungen bleibt für `n > 1` unverändert.
+- **Geblockte Future-Renten-Indizes:** Die fünf Index-Layer liegen in einer 2D-Matrix mit fünf
+  Spaltenblöcken zu je `seq_len(end_of_tail)` Spalten; `.sicr_kern_future_annuities()` scannt
+  linear in exakt der früheren 3D-Reihenfolge (Zeile, Jahr, Layer), die
+  `roll_out_annuity()`-Ziehungen bleiben einzeln in unveränderter RNG-Reihenfolge. Der
+  Transition-Faktor des Jahresblocks (`tail(indices$Transition_factor, 250)`) wird einmal je
+  Seed vorbereitet (P3); für `gross_results`/`reinsurance_results` ist beim `n = 1`-Batch keine
+  messbare P3-Änderung offen (je eine Anhängeoperation, im Profil nicht messbar).
+- **`sample_ibnr()`-Scan:** Die Faktor-Korrektur verwendet lineare Nichtnull-Indizes statt
+  `which(..., arr.ind = TRUE)` (gleiche Zellreihenfolge, gleiche Fehlermeldungen), und
+  `future_contig`/`leading_zeros_ok`/die Leading-Zero-Maske werden in den Metadaten-Cache
+  vorbereitet; die `sample_1()`-Ziehungen und die Rückgabe bleiben unverändert. Ein größerer
+  XL-Umbau (`.xl_prepare_state()`/getrennte Historie/Zukunft mit Tail-Trim wie in aktuar3
+  PR #6) bleibt als nächster Schritt offen; die bestehende `xl_cashflow()`-Optimierung aus
+  Schritt 4 bleibt unverändert.
+
+`tests/methode/test-Kernschleifen.R` prüft in acht Blöcken (49 Erwartungen im Quelltext) die
+bisherigen Kernschleifen-Pfade und zusätzlich, dass die gebaute Hülle keine 12-Ebenen-Arrays
+mehr enthält; die Cache-/Leading-Maske-Gleichheit von `sample_ibnr()` wird samt
+`.Random.seed` geprüft. Neu `tests/methode/test-Kernschleifen-2D.R` prüft in zwei Blöcken
+(7 Erwartungen im Quelltext) die bitgleiche `sicr_batch()`-Realisation per `identical()` und
+den exakten RNG-Zustand für `minimal`/`full`, `detailed_export = TRUE/FALSE` sowie mit/ohne
+IBNR (`prepare_ibnr`-Override mit leerer Liste) und mit/ohne Renten (`age_shift = NULL`),
+inklusive Ebenenzahl 7/15, und die RNG-Exaktheit des `sample_ibnr()`-Scans mit
+Leading-Maske.
+
+**Messung vorher/nachher** (2026-12-17 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
+`origin/main` `3c71c03` gegen Branch; Aufwärmlauf, veröffentlichte/anonymisierte RDS-Referenzen
+nicht im Repo; absolute Zeiten sind maschinen- und laufzeitabhängig):
+
+- **Standardlauf** (`sicr_benchmark_lauf()`, drei alternierende Paar-Runden mit je einem Lauf):
+  `full` Basis 16,769 s (16,684/17,801/16,769 s) → Branch 12,661 s
+  (12,606/12,661/12,680 s), **−24,5 %**. `minimal` Basis 4,742 s
+  (4,742/4,938/4,554 s) → Branch 4,881 s (5,136/4,858/4,881 s), im
+  Laufzeitrauschen des geteilten Hosts; die Komponenten Prozess (0,162 → 0,140 s),
+  Bootstrap (0,669 → 0,632 s) und Szenarien (1,401 → 1,330 s) sind auf `minimal`
+  schneller, der Backtest-Anteil schwankte gegenläufig.
+- **Direkte Kernschleife** `sicr_batch(full, n = 20, seeds 12345..12364)`, drei
+  alternierende Paar-Runden mit Aufwärmlauf: Basis 3,425 s (3,425/3,311/3,494 s) →
+  Branch 2,343 s (2,312/2,343/2,453 s), **−31,6 %**.
+- **Rprof-Einzelprofil `full`:** gesamt 23,56 s → 19,52 s (−17,1 %);
+  `<Anonymous>`-Selbstanteil 5,69 s → 1,83 s; `.sicr_kern_future_annuities()` 1,86 s
+  (self 1,49 s) → 0,36 s (self 0,05 s); `array()` 0,80 s → 0,60 s; `+` 0,27 s → 0,08 s;
+  `rbind()` 0,40 s → 0,17 s; `sample_ibnr()` 0,67 s (self 0,19 s) → 0,45 s (self 0,11 s);
+  `tail()` 0,05 s → 0 s. `matrix()` steigt durch die mehreren 2D-Arbeitsmatrizen von
+  0,39 s auf 0,55 s, bleibt aber deutlich unter dem eingesparten Array-/Scan-Aufwand.
+  Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die
+  Schritt-1-Basismessung.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
@@ -2683,7 +2748,13 @@ deckt es den Schritt-4-Schnellpfad von `inc2cum()`/`xl_cashflow()` auf Streufäl
 Tailfaktor-Cache inklusive Overrides und `end_of_tail`-Invalidierung sowie die
 `sample_ibnr()`-Cache-Invalidierung bei wechselnder IBNR-Liste, geänderten `indices`
 und fehlenden Kalenderjahren sowie deaktivierte Renten bzw. einen deaktivierten
-Future-Rentenpool (`age_shift = NULL`, `pools[[3]] = NULL`) ab.
+Future-Rentenpool (`age_shift = NULL`, `pools[[3]] = NULL`) ab; seit Schritt 6 prüft es
+zusätzlich, dass die gebaute `sicr_batch()`-Hülle keine 12-Ebenen-Arrays mehr enthält und
+`sample_ibnr()` seinen RNG-Zustand bei Cache-Nutzung exakt erhält.
+`tests/methode/test-Kernschleifen-2D.R` prüft die 2D-Matrix-Realisation aus Issue #63,
+Schritt 6, per `identical()` und exaktem RNG-Zustand für `minimal`/`full`,
+`detailed_export = TRUE/FALSE` sowie mit/ohne IBNR und mit/ohne Renten (inklusive
+Ebenenzahl 7/15) und die RNG-exakte Leading-Zero-Maske des `sample_ibnr()`-Scans.
 `tests/methode/test-Effizienz.R` prüft die Methoden-Layer-Nachbauten für
 `ibnr_transform2dataframe()`/`prepare_ibnr()` und `generate_annuity_payments()` per
 `expect_identical` gegen die Paketfunktionen auf `minimal`/`full`, synthetischen Randfällen
