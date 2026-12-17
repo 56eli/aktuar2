@@ -407,7 +407,8 @@ sicr_uncertainty_report <- function(base,
                                     scenarios = NULL,
                                     n_boot_mc = 200L,
                                     progress = FALSE,
-                                    unit = "claim") {
+                                    unit = "claim",
+                                    cache = NULL) {
    if (!is.list(base)) {
       stop("base muss eine benannte Liste sein.", call. = FALSE)
    }
@@ -425,6 +426,8 @@ sicr_uncertainty_report <- function(base,
    if (!is.logical(progress) || length(progress) != 1L || is.na(progress)) {
       stop("progress muss TRUE oder FALSE sein.", call. = FALSE)
    }
+   if (is.null(cache)) cache <- sicr_case_cache_new()
+   else .m2_case_cache_check(cache)
 
    had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
    old_seed <- if (had_seed) get(".Random.seed", envir = .GlobalEnv,
@@ -439,7 +442,7 @@ sicr_uncertainty_report <- function(base,
 
    start_time <- Sys.time()
    t0 <- Sys.time()
-   case <- sicr_scenario_build(base)
+   case <- sicr_scenario_build(base, cache = cache)
    r_process <- sicr_realisations(
       n = n,
       large_claims_list = case$large_claims_list,
@@ -479,7 +482,7 @@ sicr_uncertainty_report <- function(base,
    if (is.null(scenarios)) scenarios <- sicr_scenario_grid(base)
    scen <- sicr_scenarios(base, scenarios, n = n_scenario, seed = scenario_seed,
                           include_baseline = TRUE, level = level,
-                          progress = progress)
+                          progress = progress, cache = cache)
    tornado <- sicr_tornado(scen, metric = "gross_mean")
    scenario_seconds <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
 

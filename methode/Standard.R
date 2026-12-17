@@ -72,7 +72,7 @@ if (!exists("sicr_validate", mode = "function")) {
 }
 
 .standard_backtest_report <- function(base, backtest, n_scenario, seed,
-                                      progress) {
+                                      progress, cache = NULL) {
    .standard_backtest_check(backtest)
    bt_n <- if (!is.null(backtest[["n"]])) backtest[["n"]] else n_scenario
    bt_seed <- if (!is.null(backtest[["seed"]])) backtest[["seed"]] else seed
@@ -117,7 +117,8 @@ if (!exists("sicr_validate", mode = "function")) {
       benchmarks = backtest[["benchmarks"]],
       include_baseline = bt_include_baseline,
       drift_tolerance = bt_tolerance,
-      progress = progress
+      progress = progress,
+      cache = cache
    )
    ult <- NULL
    if (!is.null(backtest[["paid"]]) && !is.null(backtest[["reserved"]])) {
@@ -173,7 +174,8 @@ sicr_standard_report <- function(base,
                                  output_dir = NULL,
                                  prefix = "standard",
                                  suffix = NULL,
-                                 backtest = NULL) {
+                                 backtest = NULL,
+                                 cache = NULL) {
    if (!is.list(base) || length(base) == 0L) {
       stop("base muss eine benannte Liste sein.", call. = FALSE)
    }
@@ -185,6 +187,8 @@ sicr_standard_report <- function(base,
    if (!is.null(backtest)) {
       .standard_backtest_check(backtest)
    }
+   if (is.null(cache)) cache <- sicr_case_cache_new()
+   else .m2_case_cache_check(cache)
 
    # Eingabe- und Annahmepruefung vor jedem Datenaufbau/Simulationsschritt:
    # Fehler brechen ab, Warnungen bleiben im spaeteren Bericht sichtbar. Die
@@ -206,7 +210,7 @@ sicr_standard_report <- function(base,
    # Die Pools fuer die M2-Diagnose werden aus demselben base gebaut wie im
    # Standardlauf; die Simulation selbst laeuft unveraendert ueber M1b.
    t0 <- Sys.time()
-   case <- sicr_scenario_build(base)
+   case <- sicr_scenario_build(base, cache = cache)
    diag <- pool_diagnostics(
       case$pools,
       large_claims_list = case$large_claims_list,
@@ -231,7 +235,8 @@ sicr_standard_report <- function(base,
       scenarios = scenarios,
       n_boot_mc = n_boot_mc,
       progress = progress,
-      unit = unit
+      unit = unit,
+      cache = cache
    )
 
    metadata <- c(unc$metadata, list(
@@ -249,7 +254,7 @@ sicr_standard_report <- function(base,
    if (!is.null(backtest)) {
       backtest_report <- .standard_backtest_report(
          base, backtest, n_scenario = n_scenario, seed = seed,
-         progress = progress
+         progress = progress, cache = cache
       )
       elapsed_components <- c(
          elapsed_components,

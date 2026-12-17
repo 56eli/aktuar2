@@ -268,7 +268,8 @@ generation_table <- function(mortality = NULL,
    }
 }
 
-.m5_build_case <- function(config, tail_form, tail_shape, tail_rate) {
+.m5_build_case <- function(config, tail_form, tail_shape, tail_rate,
+                           cache = NULL) {
    if (!is.list(config)) stop("config muss eine benannte Liste sein.",
                               call. = FALSE)
    required <- c("claims_data", "historic_indices", "first_orig_year",
@@ -312,54 +313,101 @@ generation_table <- function(mortality = NULL,
       stop("upper_outlier_limit muss eine Zahl sein.", call. = FALSE)
    }
    history_column <- .m2_default(config$history_column, "Cl_payment_cal")
+   if (!is.null(cache)) .m2_case_cache_check(cache)
 
-   indices <- sicr::add_transition_factor(
-      sicr::expand_historic_indices(config$historic_indices,
-                                    first_orig_year = first_orig_year,
-                                    last_orig_year = last_orig_year,
-                                    index_gross_future = index_gross_future,
-                                    index_re_future = index_re_future),
-      index_year = index_year
-   )
-   extended <- sicr::prepare_data(
-      claims_data = config$claims_data,
-      indices = indices,
-      threshold = threshold,
-      first_orig_year = first_orig_year,
-      last_orig_year = last_orig_year,
-      expected_year_of_growing_large = expected_year,
-      reserve_classes = config$reserve_classes,
-      pool_of_annuities = config$pool_of_annuities
-   )
-   gp <- sicr::generate_pools
-   if (!.m5_is_linear_tail(tail_form, tail_shape, tail_rate)) {
-      env <- new.env(parent = asNamespace("sicr"))
-      env$tail_factor <- .m5_tail_fun(tail_form, tail_shape, tail_rate)
-      environment(gp) <- env
+   baue_vorbereitung <- function() {
+      indices <- sicr::add_transition_factor(
+         sicr::expand_historic_indices(config$historic_indices,
+                                       first_orig_year = first_orig_year,
+                                       last_orig_year = last_orig_year,
+                                       index_gross_future = index_gross_future,
+                                       index_re_future = index_re_future),
+         index_year = index_year
+      )
+      extended <- sicr::prepare_data(
+         claims_data = config$claims_data,
+         indices = indices,
+         threshold = threshold,
+         first_orig_year = first_orig_year,
+         last_orig_year = last_orig_year,
+         expected_year_of_growing_large = expected_year,
+         reserve_classes = config$reserve_classes,
+         pool_of_annuities = config$pool_of_annuities
+      )
+      large_claims_list <- sicr::generate_claims_list(
+         extended, first_orig_year, last_orig_year
+      )
+      history <- sicr::generate_history_per_claim(
+         extended, history_column, first_orig_year, last_orig_year
+      )
+      list(indices = indices, extended = extended,
+           large_claims_list = large_claims_list, history = history)
    }
-   pools <- gp(
-      extended_claims_data = extended,
-      reserve_classes = config$reserve_classes,
-      years_for_pools = config$years_for_pools,
-      start_of_tail = start_of_tail,
-      end_of_tail = end_of_tail,
-      lower_outlier_limit = lower_outlier_limit,
-      upper_outlier_limit = upper_outlier_limit,
-      pool_of_annuities = config$pool_of_annuities
-   )
-   large_claims_list <- sicr::generate_claims_list(
-      extended, first_orig_year, last_orig_year
-   )
-   history <- sicr::generate_history_per_claim(
-      extended, history_column, first_orig_year, last_orig_year
-   )
+   baue_pools <- function(extended) {
+      gp <- sicr::generate_pools
+      if (!.m5_is_linear_tail(tail_form, tail_shape, tail_rate)) {
+         env <- new.env(parent = asNamespace("sicr"))
+         env$tail_factor <- .m5_tail_fun(tail_form, tail_shape, tail_rate)
+         environment(gp) <- env
+      }
+      gp(
+         extended_claims_data = extended,
+         reserve_classes = config$reserve_classes,
+         years_for_pools = config$years_for_pools,
+         start_of_tail = start_of_tail,
+         end_of_tail = end_of_tail,
+         lower_outlier_limit = lower_outlier_limit,
+         upper_outlier_limit = upper_outlier_limit,
+         pool_of_annuities = config$pool_of_annuities
+      )
+   }
+
+   if (is.null(cache)) {
+      vorbereitung <- baue_vorbereitung()
+      pools <- baue_pools(vorbereitung$extended)
+   } else {
+      prep_key <- .m2_case_key(.m2_case_prep_inputs(
+         claims_data = config$claims_data,
+         historic_indices = config$historic_indices,
+         first_orig_year = first_orig_year,
+         last_orig_year = last_orig_year,
+         threshold = threshold,
+         reserve_classes = config$reserve_classes,
+         pool_of_annuities = config$pool_of_annuities,
+         expected_year = expected_year,
+         index_year = index_year,
+         index_gross_future = index_gross_future,
+         index_re_future = index_re_future,
+         history_column = history_column
+      ))
+      vorbereitung <- .m2_case_prep_get(cache, prep_key, baue_vorbereitung)
+      pools <- .m2_case_pools_get(
+         cache,
+         .m2_case_key(list(
+            prep_id = vorbereitung$id,
+            inputs = .m2_case_pool_inputs(
+               reserve_classes = config$reserve_classes,
+               years_for_pools = config$years_for_pools,
+               start_of_tail = start_of_tail,
+               end_of_tail = end_of_tail,
+               lower_outlier_limit = lower_outlier_limit,
+               upper_outlier_limit = upper_outlier_limit,
+               pool_of_annuities = config$pool_of_annuities,
+               tail_form = tail_form, tail_shape = tail_shape,
+               tail_rate = tail_rate
+            )
+         )),
+         function() baue_pools(vorbereitung$value$extended)
+      )
+      vorbereitung <- vorbereitung$value
+   }
    list(
       config = config,
-      indices = indices,
-      extended = extended,
+      indices = vorbereitung$indices,
+      extended = vorbereitung$extended,
       pools = pools,
-      large_claims_list = large_claims_list,
-      history = history
+      large_claims_list = vorbereitung$large_claims_list,
+      history = vorbereitung$history
    )
 }
 
@@ -368,7 +416,8 @@ sicr_tail_scenario_run <- function(base,
                                    n = 1L,
                                    seed = 12345L,
                                    level = 0.95,
-                                   progress = FALSE) {
+                                   progress = FALSE,
+                                   cache = NULL) {
    n <- .m2_int_scalar(n, "n", min = 1L)
    if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
        !is.finite(seed)) {
@@ -407,7 +456,7 @@ sicr_tail_scenario_run <- function(base,
    cfg_overrides <- overrides[setdiff(names(overrides), tail_names)]
    merged <- .m2_merge_config(base, cfg_overrides)
    case <- .m5_build_case(merged, tail_opts$form, tail_opts$shape,
-                          tail_opts$rate)
+                          tail_opts$rate, cache = cache)
 
    lauf <- .m5_make_sicr(tail_opts, annuity_tail)
 
@@ -541,7 +590,8 @@ sicr_tail_scenarios <- function(base,
                                 seed = 12345L,
                                 include_baseline = TRUE,
                                 level = 0.95,
-                                progress = FALSE) {
+                                progress = FALSE,
+                                cache = NULL) {
    if (!is.list(scenarios)) {
       stop("scenarios muss eine benannte Liste von Overrides sein.",
            call. = FALSE)
@@ -561,6 +611,8 @@ sicr_tail_scenarios <- function(base,
    if (!length(scenarios)) {
       stop("scenarios darf nicht leer sein.", call. = FALSE)
    }
+   if (is.null(cache)) cache <- sicr_case_cache_new()
+   else .m2_case_cache_check(cache)
 
    start_time <- Sys.time()
    zeilen <- vector("list", length(scenarios))
@@ -570,7 +622,8 @@ sicr_tail_scenarios <- function(base,
    for (i in seq_along(scenarios)) {
       nm <- names(scenarios)[i]
       run <- sicr_tail_scenario_run(base, scenarios[[i]], n = n, seed = seed,
-                                    level = level, progress = progress)
+                                    level = level, progress = progress,
+                                    cache = cache)
       zeilen[[i]] <- cbind(
          data.frame(scenario = nm, stringsAsFactors = FALSE),
          run$metrics
@@ -915,7 +968,8 @@ sicr_tail_scenario_calibration <- function(base,
                                            benchmarks = NULL,
                                            include_baseline = TRUE,
                                            progress = FALSE,
-                                           horizons = 1L) {
+                                           horizons = 1L,
+                                           cache = NULL) {
    if (!is.list(base)) stop("base muss eine benannte Liste sein.", call. = FALSE)
    n <- .m2_int_scalar(n, "n", min = 1L)
    if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
@@ -981,6 +1035,8 @@ sicr_tail_scenario_calibration <- function(base,
    if (!length(scenarios)) {
       stop("scenarios darf nicht leer sein.", call. = FALSE)
    }
+   if (is.null(cache)) cache <- sicr_case_cache_new()
+   else .m2_case_cache_check(cache)
    tail_names <- c("tail_form", "tail_shape", "tail_rate", "annuity_tail")
    szenario_names <- c("start_of_tail", "end_of_tail", "age_shift", "mortality")
    erlaubt <- c(szenario_names, tail_names)
@@ -1021,7 +1077,8 @@ sicr_tail_scenario_calibration <- function(base,
       }
    }, add = TRUE)
 
-   baseline_case <- .m5_build_case(vignette_base, "linear", 1, 1)
+   baseline_case <- .m5_build_case(vignette_base, "linear", 1, 1,
+                                   cache = cache)
    actual <- .m5_vignette_actual(base, vignette_base, baseline_case,
                                  backtest_years)
 
@@ -1041,7 +1098,7 @@ sicr_tail_scenario_calibration <- function(base,
       cfg_over <- ov[setdiff(names(ov), tail_names)]
       merged <- .m2_merge_config(vignette_base, cfg_over)
       case <- .m5_build_case(merged, tail_opts$form, tail_opts$shape,
-                             tail_opts$rate)
+                             tail_opts$rate, cache = cache)
       serien <- .m5_variant_series(case, merged, tail_opts, annuity_tail,
                                    n = n, seed = seed, views = views,
                                    progress = progress)
@@ -1231,7 +1288,8 @@ sicr_tail_calibration_diagnostic <- function(base,
                                              include_baseline = TRUE,
                                              data_origin = NULL,
                                              portfolio_label = NULL,
-                                             progress = FALSE) {
+                                             progress = FALSE,
+                                             cache = NULL) {
    data_origin <- .m5_check_data_origin(data_origin)
    if (is.null(portfolio_label)) {
       portfolio_label <- switch(
@@ -1247,6 +1305,7 @@ sicr_tail_calibration_diagnostic <- function(base,
            call. = FALSE)
    }
    if (is.null(scenarios)) scenarios <- sicr_tail_scenario_grid(base)
+   if (!is.null(cache)) .m2_case_cache_check(cache)
 
    start_time <- Sys.time()
    cal <- sicr_tail_scenario_calibration(
@@ -1263,7 +1322,8 @@ sicr_tail_calibration_diagnostic <- function(base,
       benchmarks = benchmarks,
       include_baseline = include_baseline,
       progress = progress,
-      horizons = horizons
+      horizons = horizons,
+      cache = cache
    )
    cov <- cal$coverage
    coverage_cols <- grep("^coverage_", names(cov), value = TRUE)
@@ -1689,7 +1749,8 @@ sicr_tail_scenario_timeseries <- function(base,
                                           benchmarks = NULL,
                                           include_baseline = TRUE,
                                           drift_tolerance = 0.05,
-                                          progress = FALSE) {
+                                          progress = FALSE,
+                                          cache = NULL) {
    if (!is.list(base)) stop("base muss eine benannte Liste sein.",
                             call. = FALSE)
    n <- .m2_int_scalar(n, "n", min = 1L)
@@ -1707,6 +1768,8 @@ sicr_tail_scenario_timeseries <- function(base,
    }
    parsed <- .m5_timeseries_specs(specs, base)
    specs_i <- parsed$specs
+   if (is.null(cache)) cache <- sicr_case_cache_new()
+   else .m2_case_cache_check(cache)
    had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
    old_seed <- if (had_seed) {
       get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
@@ -1736,7 +1799,7 @@ sicr_tail_scenario_timeseries <- function(base,
          valuation_year = sp$valuation_year, levels = levels,
          views = views, groups = groups, paid = paid, reserved = reserved,
          benchmarks = benchmarks, include_baseline = include_baseline,
-         progress = progress
+         progress = progress, cache = cache
       )
       cov <- cal$coverage
       cov$version_set <- rep(sp$label, nrow(cov))

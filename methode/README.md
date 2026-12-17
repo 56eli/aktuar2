@@ -31,7 +31,7 @@ und Grenzen.
 | M1 Verteilung und Risikomaße | **umgesetzt:** Realisationssummen, Quantile/VaR/TVaR, Unterdeckung, Monte-Carlo-Fehler; äußerer Bootstrap (optional nach Kalenderjahr-Kohorten) und Szenario-Ensemble, Komponenten getrennt; Regeln E1–E3 mit Owner-Entscheidung A (getrennte Ausweisung bleibt Default) | `M1.R`, `M1b.R`, `M1_Regeln.md` |
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
-| Geschwindigkeitsmessung (Issue #55) | **Schritte 1–2 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E; Nachher-Werte dokumentiert; Case-Caching, vektorisierte `distribution_coverage()` und Kernschleifen offen | `Geschwindigkeit.R`, `Simulation.R` |
+| Geschwindigkeitsmessung (Issue #55) | **Schritte 1–3 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E und Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard; Nachher-Werte dokumentiert; vektorisierte `distribution_coverage()` und Kernschleifen offen | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -165,8 +165,11 @@ keine Spalte `total` oder `combined`.
   `n` (Standard `n_scenario`), `seed` (Standard `seed`), `levels`, `views`,
   `groups`, `paid`, `reserved` (nur gemeinsam), `benchmarks`,
   `include_baseline` und `drift_tolerance` (Standard 0,05); unbekannte Felder
-  werden abgelehnt. Die Defaults der Simulation und von `sicr()` bleiben
-  paperkonform unverändert.
+  werden abgelehnt. Der optionale Parameter `cache = NULL` nimmt einen Cache aus
+  `sicr_case_cache_new()` entgegen (Standard: je Aufruf frisch), sodass
+  `prepare_data()`/`generate_pools()` zwischen Diagnose, Prozess, Szenarien und
+  Backtest nur bei geänderten wirksamen Eingaben neu laufen. Die Defaults der
+  Simulation und von `sicr()` bleiben paperkonform unverändert.
 
 Beispiel aus der Repo-Wurzel:
 
@@ -352,6 +355,69 @@ und `skripte/methode_geschwindigkeit.R` erzeugt aktuelle Werte reproduzierbar ne
 bitgleiche Übereinstimmung von `sicr_batch()` mit `sicr(n = 1)` sowie des
 Standardlaufs (Prozess, Bootstrap, Szenarien, Backtest) und von
 M4-EB/M5/M6/E2E gegen die ungebatchte Referenz auf `minimal` und `full`.
+
+### Case-Caching (Issue #55, Schritt 3)
+
+`methode/M2.R` stellt **`sicr_case_cache_new()`**, **`sicr_case_cache_reset(cache)`**
+und **`sicr_case_cache_stats(cache)`** bereit. Ein Cache ist ein `environment`,
+der die vorbereiteten Daten (`indices`, `extended`, `large_claims_list`,
+`history`) und die Pools (`generate_pools()`) je wirksamer Eingabekonfiguration
+hält. Der Schlüssel sind gzip-komprimierte `serialize()`-Bytes aller wirksamen
+Eingaben und wird per `identical()` verglichen (verlustfreie Kompression, also
+exakte Gleichheit ohne Hash-Kollisionsrisiko): Geänderte Eingaben erzeugen einen
+anderen Schlüssel und bauen automatisch neu; `sicr_case_cache_reset()` leert
+einen Cache explizit. Die Vorbereitung wird über `claims_data`,
+`historic_indices`, `first_orig_year`, `last_orig_year`, `threshold`,
+`reserve_classes`, `pool_of_annuities`, `expected_year_of_growing_large`,
+`index_year`, `index_gross_future`, `index_re_future` und `history_column`
+geschlüsselt; die Pools zusätzlich über die Vorbereitungs-ID, `years_for_pools`,
+`start_of_tail`, `end_of_tail`, `lower_outlier_limit`, `upper_outlier_limit`,
+`pool_of_annuities` und die normalisierte Tail-Form (lineare Äquivalente
+`linear`, `power` mit `shape = 1` und `exponential` mit `rate = 0` teilen einen
+Schlüssel). Felder, die weder `prepare_data()` noch `generate_pools()` speisen
+(`age_shift`, `mortality`, `exposure`, `active_annuities`, `reinsurance`,
+`years_for_ibnr_pools`, `annuity_tail`), treffen den Cache.
+
+Die Hüllen `sicr_scenario_build()`, `sicr_scenario_run()`, `sicr_scenarios()`
+(M2), `.m5_build_case()`, `sicr_tail_scenario_run()`, `sicr_tail_scenarios()`,
+`sicr_tail_scenario_calibration()`, `sicr_tail_calibration_diagnostic()`,
+`sicr_tail_scenario_timeseries()` (M5), `sicr_uncertainty_report()` (M1b) und
+`sicr_standard_report()` (Standard) nehmen optional `cache = NULL`; ohne
+übergebenen Cache legt jeder Top-Level-Aufruf einen frischen an und reicht ihn
+an verschachtelte Aufrufe weiter, sodass keine Zustandsreste zwischen Aufrufen
+entstehen. Der Parameterbootstrap baut je Replikation bewusst frische Fälle,
+weil jede Ziehung neue `claims_data` erzeugt. Im Standardlauf teilen Diagnose,
+Prozess, Szenario-Ensemble und Backtest denselben Cache; im Backtest teilen
+alle fünf Szenarien je Stichtag die Vorbereitung (1 Vorbereitungslauf statt 6),
+und die drei linearen Szenarien teilen die Pools (3 Poolläufe statt 6 Aufbauten
+inklusive des doppelten Baseline-Aufbaus).
+
+`tests/methode/test-Cache.R` prüft Treffer/Wiederholung, explizite
+Invalidierung per `sicr_case_cache_reset()`, die Abdeckung aller wirksamen
+Eingaben (jede Änderung baut neu und ist identisch zum frischen Aufbau; die
+unwirksamen Felder treffen), die M2-/M5-Schlüsselgleichheit, die erwarteten
+Trefferzahlen für `sicr_tail_scenario_calibration()`, `sicr_tail_scenarios()`,
+`sicr_scenarios()` und `sicr_standard_report()` sowie die Ergebnisgleichheit
+der gecachten Hüllen gegen frisch gebaute Fälle. Defaults, Methodik und
+Ergebnis-CSVs des Standardlaufs bleiben unverändert.
+
+**Nachher-Werte (Schritt 3)** (2026-12-17 UTC, R 4.6.2, `sicr` 1.1.1, Linux
+aarch64; je Datensatz ein Aufwärmlauf und eine Messung mit
+`sicr_benchmark_lauf()` in Standardkonfiguration, Seed 12345, direkt
+hintereinander auf `origin/main` `97d41b7` und diesem Branch; absolute Zeiten
+sind maschinen- und laufzeitabhängig):
+
+| Datensatz | Stand | Laufzeit gesamt | Prozess | Bootstrap | Szenarien | Diagnose | Backtest |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `minimal` | `origin/main` | 14,66 s | 0,65 s | 1,65 s | 4,58 s | 0,65 s | 7,09 s |
+| `minimal` | Case-Cache | 9,21 s | 0,39 s | 1,56 s | 2,72 s | 0,82 s | 3,68 s |
+| `full` | `origin/main` | 56,99 s | 1,25 s | 4,64 s | 22,17 s | 0,86 s | 27,44 s |
+| `full` | Case-Cache | 37,74 s | 0,58 s | 3,57 s | 13,79 s | 0,99 s | 18,59 s |
+
+Der Backtest allein sinkt in dieser Vergleichsmessung auf `minimal` um
+48 % (7,09 s → 3,68 s) und auf `full` um 32 % (27,44 s → 18,59 s); der
+Gesamtlauf um 37 % bzw. 34 %. Die versionierten CSVs
+`ergebnisse/methode_geschwindigkeit_*` bleiben die Schritt-1-Basismessung.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
@@ -592,7 +658,7 @@ Parametern und Modell. Die getrennte Parameter- und Modellunsicherheit setzt der
   `realisations`, eine `parameter_summary` (Spanne der Kennzahlen über die Replikationen), die
   Seed-Bereiche und die verwendete `unit`. Exposure, Indizes, Sterbetafel, `age_shift` und
   Rückversicherung bleiben fest.
-- **`sicr_uncertainty_report(base, n, n_boot, n_scenario, seed, process_seed, scenario_seed, level, probs, scenarios, n_boot_mc, progress, unit = "claim")`**
+- **`sicr_uncertainty_report(base, n, n_boot, n_scenario, seed, process_seed, scenario_seed, level, probs, scenarios, n_boot_mc, progress, unit = "claim", cache = NULL)`**
   weist die drei Unsicherheitsquellen **getrennt** aus und addiert sie nicht zu einer Gesamtzahl:
   `process` (feste Pools/Parameter, `sicr_risk_report()` auf `sicr_realisations()`),
   `parameter_bootstrap`/`parameter_summary` (äußere Schaden-Bootstrap-Schleife aus
@@ -716,24 +782,33 @@ auf CASdatasets steht in [`Realdaten.md`](Realdaten.md).
     Reserveklassengrenzen, Indexjahr, G (`threshold`), M (`start_of_tail - 1`), T (`end_of_tail`),
     Ausreißergrenzen, Historienfenster, IBNR-Historienfenster sowie Anzahl und Bestand der großen
     Schäden. Die Tabellen werden im Beispielskript versioniert unter `ergebnisse/` abgelegt.
-- **`sicr_scenario_build(config)`** baut für eine Parameterliste (`claims_data`,
+- **`sicr_scenario_build(config, cache = NULL)`** baut für eine Parameterliste (`claims_data`,
   `historic_indices`, `first_orig_year`, `last_orig_year`, `threshold`, `reserve_classes`,
   `index_year`, `years_for_pools`, `start_of_tail`, `end_of_tail` und
   optional `pool_of_annuities` (darf wie `active_annuities` `NULL` sein, etwa bei deaktivierten
   Renten im FR/Proxy-only-Lauf), `expected_year_of_growing_large`, `index_gross_future`,
   `index_re_future`, `lower_outlier_limit`, `upper_outlier_limit`, `years_for_ibnr_pools`,
   `exposure`, `active_annuities`, `age_shift`, `mortality`, `reinsurance`) Indizes,
-  `prepare_data()`, `generate_pools()`, `large_claims_list` und `history` neu.
-- **`sicr_scenario_run(base, overrides, n = 1L, seed = 12345L, level = 0.95)`** zieht `n`
+  `prepare_data()`, `generate_pools()`, `large_claims_list` und `history`. Mit `cache` aus
+  `sicr_case_cache_new()` werden Vorbereitung und Pools je wirksamer Eingabekonfiguration
+  wiederverwendet (siehe „Case-Caching“); `cache = NULL` baut wie bisher frisch.
+- **`sicr_scenario_run(base, overrides, n = 1L, seed = 12345L, level = 0.95, progress = FALSE,
+  cache = NULL)`** zieht `n`
   Realisationen gebatcht mit `sicr_batch()` (je Realisation exakt `sicr(n = 1)`)
   und den Seeds `seed, seed + 1, ..., seed + n - 1`; die
   Sitzungs-Zufallsseed wird danach wiederhergestellt. Zurückgegeben werden Realisationen
   (`gross`, `ceded`, `net`) und Kennzahlen (Mittelwert, Standardabweichung, Median, VaR als
   Quantil Typ 7, TVaR als Mittel der Werte `>= VaR`).
-- **`sicr_scenarios(base, scenarios, n = 10L, seed = 12345L, include_baseline = TRUE)`**
+- **`sicr_scenarios(base, scenarios, n = 10L, seed = 12345L, include_baseline = TRUE,
+  level = 0.95, progress = FALSE, cache = NULL)`**
   wertet eine benannte Liste von Overrides aus; alle Szenarien nutzen dieselben
   Realisationsseeds (gekoppelte Zufallszahlen) und werden als `scenario`-Tabelle mit
-  Attributen (`seed_range`, `overrides`, `realisations`) zurückgegeben.
+  Attributen (`seed_range`, `overrides`, `realisations`) zurückgegeben. Ohne `cache`
+  legt der Aufruf einen frischen Cache an und teilt `prepare_data()`/`generate_pools()`
+  zwischen den Szenarien.
+- **`sicr_case_cache_new()`, `sicr_case_cache_reset(cache)`, `sicr_case_cache_stats(cache)`**
+  erzeugen, leeren und protokollieren den Case-Cache (`prep_hits`, `prep_misses`,
+  `pools_hits`, `pools_misses`, `prep_entries`, `pools_entries`).
 - **`sicr_tornado(result, metric = "gross_mean", baseline = "baseline")`** sortiert die
   Szenarien nach `|delta|` gegen die Baseline und weist `value`, `delta` und `delta_pct` aus.
 - **`sicr_scenario_grid(base, ...)`** erzeugt die 14 Standardvarianten: G ±20 %, M ±2
@@ -1317,7 +1392,7 @@ CASdatasets steht dort.
   Alter führt, entsteht die Generationstafel über die vorhandene Kohortenstruktur von
   `age_shift`, ohne `mortality` oder `sicr` zu ändern.
 - **`sicr_tail_scenario_run(base, overrides = list(), n = 1, seed = 12345, level = 0.95,
-  progress = FALSE)`** ist die Szenario-Hülle um `sicr()` für alle M2-Konfigurationsfelder
+  progress = FALSE, cache = NULL)`** ist die Szenario-Hülle um `sicr()` für alle M2-Konfigurationsfelder
   plus `tail_form`, `tail_shape`, `tail_rate` und `annuity_tail` (`"shared"` Default oder
   `"none"`); `age_shift`/`mortality` werden als normale Overrides übergeben. Die lineare Form
   ruft `sicr()` und `generate_pools()` unverändert auf; nichtlineare Formen setzen `tail_factor`
@@ -1331,10 +1406,12 @@ CASdatasets steht dort.
   `ceded`, `net`, `claim_payments`, `active_annuities`, `future_annuities`, `ibnr`,
   `rv_share = ceded / gross` sowie Kennzahlen (Mittel, SD, Median, VaR, TVaR; `rv_share_mean`
   ist der Mittelwert des Anteils je Realisation, nicht der Quotient der Mittel).
-- **`sicr_tail_scenarios(base, scenarios, n, seed, include_baseline = TRUE, level, progress)`**
+- **`sicr_tail_scenarios(base, scenarios, n, seed, include_baseline = TRUE, level, progress,
+  cache = NULL)`**
   wertet eine benannte Liste von Overrides mit gekoppelten Seeds aus und liefert die
   Szenariotabelle mit Attributen (`seed_range`, `overrides`, `realisations`); `sicr_tornado()`
-  aus `M2.R` sortiert sie für `gross_mean`, `rv_share_mean`, `net_mean` usw.
+  aus `M2.R` sortiert sie für `gross_mean`, `rv_share_mean`, `net_mean` usw. Ohne `cache`
+  teilt der Aufruf die vorbereiteten Fälle zwischen den Szenarien.
 - **`sicr_tail_scenario_grid(base, age_shift_step = 2, mortality_factors = c(0.8, 1.2),
   generation_trends = c(-0.05, 0.05))`**
   erzeugt die Standardvarianten `M_low`/`M_high` (`start_of_tail` ±2), `T_low`/`T_high`
@@ -1349,11 +1426,11 @@ CASdatasets steht dort.
   valuation_year = NULL, levels = c(0.5, 0.9, 0.95), views = c("claims", "annuities",
   "gross", "rv"), groups = c("reserve_class", "origin_year", "dev_year"),
   paid = NULL, reserved = NULL, benchmarks = NULL, include_baseline = TRUE,
-  progress = FALSE, horizons = 1)`**
+  progress = FALSE, horizons = 1, cache = NULL)`**
   wertet die M5-Szenarien im Vignettenbeispiel aus: `base` wird auf `valuation_year`
   (Default `last_orig_year - 1`, im Beispiel 2022) gekürzt, Ist-Zahlungen der
   Folgejahre (`valuation_year + 1 .. valuation_year + horizons`, Default ein Jahr;
-  `horizons` wird als letztes Argument angehängt) werden wie in `skripte/methode_m3.R` aus
+  `horizons` und optional `cache` werden als letzte Argumente angehängt) werden wie in `skripte/methode_m3.R` aus
   `claims_data`, `An_payment_cal` und über `xl_cashflow()` für den RV-Anteil gebildet;
   die Serien laufen wie dort ohne Exposure/IBNR-Zeilen und werten die bekannten Schäden
   gegen die Ist-Zahlungen über alle Horizonte aus. Je Szenario laufen `sicr_series`-artige
@@ -1372,7 +1449,7 @@ CASdatasets steht dort.
   valuation_year = NULL, horizons = 1, levels = c(0.5, 0.9, 0.95), views = c("claims",
   "annuities", "gross", "rv"), groups = c("reserve_class", "origin_year", "dev_year"),
   paid = NULL, reserved = NULL, benchmarks = NULL, include_baseline = TRUE,
-  data_origin = NULL, portfolio_label = NULL, progress = FALSE)`**
+  data_origin = NULL, portfolio_label = NULL, progress = FALSE, cache = NULL)`**
   baut auf `sicr_tail_scenario_calibration()` auf und macht die Diagnose als
   Empfehlung/Entscheidungsvorlage lesbar. `data_origin` muss ausdrücklich `"synthetic"`,
   `"example"` oder `"real"` sein; `portfolio_label` benennt den Bestand. Zurückgegeben
@@ -1389,7 +1466,7 @@ CASdatasets steht dort.
   seed = 12345, levels = c(0.5, 0.9, 0.95), views = c("claims", "annuities",
   "gross", "rv"), groups = c("reserve_class", "origin_year", "dev_year"),
   paid = NULL, reserved = NULL, benchmarks = NULL, include_baseline = TRUE,
-  drift_tolerance = 0.05, progress = FALSE)`** führt eine benannte Liste von
+  drift_tolerance = 0.05, progress = FALSE, cache = NULL)`** führt eine benannte Liste von
   Versionssätzen (`specs`) durch `sicr_tail_scenario_calibration()`. Jeder Eintrag nennt
   `valuation_year` und optional `base`/`base_overrides`, ein `package_version`-Label
   (Default: installierte `sicr`-Version) und eigene `scenarios`. Die Reihenfolge von `specs`
