@@ -265,8 +265,9 @@ test_that("Kernschleifen: inc2cum-Schnellpfad und xl_cashflow-Streufaelle sind b
    for (m in matrizen) {
       schnell <- .sicr_kern_inc2cum_fast(m)
       original <- pkg_inc2cum(m)
-      expect_identical(unname(schnell), unname(original))
+      expect_identical(schnell, original)
       expect_identical(dim(schnell), dim(original))
+      expect_identical(dimnames(schnell), dimnames(original))
    }
 
    base <- sicr_benchmark_base("minimal")
@@ -318,6 +319,41 @@ test_that("Kernschleifen: inc2cum-Schnellpfad und xl_cashflow-Streufaelle sind b
       )
       expect_identical(neu, pkg, info = paste("Fall", fall))
    }
+
+   # Custom inc2cum/cum2inc-Hooks im Elternscope werden aufgerufen; der
+   # Schnellpfad laeuft nur bei unveraenderten Paketfunktionen.
+   inc_calls <- 0L
+   cum_calls <- 0L
+   pkg_inc2cum <- get("inc2cum", envir = asNamespace("sicr"))
+   pkg_cum2inc <- get("cum2inc", envir = asNamespace("sicr"))
+   hook_parent <- new.env(parent = asNamespace("sicr"))
+   hook_parent$inc2cum <- function(incr_triangle) {
+      inc_calls <<- inc_calls + 1L
+      pkg_inc2cum(incr_triangle)
+   }
+   hook_parent$cum2inc <- function(cum_triangle) {
+      cum_calls <<- cum_calls + 1L
+      pkg_cum2inc(cum_triangle)
+   }
+   hook_xl <- .sicr_kern_make_xl_cashflow(sicr::xl_cashflow, hook_parent)
+   fut_hook <- faelle[[2L]]
+   hook_res <- hook_xl(
+      future_payments = fut_hook,
+      claims_list = case$large_claims_list,
+      history = case$history,
+      reinsurance = base$reinsurance,
+      xl_indices_per_claim = idx, output = "future"
+   )
+   ref_hook <- sicr::xl_cashflow(
+      future_payments = fut_hook,
+      claims_list = case$large_claims_list,
+      history = case$history,
+      reinsurance = base$reinsurance,
+      xl_indices_per_claim = idx, output = "future"
+   )
+   expect_identical(hook_res, ref_hook)
+   expect_equal(inc_calls, 2L)
+   expect_equal(cum_calls, 1L)
 })
 
 test_that("Kernschleifen: sample_next_year Fast-Pfad und Tailfaktor-Cache halten Overrides", {

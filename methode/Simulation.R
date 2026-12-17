@@ -636,6 +636,14 @@ sicr_generate_annuity_payments <- function(annuities,
 }
 
 .sicr_kern_make_xl_cashflow <- function(orig_xl, parent) {
+   inc2cum <- get("inc2cum", envir = parent, inherits = TRUE)
+   cum2inc <- get("cum2inc", envir = parent, inherits = TRUE)
+   ns_inc2cum <- get("inc2cum", envir = asNamespace("sicr"),
+                     inherits = FALSE)
+   ns_cum2inc <- get("cum2inc", envir = asNamespace("sicr"),
+                     inherits = FALSE)
+   use_fast_inc2cum <- identical(inc2cum, ns_inc2cum) &&
+      identical(cum2inc, ns_cum2inc)
    gen_xl_idx <- get("generate_xl_indices_per_claim", envir = parent,
                      inherits = TRUE)
    state <- new.env(parent = emptyenv())
@@ -752,6 +760,29 @@ sicr_generate_annuity_payments <- function(annuities,
       idx_a <- xl_indices_per_claim[active, seq_len(h_count + k),
                                     drop = FALSE]
       expanded_a <- cbind(hist_a, fut_a)
+      if (!use_fast_inc2cum) {
+         # Custom inc2cum/cum2inc-Hooks im Elternscope (wie vor Schritt 4)
+         # bleiben wirksam; der Schnellpfad gilt nur fuer unveraenderte
+         # Paketfunktionen.
+         cum_gross <- pmax(inc2cum(expanded_a), 0)
+         indexed_cum <- pmax(inc2cum(expanded_a / idx_a), 0)
+         ix <- which(cum_gross > 0)
+         adj <- rep(1, nrow(expanded_a) * ncol(expanded_a))
+         adj[ix] <- cum_gross[ix] / indexed_cum[ix]
+         origin_years <- origin_years_all[active]
+         ind_prio <- reinsurance$Priority[origin_years] * adj
+         ind_limit <- reinsurance$Limit[origin_years] * adj
+         after_quota <- cum_gross *
+            (1 - reinsurance$Quota_share[origin_years])
+         xl <- cum2inc(pmax(pmin(after_quota - ind_prio, ind_limit), 0))
+         xl_future <- xl[, h_count + seq_len(k), drop = FALSE]
+         if (length(active) == 1L) {
+            out[active, seq_len(k)] <- as.numeric(xl_future)
+         } else {
+            out[active, seq_len(k)] <- xl_future
+         }
+         return(out)
+      }
       cum_gross_full <- .sicr_kern_inc2cum_fast(expanded_a)
       indexed_cum_full <- .sicr_kern_inc2cum_fast(expanded_a / idx_a)
       # Nur Spalten h_count..h_count+k werden fuer die Differenzen der
@@ -1208,10 +1239,11 @@ sicr_generate_annuity_payments <- function(annuities,
                                           roll_out_fun, apply_index_fun,
                                           tail_factor_fun,
                                           default_tail_factor) {
-   # Issue #63, Schritt 4: Future-Renten nur im Tail scannen und Index-/
-   # Tail-Faktoren je Spalte vorab berechnen; die roll_out_annuity()-Ziehungen
-   # bleiben einzeln in unveraenderter Reihenfolge. Benutzerdefinierte
-   # tail_factor-Overrides (M5) laufen auf dem bisherigen dynamischen Pfad.
+   # Issue #63, Schritt 4: Future-Renten nur im Tail scannen, Index-Ratio
+   # je benoetigter Spalte und Tailfaktor-Nenner einmal vorberechnen; die
+   # roll_out_annuity()-Ziehungen bleiben einzeln in unveraenderter
+   # Reihenfolge. Benutzerdefinierte tail_factor-Overrides (M5) laufen auf
+   # dem bisherigen dynamischen Pfad.
    future_annuities_indices <- known_claims_realisation[
       , seq_len(end_of_tail), 4:8, drop = FALSE
    ]

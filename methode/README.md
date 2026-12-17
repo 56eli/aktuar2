@@ -742,8 +742,10 @@ Methodenregeln oder Ergebnis-CSVs umgesetzt:
   aktive Zeilen und die letzte nichtverschwindende Zukunftsspalte werden in einem Durchgang
   über die linearen Nichtnull-Indizes bestimmt. Die XL-Zukunftswerte entstehen direkt als
   Spaltendifferenz der Spalten `h_count..h_count+k`; die XL-Indextabelle bleibt je
-  IBNR-Aufruf gecacht. Sonderformen (`output = "history"`/`"total"`, fehlende Matrizen,
-  `NA`-Werte) fallen unverändert auf `sicr::xl_cashflow()` zurück.
+  IBNR-Aufruf gecacht. Eigene `inc2cum`/`cum2inc`-Hooks im Elternscope bleiben wie vor
+  Schritt 4 wirksam; der Schnellpfad läuft nur, wenn beide `identical` zu den
+  Namensraumfunktionen sind. Sonderformen (`output = "history"`/`"total"`, fehlende
+  Matrizen, `NA`-Werte) fallen unverändert auf `sicr::xl_cashflow()` zurück.
 - **`sample_next_year()`:** schnelle Bereichsprüfungen, vorberechnete Lookup-Tabellen und ein
   gecachter Standard-Tail-Faktor je Entwicklungsjahr. Der Cache invalidisiert auf
   `lengths`/`start_of_tail`/`number_of_reserve_classes`/`end_of_tail`/`tail_factor`; eigene
@@ -759,15 +761,17 @@ Methodenregeln oder Ergebnis-CSVs umgesetzt:
   M6 wechselt die IBNR-Liste je Realisation und invalidiert den Cache.
 - **Lokale `sicr_batch()`-Kopie (Audit-Ergänzungen):** Der Future-Renten-Scan läuft nur über
   `seq_len(end_of_tail)` statt über alle 250 Jahre, die ungenutzte
-  `array <- rbind(known_claims_realisation[, , 9])`-Kopie entfällt und Index- sowie
-  Standard-Tail-Faktoren werden je positiver Spalte vorab berechnet; die
+  `array <- rbind(known_claims_realisation[, , 9])`-Kopie entfällt, die
+  Index-Faktor-Ratio wird je benötigter Spalte vorab berechnet und der
+  Tailfaktor je positivem Ereignis aus dem einmalig berechneten Nenner
+  `end_of_tail - start_of_tail + 1` bestimmt; die
   `roll_out_annuity()`-Ziehungen bleiben einzeln in exakt derselben RNG-Reihenfolge.
   M5-Overrides (`tail_factor`/`annuity_tail_factor`) bleiben auf dem dynamischen Pfad, und
   der `include_future_annuities`-Zweig bleibt wie im Paket bedingt. Die Ausgabe allokiert
   bei `detailed_export = FALSE` nur noch die tatsächlich zurückgegebenen 7 Ebenen (15 bei
   `TRUE`) ohne abschließende Slice-Kopie.
 
-`tests/methode/test-Kernschleifen.R` prüft in acht Blöcken (41 Erwartungen im Quelltext)
+`tests/methode/test-Kernschleifen.R` prüft in acht Blöcken (45 Erwartungen im Quelltext)
 zusätzlich den Schnellpfad von `inc2cum()`/`xl_cashflow()` auf Streufällen, den
 Tailfaktor-Cache samt Overrides und `end_of_tail`-Invalidierung, die
 `sample_ibnr()`-Cache-Invalidierung bei wechselnder IBNR-Liste, geänderten `indices` und
@@ -2586,7 +2590,8 @@ M6-Zählschicht und E2E gegen die ungebatchte Referenz auf `minimal` und `full`.
 das optimierte `xl_cashflow()` per `expect_identical` auf `minimal`/`full` (inklusive
 Null-/Einzelzeilen, Cache und `history`/`total`) sowie die bitgleiche `sicr_batch()`-
 Ausgabe und den exakten RNG-Zustand mit Wiederholung und ohne Rückversicherung; ergänzend
-deckt es den Schritt-4-Schnellpfad von `inc2cum()`/`xl_cashflow()` auf Streufällen,
+deckt es den Schritt-4-Schnellpfad von `inc2cum()`/`xl_cashflow()` auf Streufällen
+(inklusive Dimnamen und benutzerdefinierter `inc2cum`/`cum2inc`-Hooks im Elternscope),
 Tailfaktor-Cache inklusive Overrides und `end_of_tail`-Invalidierung sowie die
 `sample_ibnr()`-Cache-Invalidierung bei wechselnder IBNR-Liste, geänderten `indices`
 und fehlenden Kalenderjahren sowie deaktivierte Renten bzw. einen deaktivierten
