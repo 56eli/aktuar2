@@ -732,7 +732,7 @@ Architektur) offen.
 
 ### Kernschleifen weiter schärfen (Issue #63, Schritt 4)
 
-Der mittlere Punkt **Kernschleife weiter schärfen** samt der passenden Ergänzungen aus dem
+Der mittlere Punkt **Kernschleife weiter schärfen** samt den passenden Ergänzungen aus dem
 aktuar3-Audit (3D-Ausgabeallokation, begrenzter Future-Renten-Scan, XL-/Index-Handling und
 `sample_ibnr()`-Feinschliff) ist ohne Änderung an `sicr` 1.1.1, paperkonformen Defaults,
 Methodenregeln oder Ergebnis-CSVs umgesetzt:
@@ -755,8 +755,8 @@ Methodenregeln oder Ergebnis-CSVs umgesetzt:
   wechselnder IBNR-Liste, geänderten Jahresgrenzen/Spaltenzahlen; direkte
   Kalenderjahr-Faktortabelle bei regulären, lückenlosen `indices`; vektorisierte Nullmaske
   der führenden Spalten mit Fallback auf den bisherigen Schleifenpfad. Fehlermeldungen bei
-  fehlenden Kalenderjahren und fehlende/ungültige Shifts bleiben identisch; M6 wechselt die
-  IBNR-Liste je Realisation und invalidiert den Cache.
+  fehlenden Kalenderjahren bleiben identisch, fehlende/ungültige Shifts laufen wie bisher;
+  M6 wechselt die IBNR-Liste je Realisation und invalidiert den Cache.
 - **Lokale `sicr_batch()`-Kopie (Audit-Ergänzungen):** Der Future-Renten-Scan läuft nur über
   `seq_len(end_of_tail)` statt über alle 250 Jahre, die ungenutzte
   `array <- rbind(known_claims_realisation[, , 9])`-Kopie entfällt und Index- sowie
