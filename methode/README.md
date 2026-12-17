@@ -32,6 +32,7 @@ und Grenzen.
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
 | Geschwindigkeitsmessung (Issue #55) | **Schritte 1–6 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard, vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife, profilgesteuerte Kernschleifen in der lokalen `sicr_batch()`-Kopie (`xl_cashflow()`, `sample_next_year()`/`get_matrix_info()`, `sample_ibnr()`) und Effizienzpfade `C-V02`/`D-V01` als Methoden-Layer-Nachbauten für `ibnr_transform2dataframe()`/`prepare_ibnr()`/`generate_annuity_payments()`; Nachher-Werte dokumentiert | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R`, `M4.R`, `M6.R` |
+| Geschwindigkeitsmessung (Issue #63) | **Schritt 1 (leicht) umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; mittlere/hohe Punkte aus Issue #63 bleiben nächste Schritte | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -362,9 +363,10 @@ M4-EB/M5/M6/E2E gegen die ungebatchte Referenz auf `minimal` und `full`.
 und **`sicr_case_cache_stats(cache)`** bereit. Ein Cache ist ein `environment`,
 der die vorbereiteten Daten (`indices`, `extended`, `large_claims_list`,
 `history`) und die Pools (`generate_pools()`) je wirksamer Eingabekonfiguration
-hält. Der Schlüssel sind gzip-komprimierte `serialize()`-Bytes aller wirksamen
-Eingaben und wird per `identical()` verglichen (verlustfreie Kompression, also
-exakte Gleichheit ohne Hash-Kollisionsrisiko): Geänderte Eingaben erzeugen einen
+hält. Der Schlüssel sind unkomprimierte `serialize()`-Bytes aller wirksamen
+Eingaben und wird per `identical()` verglichen (exakte Gleichheit ohne
+Hash-Kollisionsrisiko, ohne gzip-Kompression je Schlüssel; siehe Issue #63,
+Schritt 1): Geänderte Eingaben erzeugen einen
 anderen Schlüssel und bauen automatisch neu; `sicr_case_cache_reset()` leert
 einen Cache explizit. Die Vorbereitung wird über `claims_data`,
 `historic_indices`, `first_orig_year`, `last_orig_year`, `threshold`,
@@ -549,6 +551,71 @@ den realen gerundeten Matrizen 9,83 → 0,29 ms (`minimal`) bzw. 9,59 → 0,28 m
 1,7 → 1,2 ms (künftige Renten); auf den winzigen `minimal`-Vektoren liegt der Nachbau im
 Bereich der Messschwankung. Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*`
 bleiben unverändert die Schritt-1-Basismessung.
+
+### Leichte Optimierungen (Issue #63, Schritt 1)
+
+Die drei leichten Punkte aus Issue #63 sind ohne Änderung an `sicr` 1.1.1, paperkonformen
+Defaults, Methodenregeln oder Ergebnis-CSVs umgesetzt:
+
+- **Case-Cache-Schlüssel ohne gzip-Kompression:** `.m2_case_key()` in `M2.R` verwendet
+  unkomprimierte `serialize()`-Bytes (Version 2L) statt `memCompress(..., "gzip")`; der
+  Cache vergleicht die Bytes weiterhin exakt per `identical()`, also ohne
+  Hash-Kollisionsrisiko. Alle wirksamen Eingaben und die Invalidierung über
+  `sicr_case_cache_reset()` bleiben unverändert.
+- **Validierung über gleiche Eingaben memoisiert:** `.sicr_memo_get()` in `Simulation.R`
+  hält je Scope die tatsächlichen Argumente und das Ergebnis und vergleicht exakt per
+  `identical()`. Ergebnisse mit Warnung werden nicht gespeichert und warnen bei jedem
+  Aufruf erneut; Fehler werden nie gespeichert. Validierungsprädikate speichern nur
+  erfolgreiche `TRUE`-Ergebnisse, sodass ungültige Eingaben weiter durch die Paketprüfung
+  laufen und ihre Ausgabe/Fehlermeldung exakt wiederholen. `sicr_validate()` memoisiert
+  erfolgreiche Basisprüfungen (`validate_base`), `sicr_prepare_data()` ist eine lokale
+  Kopie von `sicr::prepare_data()` mit memoisierten `claims_data_ok()`, `indices_ok()` und
+  `pool_of_annuities_ok()` (Aufrufer in `M2.R`, `M4.R`, `M5.R`), und die lokale
+  `sicr_batch()`-Kopie nutzt memoisierte `active_annuities_ok()`, `pool_of_annuities_ok()`,
+  `mortality_ok()`, `age_shift_ok()`, `exposure_ok()`, `indices_ok()` und
+  `reinsurance_ok()`. Je Scope hält der Cache höchstens 64 Einträge; `.sicr_memo_reset()`
+  und `.sicr_memo_stats()` dienen Tests/Diagnose.
+- **Reine Setup-Helfer memoisiert:** `sicr_prepare_ibnr()` (auch direkte Aufrufer in
+  `M1b.R`, `M2.R`, `M4.R`, `M6.R`), `pools2matrix()` und
+  `generate_annuity_probabilities()` werden in der lokalen `sicr_batch()`-Kopie nur dann
+  durch memoisierte Wrapper ersetzt, wenn der Aufrufer keine eigene fachliche Variante
+  gesetzt hat (Custom-Hooks bleiben erhalten). `sicr_batch()` und direkte Aufrufer
+  liefern bitgleiche Ergebnisse und RNG-Zustände; die versionierten CSVs bleiben
+  unverändert.
+
+`tests/methode/test-Memo.R` prüft in fünf Blöcken (70 Erwartungen): unkomprimierte
+Case-Schlüssel per `expect_identical` gegen `serialize(..., version = 2L)` samt Cache-Treffern
+und Invalidierung; memoisierte erfolgreiche Validierung, identische Fehlerausgabe und
+Nicht-Speicherung ungültiger Eingaben; Gleichheit von `sicr_prepare_data()` mit
+`sicr::prepare_data()` auf gültigen und ungültigen Eingaben; Gleichheit der memoisierten
+Setup-Helfer mit den Paketfunktionen je exakter Eingabe, Nicht-Speicherung von Fehlern und
+warnenden Ergebnissen samt identischer Warnungen; sowie die Nutzung der Wrapper in
+`sicr_batch()` mit Erhalt von Custom-Hooks.
+
+**Messung vorher/nachher** (2026-12-17 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
+Aufwärmlauf, je drei Standardläufe mit `sicr_benchmark_lauf()`, Seed 12345, Median; der
+Memo-Cache wird vor jedem gemessenen Lauf zurückgesetzt, damit nicht der Aufwärmlauf die
+Messung speist; absolute Zeiten sind maschinen- und laufzeitabhängig):
+
+| Datensatz | Stand | Laufzeit gesamt | Prozess | Bootstrap | Szenarien | Diagnose | Backtest |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `minimal` | `origin/main` (`66c84d3`) | 5,911 s | 0,163 s | 1,176 s | 1,781 s | 0,443 s | 2,278 s |
+| `minimal` | Branch (#64) | 5,673 s | 0,159 s | 1,132 s | 1,605 s | 0,431 s | 2,217 s |
+| `full` | `origin/main` (`66c84d3`) | 27,957 s | 0,527 s | 3,377 s | 11,867 s | 0,921 s | 10,821 s |
+| `full` | Branch (#64) | 22,456 s | 0,500 s | 3,109 s | 9,166 s | 0,801 s | 8,949 s |
+
+Der Standardlauf sinkt damit auf `minimal` um ca. 4,0 % (5,911 → 5,673 s) und auf `full` um
+ca. 19,7 % (27,957 → 22,456 s). Die isolierten Beiträge der drei Punkte (jeweils nur dieser
+Punkt auf `origin/main` `66c84d3`, je zwei Läufe, Median, gleicher Reset) überlappen sich und
+sind nicht addierbar: Case-Key `minimal` 5,843 s (−1,1 %) / `full` 25,756 s (−7,9 %),
+Validierungs-Memo `minimal` 5,625 s (−4,8 %) / `full` 26,291 s (−6,0 %), Setup-Memo
+`minimal` 5,762 s (−2,5 %) / `full` 24,251 s (−13,3 %). Der Case-Key allein liegt auf
+`minimal` im Bereich der Laufzeitschwankung, auf `full` klar darüber; alle drei Punkte
+bleiben wegen der bitgleichen Ergebnisse und des klaren `full`-Gewinns im PR enthalten.
+Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die
+Schritt-1-Basismessung. Die mittleren und hohen Punkte aus Issue #63 (Bootstrap-Vorbereitung,
+`prepare_data()`/`generate_pools()`-Hotspots, Kernschleife/Setup-Sharing, vollständige
+Neufassung, Szenario-/Backtest-Architektur) bleiben nächste Schritte.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
@@ -2351,6 +2418,12 @@ Ausgabe und den exakten RNG-Zustand mit Wiederholung und ohne Rückversicherung.
 `expect_identical` gegen die Paketfunktionen auf `minimal`/`full`, synthetischen Randfällen
 und dem Rückfallpfad sowie die Einbindung in `sicr_batch()` ohne Überschreiben eigener
 `prepare_ibnr`-Hooks.
+`tests/methode/test-Memo.R` prüft die leichten Optimierungen aus Issue #63: unkomprimierte
+Case-Cache-Schlüssel (exakt `serialize(..., version = 2L)`), memoisierte Validierung mit
+identischer Ausgabe für ungültige Eingaben und Nicht-Speicherung von Fehlern, die Gleichheit
+von `sicr_prepare_data()` mit `sicr::prepare_data()`, die memoisierten Setup-Helfer
+(`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`) inklusive
+Warnungs-/Fehlerverhalten und Custom-Hook-Erhalt in `sicr_batch()`.
 `tests/methode/test-M1b.R` prüft das Schaden-Resampling mit seinen Renten (Schadenjahre bleiben
 zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed) und
 die optionale Kalenderjahr-Kohortenziehung (`unit = "calendar_year"`: alle Schäden eines
