@@ -84,6 +84,10 @@
 "tests/methode/test-Batch.R","Batch: sicr_batch() entspricht sicr(n = 1) je Realisation auf minimal und full",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Batch.R","Batch: Standardlauf entspricht ungebatchter Referenz auf minimal und full",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Batch.R","Batch: M4-EB, M6-Zaehlschicht und E2E entsprechen ungebatchter Referenz",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Bootstrap-Vorbereitung.R","Bootstrap-Vorbereitung: Fast-Pfad ist aktiv und bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Bootstrap-Vorbereitung.R","Bootstrap-Vorbereitung: Plan/Draw und Kalenderjahr bleiben exakt",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Bootstrap-Vorbereitung.R","Bootstrap-Vorbereitung: Unsichere Faelle fallen zurueck",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Bootstrap-Vorbereitung.R","Bootstrap-Vorbereitung: sicr_bootstrap() bleibt bitgleich",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Cache.R","Cache: Grundfunktionen, Treffer und explizite Invalidierung",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Cache.R","Cache: alle wirksamen Eingaben invalidieren, unwirksame teilen",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Cache.R","Cache: M5-Kalibrierung und -Szenarien teilen Fälle korrekt",TRUE,FALSE,FALSE,FALSE
