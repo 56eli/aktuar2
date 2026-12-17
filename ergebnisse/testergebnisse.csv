@@ -105,6 +105,9 @@
 "tests/methode/test-Geschwindigkeit.R","Geschwindigkeit: Profil liefert Funktionszeiten aus Rprof",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Geschwindigkeit.R","Geschwindigkeit: Profil ist mit dem Standardlauf gekoppelt",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Geschwindigkeit.R","Geschwindigkeit: Skript schreibt Komponentenzeiten mit Backtest",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Hotspots.R","Hotspots: sicr_add_missing_years entspricht sicr::add_missing_years",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Hotspots.R","Hotspots: sicr_generate_pools entspricht sicr::generate_pools",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Hotspots.R","Hotspots: Fast-Pfade sind eingebunden und bitgleich",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Kernschleifen.R","Kernschleifen: Lookup-Tabellen entsprechen get_matrix_info()",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Kernschleifen.R","Kernschleifen: sample_next_year Slow-Pfad behandelt NA elementweise",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Kernschleifen.R","Kernschleifen: optimiertes xl_cashflow() ist bitgleich",TRUE,FALSE,FALSE,FALSE
