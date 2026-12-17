@@ -21,6 +21,21 @@
 
 .sicr_batch_cache <- new.env(parent = emptyenv())
 
+# Klasse der Historie-Matrix aus sicr::generate_history_per_claim(): das Paket
+# subsettet ein xtabs/table-Objekt mit drop = FALSE; welche Klasse [.table
+# dabei behaelt, haengt von der R-Version ab (R 4.4 liefert "table", R 4.6
+# c("xtabs", "table")). Einmal an der tatsaechlichen Dispatch-Ausgabe
+# bestimmen, damit der Schnellpfad in jeder R-Version identisch bleibt.
+.sicr_history_class <- local({
+   probe <- structure(
+      matrix(0, nrow = 2L, ncol = 2L,
+             dimnames = list(Claim_id = c("a", "b"),
+                             Calendar_year = c("1", "2"))),
+      class = c("xtabs", "table")
+   )
+   class(probe[seq_len(2L), , drop = FALSE])
+})
+
 # Memoisierung reiner Validierungs- und Setup-Helfer (Issue #63, Schritt 1).
 #
 # Validierungspruefungen und reine Setup-Helfer laufen in Szenario-/Backtest-
@@ -249,7 +264,8 @@ sicr_memo_generate_xl_indices_per_claim <- function(claims_list, reinsurance,
 # die Reihenfolge der Warnungen entsprechen sicr 1.1.1. Die Historie summiert
 # ueber exakte Integer-Codes (Claim_id x Calendar_year) zu einer
 # xtabs/table-Matrix mit identischen Dimensionen, Dimnames, Werten und
-# Attributen. Bei ungewoehnlichen Eingaben (NA/Inf, fehlende Jahre,
+# Attributen (Klasse wie [.table sie in der laufenden R-Version liefert).
+# Bei ungewoehnlichen Eingaben (NA/Inf, fehlende Jahre,
 # unbekannte Geschlechter, nicht-ganzzahlige Alter, doppelte Schluessel,
 # leere Daten) greifen beide auf die Paketfunktion zurueck.
 
@@ -443,7 +459,7 @@ sicr_generate_history_per_claim <- function(data, column, first_orig_year,
       Claim_id = claims_ids,
       Calendar_year = as.character(cal_years)
    )
-   class(mat) <- c("xtabs", "table")
+   class(mat) <- .sicr_history_class
    mat
 }
 

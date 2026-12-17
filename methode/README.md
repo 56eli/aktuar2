@@ -816,8 +816,10 @@ teilen** samt den zugehörigen Ergänzungen aus dem aktuar3-Audit ist ohne Ände
 - **`generate_history_per_claim()` über Integer-Codes:** `sicr_generate_history_per_claim()`
   filtert `Origin_year`, kodiert `Claim_id` und `Calendar_year` als lineare Indizes und
   summiert doppelte Schaden-/Jahreskombinationen per `rowsum()`, statt je Aufruf `xtabs()`
-  über ein Formel-`model.frame` zu bauen; Ergebnis, `dim`/`dimnames`, `class =
-  c("xtabs", "table")` und fehlendes `call`-Attribut nach dem Subset bleiben identisch.
+  über ein Formel-`model.frame` zu bauen; Ergebnis, `dim`/`dimnames`, fehlendes
+  `call`-Attribut nach dem Subset und die Klasse bleiben identisch (die Paketklasse
+  nach `[.table` ist versionsabhängig: `"table"` in R 4.4, `c("xtabs", "table")` in
+  R 4.6; der Schnellpfad übernimmt die lokale Dispatching-Ausgabe einmalig).
   Zusätzliche Spalten werden vom Schnellpfad akzeptiert; fehlende Kalenderjahre
   (bisheriger `merge()`-Pfad), `NA`-Werte, Einzel-/Leerzeilen, nicht-character `Claim_id`
   oder unpassende Typen/Attribute fallen auf das Paket zurück. Eingebunden in die
