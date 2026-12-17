@@ -657,7 +657,7 @@ pool_parameters <- function(pools,
    out
 }
 
-sicr_scenario_build <- function(config, cache = NULL) {
+.m2_scenario_context <- function(config, cache = NULL) {
    if (!is.list(config)) stop("config muss eine benannte Liste sein.",
                               call. = FALSE)
    required <- c("claims_data", "historic_indices", "first_orig_year",
@@ -703,6 +703,20 @@ sicr_scenario_build <- function(config, cache = NULL) {
    history_column <- .m2_default(config$history_column, "Cl_payment_cal")
    if (!is.null(cache)) .m2_case_cache_check(cache)
 
+   settings <- list(
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      index_year = index_year,
+      start_of_tail = start_of_tail,
+      end_of_tail = end_of_tail,
+      threshold = threshold,
+      expected_year = expected_year,
+      index_gross_future = index_gross_future,
+      index_re_future = index_re_future,
+      lower_outlier_limit = lower_outlier_limit,
+      upper_outlier_limit = upper_outlier_limit,
+      history_column = history_column
+   )
    baue_vorbereitung <- function() {
       indices <- sicr::add_transition_factor(
          sicr::expand_historic_indices(config$historic_indices,
@@ -743,12 +757,8 @@ sicr_scenario_build <- function(config, cache = NULL) {
          pool_of_annuities = config$pool_of_annuities
       )
    }
-
-   if (is.null(cache)) {
-      vorbereitung <- baue_vorbereitung()
-      pools <- baue_pools(vorbereitung$extended)
-   } else {
-      prep_key <- .m2_case_key(.m2_case_prep_inputs(
+   prep_key <- function() {
+      .m2_case_key(.m2_case_prep_inputs(
          claims_data = config$claims_data,
          historic_indices = config$historic_indices,
          first_orig_year = first_orig_year,
@@ -762,25 +772,66 @@ sicr_scenario_build <- function(config, cache = NULL) {
          index_re_future = index_re_future,
          history_column = history_column
       ))
-      vorbereitung <- .m2_case_prep_get(cache, prep_key, baue_vorbereitung)
+   }
+   pools_key <- function(prep_id) {
+      .m2_case_key(list(
+         prep_id = prep_id,
+         inputs = .m2_case_pool_inputs(
+            reserve_classes = config$reserve_classes,
+            years_for_pools = config$years_for_pools,
+            start_of_tail = start_of_tail,
+            end_of_tail = end_of_tail,
+            lower_outlier_limit = lower_outlier_limit,
+            upper_outlier_limit = upper_outlier_limit,
+            pool_of_annuities = config$pool_of_annuities,
+            tail_form = "linear", tail_shape = 1, tail_rate = 1
+         )
+      ))
+   }
+   list(settings = settings, config = config, cache = cache,
+        baue_vorbereitung = baue_vorbereitung, baue_pools = baue_pools,
+        prep_key = prep_key, pools_key = pools_key)
+}
+
+.m2_scenario_settings <- function(config) {
+   .m2_scenario_context(config)$settings
+}
+
+# Interne Vorbereitung ohne Pools fuer Aufrufer, die nur die invarianten
+# vorbereiteten Daten (z. B. die Bootstrap-Basis) benoetigen. Verwendet
+# denselben Validierungs-/Cache-Pfad wie sicr_scenario_build().
+.m2_scenario_prepare <- function(config, cache = NULL) {
+   ctx <- .m2_scenario_context(config, cache)
+   if (is.null(cache)) {
+      vorbereitung <- ctx$baue_vorbereitung()
+      id <- NULL
+   } else {
+      prep <- .m2_case_prep_get(cache, ctx$prep_key(),
+                                 ctx$baue_vorbereitung)
+      vorbereitung <- prep$value
+      id <- prep$id
+   }
+   list(settings = ctx$settings, prep_id = id,
+        indices = vorbereitung$indices,
+        extended = vorbereitung$extended,
+        large_claims_list = vorbereitung$large_claims_list,
+        history = vorbereitung$history)
+}
+
+sicr_scenario_build <- function(config, cache = NULL) {
+   ctx <- .m2_scenario_context(config, cache)
+   if (is.null(cache)) {
+      vorbereitung <- ctx$baue_vorbereitung()
+      pools <- ctx$baue_pools(vorbereitung$extended)
+   } else {
+      prep <- .m2_case_prep_get(cache, ctx$prep_key(),
+                                 ctx$baue_vorbereitung)
+      vorbereitung <- prep$value
       pools <- .m2_case_pools_get(
          cache,
-         .m2_case_key(list(
-            prep_id = vorbereitung$id,
-            inputs = .m2_case_pool_inputs(
-               reserve_classes = config$reserve_classes,
-               years_for_pools = config$years_for_pools,
-               start_of_tail = start_of_tail,
-               end_of_tail = end_of_tail,
-               lower_outlier_limit = lower_outlier_limit,
-               upper_outlier_limit = upper_outlier_limit,
-               pool_of_annuities = config$pool_of_annuities,
-               tail_form = "linear", tail_shape = 1, tail_rate = 1
-            )
-         )),
-         function() baue_pools(vorbereitung$value$extended)
+         ctx$pools_key(prep$id),
+         function() ctx$baue_pools(vorbereitung$extended)
       )
-      vorbereitung <- vorbereitung$value
    }
    list(
       config = config,
