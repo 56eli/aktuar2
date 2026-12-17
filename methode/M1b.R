@@ -352,7 +352,7 @@ bootstrap_claims <- function(claims_data,
    large_claims_list <- sicr::generate_claims_list(
       extended, settings$first_orig_year, settings$last_orig_year
    )
-   history <- sicr::generate_history_per_claim(
+   history <- sicr_generate_history_per_claim(
       extended, settings$history_column,
       settings$first_orig_year, settings$last_orig_year
    )

@@ -21,6 +21,21 @@
 
 .sicr_batch_cache <- new.env(parent = emptyenv())
 
+# Klasse der Historie-Matrix aus sicr::generate_history_per_claim(): das Paket
+# subsettet ein xtabs/table-Objekt mit drop = FALSE; welche Klasse [.table
+# dabei behaelt, haengt von der R-Version ab (R 4.4 liefert "table", R 4.6
+# c("xtabs", "table")). Einmal an der tatsaechlichen Dispatch-Ausgabe
+# bestimmen, damit der Schnellpfad in jeder R-Version identisch bleibt.
+.sicr_history_class <- local({
+   probe <- structure(
+      matrix(0, nrow = 2L, ncol = 2L,
+             dimnames = list(Claim_id = c("a", "b"),
+                             Calendar_year = c("1", "2"))),
+      class = c("xtabs", "table")
+   )
+   class(probe[seq_len(2L), , drop = FALSE])
+})
+
 # Memoisierung reiner Validierungs- und Setup-Helfer (Issue #63, Schritt 1).
 #
 # Validierungspruefungen und reine Setup-Helfer laufen in Szenario-/Backtest-
@@ -199,12 +214,253 @@ sicr_memo_generate_annuity_probabilities <- function(annuities, mortality,
       "generate_annuity_probabilities",
       list(annuities, mortality, age_shift),
       function() {
-         sicr::generate_annuity_probabilities(
+         sicr_generate_annuity_probabilities(
             annuities = annuities, mortality = mortality,
             age_shift = age_shift
          )
       }
    )
+}
+
+sicr_memo_generate_annuity_payments <- function(annuities, last_orig_year,
+                                                indices = NULL,
+                                                future_annuities = FALSE) {
+   .sicr_memo_get(
+      "generate_annuity_payments",
+      list(annuities, last_orig_year, indices, future_annuities),
+      function() {
+         sicr_generate_annuity_payments(
+            annuities = annuities, last_orig_year = last_orig_year,
+            indices = indices, future_annuities = future_annuities
+         )
+      }
+   )
+}
+
+sicr_memo_generate_xl_indices_per_claim <- function(claims_list, reinsurance,
+                                                    indices,
+                                                    first_orig_year,
+                                                    last_orig_year) {
+   .sicr_memo_get(
+      "generate_xl_indices_per_claim",
+      list(claims_list, reinsurance, indices, first_orig_year,
+           last_orig_year),
+      function() {
+         sicr::generate_xl_indices_per_claim(
+            claims_list = claims_list, reinsurance = reinsurance,
+            indices = indices, first_orig_year = first_orig_year,
+            last_orig_year = last_orig_year
+         )
+      },
+      max_entries = 16L
+   )
+}
+
+# Setup-Sharing (Issue #63, Schritt 5): generate_annuity_probabilities() und
+# generate_history_per_claim() werden im Methoden-Layer lokal nachgebaut.
+# Die Vektorform nutzt match() auf (Gender, Birth_year) fuer f_age_shift()
+# und baut je Geschlecht jede benoetigte Ueberlebensreihe einmal aus der
+# Mortalitaetstabelle auf; Grenzwarnungen, Texte, min_age-Erweiterung und
+# die Reihenfolge der Warnungen entsprechen sicr 1.1.1. Die Historie summiert
+# ueber exakte Integer-Codes (Claim_id x Calendar_year) zu einer
+# xtabs/table-Matrix mit identischen Dimensionen, Dimnames, Werten und
+# Attributen (Klasse wie [.table sie in der laufenden R-Version liefert).
+# Bei ungewoehnlichen Eingaben (NA/Inf, fehlende Jahre,
+# unbekannte Geschlechter, nicht-ganzzahlige Alter, doppelte Schluessel,
+# leere Daten) greifen beide auf die Paketfunktion zurueck.
+
+sicr_generate_annuity_probabilities <- function(annuities, mortality,
+                                                age_shift) {
+   fast <- is.data.frame(annuities) && is.data.frame(mortality) &&
+      is.data.frame(age_shift) &&
+      identical(names(mortality), c("Gender", "Age", "Probability")) &&
+      identical(names(age_shift), c("Gender", "Birth_year", "Age_shift")) &&
+      all(c("Gender", "Birth_year", "Calendar_year") %in% names(annuities)) &&
+      NROW(annuities) > 0L &&
+      is.character(mortality$Gender) && is.character(age_shift$Gender) &&
+      is.character(annuities$Gender) &&
+      is.numeric(mortality$Age) && !anyNA(mortality$Age) &&
+      all(is.finite(mortality$Age)) &&
+      all(mortality$Age == floor(mortality$Age)) &&
+      is.numeric(mortality$Probability) &&
+      !anyNA(mortality$Probability) &&
+      all(is.finite(mortality$Probability)) &&
+      is.numeric(age_shift$Birth_year) && !anyNA(age_shift$Birth_year) &&
+      all(is.finite(age_shift$Birth_year)) &&
+      all(age_shift$Birth_year == floor(age_shift$Birth_year)) &&
+      is.numeric(age_shift$Age_shift) && !anyNA(age_shift$Age_shift) &&
+      all(is.finite(age_shift$Age_shift)) &&
+      is.numeric(annuities$Birth_year) && !anyNA(annuities$Birth_year) &&
+      all(is.finite(annuities$Birth_year)) &&
+      all(annuities$Birth_year == floor(annuities$Birth_year)) &&
+      is.numeric(annuities$Calendar_year) &&
+      !anyNA(annuities$Calendar_year) &&
+      all(is.finite(annuities$Calendar_year)) &&
+      all(annuities$Calendar_year == floor(annuities$Calendar_year)) &&
+      !anyNA(annuities$Gender) &&
+      all(annuities$Gender %in% c("m", "f", "w")) &&
+      all(mortality$Gender %in% c("m", "f")) &&
+      all(age_shift$Gender %in% c("m", "f")) &&
+      all(c("m", "f") %in% mortality$Gender) &&
+      all(c("m", "f") %in% age_shift$Gender) &&
+      !anyDuplicated(paste(mortality$Gender, mortality$Age, sep = "\r")) &&
+      !anyDuplicated(paste(age_shift$Gender, age_shift$Birth_year,
+                           sep = "\r"))
+   if (!fast) {
+      return(sicr::generate_annuity_probabilities(
+         annuities = annuities, mortality = mortality,
+         age_shift = age_shift
+      ))
+   }
+   gender <- ifelse(annuities$Gender == "w", "f", annuities$Gender)
+   birth <- annuities$Birth_year
+   clamp <- birth
+   low <- high <- rep(FALSE, length(birth))
+   shift <- integer(length(birth))
+   for (g in c("m", "f")) {
+      rows_g <- age_shift$Gender == g
+      min_birth <- min(age_shift$Birth_year[rows_g])
+      max_birth <- max(age_shift$Birth_year[rows_g])
+      sel <- gender == g
+      low[sel] <- birth[sel] < min_birth
+      high[sel] <- birth[sel] > max_birth
+      clamp[sel] <- pmin(pmax(birth[sel], min_birth), max_birth)
+      if (any(sel)) {
+         pos <- match(clamp[sel], age_shift$Birth_year[rows_g])
+         if (anyNA(pos)) {
+            return(sicr::generate_annuity_probabilities(
+               annuities = annuities, mortality = mortality,
+               age_shift = age_shift
+            ))
+         }
+         shift[sel] <- as.integer(age_shift$Age_shift[rows_g][pos])
+      }
+   }
+   age <- annuities$Calendar_year - annuities$Birth_year + shift
+   if (anyNA(age) || any(!is.finite(age)) ||
+       any(age < 0 | age > 121) || any(age != floor(age))) {
+      return(sicr::generate_annuity_probabilities(
+         annuities = annuities, mortality = mortality,
+         age_shift = age_shift
+      ))
+   }
+   sorted_mortality <- TRUE
+   for (g in c("m", "f")) {
+      if (is.unsorted(mortality$Age[mortality$Gender == g])) {
+         sorted_mortality <- FALSE
+      }
+   }
+   for (g in c("m", "f")) {
+      min_age <- min(mortality$Age[mortality$Gender == g])
+      min_age_shift <- min(age_shift$Age_shift[age_shift$Gender == g])
+      if (min_age > min_age_shift) {
+         mortality <- rbind(mortality, data.frame(
+            Gender = g, Age = min_age_shift:(min_age - 1),
+            Probability = mortality$Probability[
+               mortality$Gender == g & mortality$Age == min_age
+            ]
+         ))
+         sorted_mortality <- FALSE
+         warning(paste0(
+            "The minimal age shift in age_shift for gender ", g, " is ",
+            min_age_shift, " but the minimal age with a probability in the ",
+            "dataframe 'mortality' is ", min_age, ". This probability will ",
+            "be used for ages lower than ", min_age, "."
+         ))
+      }
+   }
+   if (!sorted_mortality) {
+      mortality <- mortality[order(mortality$Gender, mortality$Age), ]
+   }
+   if (any(low | high)) {
+      for (i in seq_along(birth)) {
+         if (low[[i]]) {
+            warning(paste(
+               "birth_year is smaller than every Birth_year in age_shift",
+               "and is set to the minimum Birth_year"
+            ))
+         } else if (high[[i]]) {
+            warning(paste(
+               "birth_year is greater than every Birth_year in age_shift",
+               "and is set to the maximum Birth_year"
+            ))
+         }
+      }
+   }
+   out <- matrix(0, nrow = length(gender), ncol = 130L)
+   for (g in c("m", "f")) {
+      gsel <- gender == g
+      if (!any(gsel)) next
+      ma <- mortality$Gender == g
+      ages_g <- mortality$Age[ma]
+      probs_g <- mortality$Probability[ma]
+      for (s in unique(age[gsel])) {
+         sp <- c(1, cumprod(1 - probs_g[ages_g %in% (s:121)]))
+         length(sp) <- 130L
+         sp[is.na(sp)] <- 0
+         rows <- which(gsel & age == s)
+         out[rows, ] <- rep(1 - sp, each = length(rows))
+      }
+   }
+   out
+}
+
+sicr_generate_history_per_claim <- function(data, column, first_orig_year,
+                                            last_orig_year) {
+   fast <- is.data.frame(data) &&
+      identical(class(data), "data.frame") &&
+      all(c("class", "names", "row.names") %in%
+             names(attributes(data))) &&
+      is.character(column) && length(column) == 1L && !is.na(column) &&
+      column %in% names(data) &&
+      all(c("Claim_id", "Origin_year", "Calendar_year") %in% names(data)) &&
+      is.character(data$Claim_id) && !anyNA(data$Claim_id) &&
+      is.numeric(data$Origin_year) && !anyNA(data$Origin_year) &&
+      is.numeric(data$Calendar_year) && !anyNA(data$Calendar_year) &&
+      all(is.finite(data$Calendar_year)) &&
+      all(data$Calendar_year == floor(data$Calendar_year)) &&
+      is.double(data[[column]]) && !anyNA(data[[column]]) &&
+      is.numeric(first_orig_year) && length(first_orig_year) == 1L &&
+      !is.na(first_orig_year) && is.finite(first_orig_year) &&
+      first_orig_year == floor(first_orig_year) &&
+      is.numeric(last_orig_year) && length(last_orig_year) == 1L &&
+      !is.na(last_orig_year) && is.finite(last_orig_year) &&
+      last_orig_year == floor(last_orig_year) &&
+      first_orig_year <= last_orig_year
+   if (!fast) {
+      return(sicr::generate_history_per_claim(
+         data, column, first_orig_year, last_orig_year
+      ))
+   }
+   cal_years <- seq(as.integer(first_orig_year), as.integer(last_orig_year))
+   d <- data[data$Origin_year >= first_orig_year, , drop = FALSE]
+   if (NROW(d) < 2L || !all(cal_years %in% d$Calendar_year) ||
+       !all(d$Calendar_year %in% cal_years)) {
+      return(sicr::generate_history_per_claim(
+         data, column, first_orig_year, last_orig_year
+      ))
+   }
+   claims_ids <- unique(d$Claim_id)
+   nr <- length(claims_ids)
+   nc <- length(cal_years)
+   row_code <- match(d$Claim_id, claims_ids)
+   col_code <- match(d$Calendar_year, cal_years)
+   # Spaltenweise lineare Indizes wie matrix()[key] und rowsum().
+   key <- (col_code - 1L) * nr + row_code
+   mat <- matrix(0, nrow = nr, ncol = nc)
+   if (!anyDuplicated(key)) {
+      mat[key] <- d[[column]]
+   } else {
+      sums <- rowsum(d[[column]], key, reorder = FALSE)
+      first <- which(!duplicated(key))
+      mat[key[first]] <- sums[, 1L]
+   }
+   dimnames(mat) <- list(
+      Claim_id = claims_ids,
+      Calendar_year = as.character(cal_years)
+   )
+   class(mat) <- .sicr_history_class
+   mat
 }
 
 # Gezielte prepare_data()/generate_pools()-Hotspots (Issue #63, Schritt 3).
@@ -1190,9 +1446,10 @@ sicr_generate_annuity_payments <- function(annuities,
       get("generate_annuity_payments", envir = parent, inherits = TRUE),
       sicr::generate_annuity_payments
    )) {
-      env$generate_annuity_payments <- sicr_generate_annuity_payments
+      env$generate_annuity_payments <-
+         sicr_memo_generate_annuity_payments
    }
-   # Issue #63, Schritt 1: wiederholte Setup-/Validierungshelfer in der
+   # Issue #63, Schritt 1/5: wiederholte Setup-/Validierungshelfer in der
    # lokalen sicr()-Kopie nur bei unveraenderten Paketfunktionen ersetzen.
    if (identical(
       get("generate_annuity_probabilities", envir = parent, inherits = TRUE),
@@ -1200,6 +1457,13 @@ sicr_generate_annuity_payments <- function(annuities,
    )) {
       env$generate_annuity_probabilities <-
          sicr_memo_generate_annuity_probabilities
+   }
+   if (identical(
+      get("generate_xl_indices_per_claim", envir = parent, inherits = TRUE),
+      sicr::generate_xl_indices_per_claim
+   )) {
+      env$generate_xl_indices_per_claim <-
+         sicr_memo_generate_xl_indices_per_claim
    }
    orig_pools2matrix <- get("pools2matrix", envir = asNamespace("sicr"),
                             inherits = FALSE)
@@ -1592,6 +1856,23 @@ sicr_generate_annuity_payments <- function(annuities,
 }
 
 .sicr_batch_function <- function(sim_fun) {
+   # Setup-Sharing (Issue #63, Schritt 5): die unveraenderte Standardfunktion
+   # sicr::sicr wird ueber Szenario-/Backtest-Aufrufe hinweg einmal als
+   # gebatchte Funktion aufgebaut und wiederverwendet; jede Ausfuehrung haelt
+   # ihren eigenen Rahmen, nur die unveraenderliche Huelle wird geteilt.
+   if (identical(sim_fun, sicr::sicr)) {
+      if (!exists("standard_function", envir = .sicr_batch_cache,
+                 inherits = FALSE)) {
+         tpl <- .sicr_batch_template(sim_fun)
+         fun <- sim_fun
+         formals(fun) <- tpl$formals
+         body(fun) <- tpl$body
+         environment(fun) <- .sicr_kern_env(environment(sim_fun))
+         assign("standard_function", fun, envir = .sicr_batch_cache)
+      }
+      return(get("standard_function", envir = .sicr_batch_cache,
+                 inherits = FALSE))
+   }
    tpl <- .sicr_batch_template(sim_fun)
    fun <- sim_fun
    formals(fun) <- tpl$formals
