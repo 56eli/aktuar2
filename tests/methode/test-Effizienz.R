@@ -189,7 +189,7 @@ test_that("Effizienz: sicr_batch nutzt die Nachbauten und erhaelt Custom-Hooks",
    env <- .sicr_kern_env(asNamespace("sicr"))
    expect_identical(env$prepare_ibnr, sicr_prepare_ibnr)
    expect_identical(env$generate_annuity_payments,
-                    sicr_generate_annuity_payments)
+                    sicr_memo_generate_annuity_payments)
 
    custom <- function(...) list(data.frame(), list())
    custom_env <- new.env(parent = asNamespace("sicr"))

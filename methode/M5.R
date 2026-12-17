@@ -337,7 +337,7 @@ generation_table <- function(mortality = NULL,
       large_claims_list <- sicr::generate_claims_list(
          extended, first_orig_year, last_orig_year
       )
-      history <- sicr::generate_history_per_claim(
+      history <- sicr_generate_history_per_claim(
          extended, history_column, first_orig_year, last_orig_year
       )
       list(indices = indices, extended = extended,

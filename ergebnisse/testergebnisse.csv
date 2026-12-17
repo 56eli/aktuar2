@@ -192,6 +192,11 @@
 "tests/methode/test-Seite.R","Methodenseite: Abgrenzung, Annahmen, Quellen und Bedienelemente",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Seite.R","Methodenseite: dokumentierte Rechenbeispiele und Reproduktion",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Seite.R","Methodenseite: README und Methodendoku verweisen auf die Seite",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Sharing.R","Setup-Sharing: generate_annuity_probabilities entspricht Paket",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Sharing.R","Setup-Sharing: generate_history_per_claim entspricht Paket",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Sharing.R","Setup-Sharing: Memo teilt Annuitaeten- und XL-Setup ueber wirksame Felder",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Sharing.R","Setup-Sharing: Szenario-/Backtest-Aufrufe teilen Setup ueber den Cache",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Sharing.R","Setup-Sharing: Standard-sicr_batch wird wiederverwendet und bleibt bitgleich",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: sicr_standard_report() orchestriert M1/M1b/M2 getrennt",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: sicr_standard_write() schreibt und liest Tabellen",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Standard.R","Standard: Optionen werden durchgereicht und Eingaben geprueft",TRUE,FALSE,FALSE,FALSE
