@@ -1515,9 +1515,7 @@ sicr_generate_annuity_payments <- function(annuities,
 }
 
 
-.sicr_kern_future_annuities <- function(known_claims_idx1, known_claims_idx2,
-                                          known_claims_idx3, known_claims_idx4,
-                                          known_claims_idx5,
+.sicr_kern_future_annuities <- function(known_claims_idx,
                                           known_claims_future,
                                           future_annuities_payments,
                                           future_annuities_probabilities,
@@ -1527,29 +1525,25 @@ sicr_generate_annuity_payments <- function(annuities,
                                           roll_out_fun, apply_index_fun,
                                           tail_factor_fun,
                                           default_tail_factor) {
-   # Issue #63, Schritt 4/6: Future-Renten nur im Tail scannen (2D-Matrizen
+   # Issue #63, Schritt 4/6: Future-Renten nur im Tail scannen (2D-Matrix
    # statt 12-Ebenen-Array), Index-Ratio je benoetigter Spalte und
    # Tailfaktor-Nenner einmal vorberechnen; die roll_out_annuity()-Ziehungen
    # bleiben einzeln in exakt derselben RNG-Reihenfolge wie beim 3D-Scan.
+   # known_claims_idx ist 2D mit Spaltenbloecken (Layer 1..5) x
+   # seq_len(end_of_tail); die lineare which()-Reihenfolge (Zeile, Spalte)
+   # entspricht damit exakt der frueheren 3D-Reihenfolge (Zeile, Jahr, Layer).
    n_tail <- length(seq_len(end_of_tail))
-   index_mats <- list(
-      known_claims_idx1, known_claims_idx2, known_claims_idx3,
-      known_claims_idx4, known_claims_idx5
-   )
    pos_rows <- integer(0)
    pos_cols <- integer(0)
    pos_values <- numeric(0)
-   for (k in seq_len(5L)) {
-      m <- index_mats[[k]]
-      if (ncol(m) != n_tail) {
-         m <- m[, seq_len(end_of_tail), drop = FALSE]
-      }
-      nz <- which(m > 0)
+   if (n_tail > 0L) {
+      nz <- which(known_claims_idx > 0)
       if (length(nz)) {
-         nr <- nrow(m)
-         pos_rows <- c(pos_rows, (nz - 1L) %% nr + 1L)
-         pos_cols <- c(pos_cols, (nz - 1L) %/% nr + 1L)
-         pos_values <- c(pos_values, m[nz])
+         nr <- nrow(known_claims_idx)
+         pos_rows <- (nz - 1L) %% nr + 1L
+         mat_cols <- (nz - 1L) %/% nr + 1L
+         pos_cols <- (mat_cols - 1L) %% n_tail + 1L
+         pos_values <- known_claims_idx[nz]
       }
    }
    if (length(pos_rows) > 0L) {
@@ -1685,9 +1679,7 @@ sicr_generate_annuity_payments <- function(annuities,
                if (include_future_annuities)
                   known_claims_future <-
                      .sicr_kern_future_annuities(
-                        known_claims_idx1, known_claims_idx2,
-                        known_claims_idx3, known_claims_idx4,
-                        known_claims_idx5, known_claims_future,
+                        known_claims_idx, known_claims_future,
                         future_annuities_payments,
                         future_annuities_probabilities,
                         last_orig_year, indices, large_claims_list,
@@ -1723,17 +1715,22 @@ sicr_generate_annuity_payments <- function(annuities,
                output[1:claims_count, , 8] <- known_claims_reserve_sum
                output[1:claims_count, , 9] <- known_claims_dev_sum
                if (known_claims_tail_n > 0L) {
-                  output[1:claims_count, seq_len(known_claims_tail_n), 10] <-
-                     known_claims_idx1_sum
-                  output[1:claims_count, seq_len(known_claims_tail_n), 11] <-
-                     known_claims_idx2_sum
-                  output[1:claims_count, seq_len(known_claims_tail_n), 12] <-
-                     known_claims_idx3_sum
-                  output[1:claims_count, seq_len(known_claims_tail_n), 13] <-
-                     known_claims_idx4_sum
-                  output[1:claims_count, seq_len(known_claims_tail_n), 14] <-
-                     known_claims_idx5_sum
-                  output[1:claims_count, seq_len(known_claims_tail_n), 15] <-
+                  tail_cols <- seq_len(known_claims_tail_n)
+                  output[1:claims_count, tail_cols, 10] <-
+                     known_claims_idx_sum[, tail_cols, drop = FALSE]
+                  output[1:claims_count, tail_cols, 11] <-
+                     known_claims_idx_sum[, known_claims_tail_n + tail_cols,
+                                          drop = FALSE]
+                  output[1:claims_count, tail_cols, 12] <-
+                     known_claims_idx_sum[, 2L * known_claims_tail_n + tail_cols,
+                                          drop = FALSE]
+                  output[1:claims_count, tail_cols, 13] <-
+                     known_claims_idx_sum[, 3L * known_claims_tail_n + tail_cols,
+                                          drop = FALSE]
+                  output[1:claims_count, tail_cols, 14] <-
+                     known_claims_idx_sum[, 4L * known_claims_tail_n + tail_cols,
+                                          drop = FALSE]
+                  output[1:claims_count, tail_cols, 15] <-
                      known_claims_random_sum
                }
             } else {
@@ -1759,16 +1756,8 @@ sicr_generate_annuity_payments <- function(annuities,
                                           ncol = 250)
                known_claims_dev[, 1L] <-
                   large_claims_list$Dev_year_since_large
-               known_claims_idx1 <- matrix(0, nrow = claims_count,
-                                           ncol = known_claims_tail_n)
-               known_claims_idx2 <- matrix(0, nrow = claims_count,
-                                           ncol = known_claims_tail_n)
-               known_claims_idx3 <- matrix(0, nrow = claims_count,
-                                           ncol = known_claims_tail_n)
-               known_claims_idx4 <- matrix(0, nrow = claims_count,
-                                           ncol = known_claims_tail_n)
-               known_claims_idx5 <- matrix(0, nrow = claims_count,
-                                           ncol = known_claims_tail_n)
+               known_claims_idx <- matrix(0, nrow = claims_count,
+                                          ncol = 5L * known_claims_tail_n)
                if (detailed_export) {
                   known_claims_random <- matrix(0, nrow = claims_count,
                                                 ncol = known_claims_tail_n)
@@ -1794,11 +1783,9 @@ sicr_generate_annuity_payments <- function(annuities,
          )) {
             return(quote({
                known_claims_payment[, year] <- known_claims_one_year[, 1L]
-               known_claims_idx1[, year] <- known_claims_one_year[, 3L]
-               known_claims_idx2[, year] <- known_claims_one_year[, 4L]
-               known_claims_idx3[, year] <- known_claims_one_year[, 5L]
-               known_claims_idx4[, year] <- known_claims_one_year[, 6L]
-               known_claims_idx5[, year] <- known_claims_one_year[, 7L]
+               known_claims_idx[
+                  , known_claims_tail_n * 0:4 + year
+               ] <- known_claims_one_year[, 3:7, drop = FALSE]
                if (detailed_export) {
                   known_claims_random[, year] <- known_claims_one_year[, 8L]
                }
@@ -1873,11 +1860,7 @@ sicr_generate_annuity_payments <- function(annuities,
                   if (detailed_export) {
                      known_claims_reserve_sum <- known_claims_reserve
                      known_claims_dev_sum <- known_claims_dev
-                     known_claims_idx1_sum <- known_claims_idx1
-                     known_claims_idx2_sum <- known_claims_idx2
-                     known_claims_idx3_sum <- known_claims_idx3
-                     known_claims_idx4_sum <- known_claims_idx4
-                     known_claims_idx5_sum <- known_claims_idx5
+                     known_claims_idx_sum <- known_claims_idx
                      known_claims_random_sum <- known_claims_random
                   }
                } else {
@@ -1898,16 +1881,8 @@ sicr_generate_annuity_payments <- function(annuities,
                         known_claims_reserve
                      known_claims_dev_sum <- known_claims_dev_sum +
                         known_claims_dev
-                     known_claims_idx1_sum <- known_claims_idx1_sum +
-                        known_claims_idx1
-                     known_claims_idx2_sum <- known_claims_idx2_sum +
-                        known_claims_idx2
-                     known_claims_idx3_sum <- known_claims_idx3_sum +
-                        known_claims_idx3
-                     known_claims_idx4_sum <- known_claims_idx4_sum +
-                        known_claims_idx4
-                     known_claims_idx5_sum <- known_claims_idx5_sum +
-                        known_claims_idx5
+                     known_claims_idx_sum <- known_claims_idx_sum +
+                        known_claims_idx
                      known_claims_random_sum <- known_claims_random_sum +
                         known_claims_random
                   }
@@ -1928,11 +1903,7 @@ sicr_generate_annuity_payments <- function(annuities,
                   if (detailed_export) {
                      known_claims_reserve_sum <- known_claims_reserve_sum / n
                      known_claims_dev_sum <- known_claims_dev_sum / n
-                     known_claims_idx1_sum <- known_claims_idx1_sum / n
-                     known_claims_idx2_sum <- known_claims_idx2_sum / n
-                     known_claims_idx3_sum <- known_claims_idx3_sum / n
-                     known_claims_idx4_sum <- known_claims_idx4_sum / n
-                     known_claims_idx5_sum <- known_claims_idx5_sum / n
+                     known_claims_idx_sum <- known_claims_idx_sum / n
                      known_claims_random_sum <- known_claims_random_sum / n
                   }
                }
