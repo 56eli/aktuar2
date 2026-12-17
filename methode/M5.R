@@ -344,12 +344,22 @@ generation_table <- function(mortality = NULL,
            large_claims_list = large_claims_list, history = history)
    }
    baue_pools <- function(extended) {
-      gp <- sicr::generate_pools
-      if (!.m5_is_linear_tail(tail_form, tail_shape, tail_rate)) {
-         env <- new.env(parent = asNamespace("sicr"))
-         env$tail_factor <- .m5_tail_fun(tail_form, tail_shape, tail_rate)
-         environment(gp) <- env
+      if (.m5_is_linear_tail(tail_form, tail_shape, tail_rate)) {
+         return(sicr_generate_pools(
+            extended_claims_data = extended,
+            reserve_classes = config$reserve_classes,
+            years_for_pools = config$years_for_pools,
+            start_of_tail = start_of_tail,
+            end_of_tail = end_of_tail,
+            lower_outlier_limit = lower_outlier_limit,
+            upper_outlier_limit = upper_outlier_limit,
+            pool_of_annuities = config$pool_of_annuities
+         ))
       }
+      gp <- sicr::generate_pools
+      env <- new.env(parent = asNamespace("sicr"))
+      env$tail_factor <- .m5_tail_fun(tail_form, tail_shape, tail_rate)
+      environment(gp) <- env
       gp(
          extended_claims_data = extended,
          reserve_classes = config$reserve_classes,
