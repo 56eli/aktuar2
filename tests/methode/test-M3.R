@@ -329,6 +329,308 @@ test_that("M3: distribution_coverage() berechnet Ueberdeckung, PIT und CRPS", {
                                        nur_2023$level == "4"], 1)
 })
 
+# Skalare Referenz: bisherige Zellen-Schleife aus methode/M3.R vor
+# Issue #55, Schritt 4; dient nur dem Gleichheitstest der vektorisierten
+# Implementierung.
+.m3_quantile7_sorted_skalar <- function(xs, p) {
+   n <- length(xs)
+   h <- (n - 1) * p + 1
+   lo <- floor(h)
+   hi <- ceiling(h)
+   xs[lo] + (h - lo) * (xs[hi] - xs[lo])
+}
+
+distribution_coverage_skalar <- function(sim,
+                                  actual,
+                                  levels = c(0.5, 0.9, 0.95),
+                                  groups = c("reserve_class", "origin_year",
+                                             "dev_year"),
+                                  include_overall = TRUE) {
+   if (!is.array(sim) || length(dim(sim)) != 3L) {
+      stop("sim muss ein 3D-Array (Schaeden x Kalenderjahre x Realisationen)",
+           " aus sicr_series() sein.", call. = FALSE)
+   }
+   if (any(dim(sim) < 1L)) {
+      stop("sim darf keine leere Dimension haben.", call. = FALSE)
+   }
+   if (!is.numeric(sim)) {
+      stop("sim muss numerisch sein.", call. = FALSE)
+   }
+   if (any(!is.finite(sim))) {
+      stop("sim darf nur endliche Werte enthalten.", call. = FALSE)
+   }
+   dn <- dimnames(sim)
+   if (is.null(dn) || is.null(dn[[1L]]) || is.null(dn[[2L]])) {
+      stop("sim braucht Schaeden- und Kalenderjahr-Dimnames.", call. = FALSE)
+   }
+   claim_ids <- as.character(dn[[1L]])
+   if (anyNA(claim_ids) || anyDuplicated(claim_ids)) {
+      stop("Schadensnamen in sim muessen eindeutig sein.", call. = FALSE)
+   }
+   calendar_years <- suppressWarnings(as.integer(dn[[2L]]))
+   if (anyNA(calendar_years) || anyDuplicated(calendar_years)) {
+      stop("Kalenderjahre in sim muessen eindeutig und ganzzahlig sein.",
+           call. = FALSE)
+   }
+
+   if (!is.numeric(levels) || length(levels) < 1L || any(!is.finite(levels)) ||
+       any(levels <= 0 | levels >= 1)) {
+      stop("levels muss Werte strikt zwischen 0 und 1 enthalten.", call. = FALSE)
+   }
+   levels <- as.numeric(levels)
+   cov_labels <- vapply(levels, .m3_pct_label, character(1))
+   if (anyDuplicated(cov_labels)) {
+      stop("levels ergeben doppelte Spaltennamen.", call. = FALSE)
+   }
+
+   if (!is.logical(include_overall) || length(include_overall) != 1L ||
+       is.na(include_overall)) {
+      stop("include_overall muss TRUE oder FALSE sein.", call. = FALSE)
+   }
+   if (!is.character(groups) || length(groups) < 1L || anyDuplicated(groups)) {
+      stop("groups muss eine nicht-leere Liste eindeutiger Gruppen sein.",
+           call. = FALSE)
+   }
+   erlaubt <- c("reserve_class", "origin_year", "dev_year")
+   if (!all(groups %in% erlaubt)) {
+      stop("groups muss Teilmenge von ", paste(erlaubt, collapse = ", "),
+           " sein.", call. = FALSE)
+   }
+
+   if (!is.matrix(actual) || !is.numeric(actual)) {
+      stop("actual muss eine numerische Matrix (Schaeden x Kalenderjahre) sein.",
+           call. = FALSE)
+   }
+   if (is.null(rownames(actual)) || is.null(colnames(actual))) {
+      stop("actual braucht Zeilen- und Spaltennamen.", call. = FALSE)
+   }
+   if (any(!is.finite(actual))) {
+      stop("actual darf nur endliche Werte enthalten.", call. = FALSE)
+   }
+   rn <- as.character(rownames(actual))
+   cn <- as.character(colnames(actual))
+   if (anyDuplicated(rn) || anyDuplicated(cn)) {
+      stop("Zeilen- und Spaltennamen von actual muessen eindeutig sein.",
+           call. = FALSE)
+   }
+   if (!setequal(rn, claim_ids)) {
+      stop("actual muss genau die Schaeden aus sim enthalten (Zeilen).",
+           call. = FALSE)
+   }
+   if (!all(cn %in% as.character(dn[[2L]]))) {
+      stop("actual enthaelt Kalenderjahre ausserhalb von sim.", call. = FALSE)
+   }
+   actual <- actual[match(claim_ids, rn), , drop = FALSE]
+   col_keep <- match(cn, as.character(dn[[2L]]))
+   calendar_years_use <- calendar_years[col_keep]
+   sim_use <- sim[, col_keep, , drop = FALSE]
+
+   lcl <- attr(sim, "large_claims_list")
+   if (!is.data.frame(lcl) || !("Claim_id" %in% names(lcl))) {
+      stop("sim braucht das Attribut large_claims_list aus sicr_series().",
+           call. = FALSE)
+   }
+   lcl_ids <- as.character(lcl$Claim_id)
+   if (anyDuplicated(lcl_ids)) {
+      stop("large_claims_list enthaelt doppelte Claim_id.", call. = FALSE)
+   }
+   pos <- match(claim_ids, lcl_ids)
+   if (anyNA(pos)) {
+      stop("large_claims_list muss Metadaten fuer alle Schaeden in sim",
+           " enthalten (drop_ibnr_claims = TRUE verwenden).", call. = FALSE)
+   }
+   meta <- lcl[pos, , drop = FALSE]
+
+   spalten <- c(reserve_class = "Exit_reserve_class",
+                origin_year = "Origin_year",
+                dev_year = "Large_since")
+   for (g in groups) {
+      sp <- spalten[[g]]
+      if (!(sp %in% names(meta))) {
+         stop("Metadatum ", sp, " fehlt fuer Gruppe ", g, ".", call. = FALSE)
+      }
+      if (anyNA(meta[[sp]])) {
+         stop("Metadatum ", sp, " enthaelt NA.", call. = FALSE)
+      }
+   }
+
+   n_claims <- dim(sim_use)[1L]
+   n_years <- dim(sim_use)[2L]
+   n_sim <- dim(sim_use)[3L]
+   n_cells <- n_claims * n_years
+   claim_idx <- rep(seq_len(n_claims), times = n_years)
+   year_idx <- rep(seq_len(n_years), each = n_claims)
+
+   probs <- sort(unique(c((1 - levels) / 2, 1 - (1 - levels) / 2)))
+   lo_idx <- match((1 - levels) / 2, probs)
+   hi_idx <- match(1 - (1 - levels) / 2, probs)
+
+   pit <- numeric(n_cells)
+   crps <- numeric(n_cells)
+   cov_mat <- matrix(FALSE, nrow = n_cells, ncol = length(levels),
+                     dimnames = list(NULL, cov_labels))
+   for (k in seq_len(n_cells)) {
+      i <- claim_idx[k]
+      j <- year_idx[k]
+      xs <- sort(as.numeric(sim_use[i, j, ]))
+      y <- actual[i, j]
+      q <- .m3_quantile7_sorted_skalar(xs, probs)
+      cov_mat[k, ] <- y >= q[lo_idx] & y <= q[hi_idx]
+      lt <- sum(xs < y)
+      eq <- sum(xs == y)
+      pit[k] <- (lt + 0.5 * eq) / n_sim
+      term1 <- mean(abs(xs - y))
+      idx <- seq_len(n_sim)
+      term2 <- sum((2 * idx - n_sim - 1) * xs) / (n_sim^2)
+      crps[k] <- term1 - term2
+   }
+
+   cell_df <- data.frame(
+      claim_id = claim_ids[claim_idx],
+      calendar_year = calendar_years_use[year_idx],
+      pit = pit,
+      crps = crps,
+      stringsAsFactors = FALSE
+   )
+   for (l in seq_along(levels)) {
+      cell_df[[cov_labels[l]]] <- cov_mat[, l]
+   }
+   if ("reserve_class" %in% groups) {
+      cell_df$reserve_class <- meta$Exit_reserve_class[claim_idx]
+   }
+   if ("origin_year" %in% groups) {
+      cell_df$origin_year <- meta$Origin_year[claim_idx]
+   }
+   if ("dev_year" %in% groups) {
+      cell_df$dev_year <- cell_df$calendar_year -
+         as.integer(meta$Large_since[claim_idx]) + 1L
+   }
+
+   baue_zeile <- function(sub, group_name, level_value) {
+      z <- data.frame(
+         group = group_name,
+         level = as.character(level_value),
+         n_cells = nrow(sub),
+         n_claims = length(unique(sub$claim_id)),
+         stringsAsFactors = FALSE
+      )
+      for (cl in cov_labels) z[[cl]] <- mean(sub[[cl]])
+      z$pit_mean <- mean(sub$pit)
+      z$pit_sd <- if (nrow(sub) > 1L) stats::sd(sub$pit) else NA_real_
+      z$crps_mean <- mean(sub$crps)
+      z
+   }
+
+   rows <- list()
+   for (g in groups) {
+      werte <- cell_df[[g]]
+      for (lvl in sort(unique(werte))) {
+         rows[[length(rows) + 1L]] <- baue_zeile(
+            cell_df[werte == lvl, , drop = FALSE], g, lvl
+         )
+      }
+   }
+   if (include_overall) {
+      rows[[length(rows) + 1L]] <- baue_zeile(cell_df, "overall", "all")
+   }
+   out <- do.call(rbind, rows)
+   rownames(out) <- NULL
+
+   attr(out, "levels") <- levels
+   attr(out, "n_realisations") <- n_sim
+   attr(out, "calendar_years") <- as.integer(calendar_years_use)
+   attr(out, "n_claims") <- n_claims
+   attr(out, "n_cells") <- n_cells
+   attr(out, "hinweis") <- paste(
+      "PIT als Mid-Rank (0,5 * Anteil exakter Ties); Intervallgrenzen",
+      "einschliesslich; sim und actual auf derselben Preisbasis (nominal)."
+   )
+   out
+}
+
+test_that("M3: distribution_coverage() vektorisierte Fassung entspricht der skalaren Referenz", {
+   baue_fall <- function(n_claims, n_years, n_sim, seed, ties = FALSE,
+                         ganzzahlig = FALSE, jahre = NULL) {
+      set.seed(seed)
+      werte <- matrix(stats::rnorm(n_claims * n_years * n_sim),
+                      n_claims, n_years * n_sim)
+      if (ties) werte <- round(werte, 1)
+      if (ganzzahlig) {
+         werte <- round(werte * 10)
+         storage.mode(werte) <- "integer"
+      }
+      jahr_labels <- if (is.null(jahre)) as.character(2020 + seq_len(n_years)) else jahre
+      sim <- array(
+         werte,
+         dim = c(n_claims, n_years, n_sim),
+         dimnames = list(paste0("C", seq_len(n_claims)), jahr_labels, NULL)
+      )
+      attr(sim, "large_claims_list") <- data.frame(
+         Claim_id = paste0("C", seq_len(n_claims)),
+         Origin_year = 2010L + (seq_len(n_claims) %% 4L),
+         Exit_reserve_class = 1L + (seq_len(n_claims) %% 3L),
+         Large_since = 2015L + (seq_len(n_claims) %% 3L),
+         stringsAsFactors = FALSE
+      )
+      actual <- matrix(
+         stats::rnorm(n_claims * n_years), n_claims, n_years,
+         dimnames = list(paste0("C", seq_len(n_claims)), jahr_labels)
+      )
+      if (ties) actual <- round(actual, 1)
+      if (ganzzahlig) {
+         actual <- round(actual * 10)
+         storage.mode(actual) <- "integer"
+      }
+      list(sim = sim, actual = actual)
+   }
+
+   faelle <- list(
+      baue_fall(2L, 2L, 4L, 1L),
+      baue_fall(3L, 4L, 7L, 2L),
+      baue_fall(1L, 1L, 1L, 3L),
+      baue_fall(5L, 3L, 10L, 4L, ties = TRUE),
+      baue_fall(4L, 2L, 6L, 5L, ganzzahlig = TRUE),
+      baue_fall(7L, 1L, 25L, 6L, ties = TRUE),
+      baue_fall(2L, 5L, 8L, 7L,
+                jahre = c("2024", "2023", "2022", "2021", "2020"))
+   )
+   for (fall in faelle) {
+      fall_varianten <- list(fall)
+      if (ncol(fall$actual) > 1L) {
+         fall_varianten[[2L]] <- list(
+            sim = fall$sim,
+            actual = fall$actual[rev(rownames(fall$actual)),
+                                 rev(colnames(fall$actual)), drop = FALSE]
+         )
+      } else {
+         fall_varianten[[2L]] <- list(
+            sim = fall$sim,
+            actual = fall$actual[rev(rownames(fall$actual)), , drop = FALSE]
+         )
+      }
+      for (variante in fall_varianten) {
+         for (lev in list(c(0.5, 0.9, 0.95), 0.8,
+                          c(0.1, 0.5, 0.9), c(0.25, 0.75, 0.99))) {
+            for (gr in list(c("reserve_class", "origin_year", "dev_year"),
+                            "reserve_class",
+                            c("dev_year", "origin_year"))) {
+               for (ov in c(TRUE, FALSE)) {
+                  erwartet <- distribution_coverage_skalar(
+                     variante$sim, variante$actual, levels = lev,
+                     groups = gr, include_overall = ov
+                  )
+                  erhalten <- distribution_coverage(
+                     variante$sim, variante$actual, levels = lev,
+                     groups = gr, include_overall = ov
+                  )
+                  expect_identical(erhalten, erwartet)
+               }
+            }
+         }
+      }
+   }
+})
+
 test_that("M3: Verteilungsabdeckung im Vignettenbeispiel (Reservierung 2022, Ist 2023)", {
    first_orig_year <- 1989L
    last_orig_year <- 2022L

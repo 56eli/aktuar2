@@ -439,13 +439,6 @@ actual_payments_matrix <- function(claims_data, claim_ids, calendar_years,
                                   drop0trailing = TRUE)))
 }
 
-.m3_quantile7_sorted <- function(xs, p) {
-   n <- length(xs)
-   h <- (n - 1) * p + 1
-   lo <- floor(h)
-   hi <- ceiling(h)
-   xs[lo] + (h - lo) * (xs[hi] - xs[lo])
-}
 
 distribution_coverage <- function(sim,
                                   actual,
@@ -572,25 +565,37 @@ distribution_coverage <- function(sim,
    lo_idx <- match((1 - levels) / 2, probs)
    hi_idx <- match(1 - (1 - levels) / 2, probs)
 
-   pit <- numeric(n_cells)
-   crps <- numeric(n_cells)
-   cov_mat <- matrix(FALSE, nrow = n_cells, ncol = length(levels),
-                     dimnames = list(NULL, cov_labels))
-   for (k in seq_len(n_cells)) {
-      i <- claim_idx[k]
-      j <- year_idx[k]
-      xs <- sort(as.numeric(sim_use[i, j, ]))
-      y <- actual[i, j]
-      q <- .m3_quantile7_sorted(xs, probs)
-      cov_mat[k, ] <- y >= q[lo_idx] & y <= q[hi_idx]
-      lt <- sum(xs < y)
-      eq <- sum(xs == y)
-      pit[k] <- (lt + 0.5 * eq) / n_sim
-      term1 <- mean(abs(xs - y))
-      idx <- seq_len(n_sim)
-      term2 <- sum((2 * idx - n_sim - 1) * xs) / (n_sim^2)
-      crps[k] <- term1 - term2
-   }
+   # Zellen x Realisationen; Zeilen folgen claim_idx/year_idx (i variiert
+   # zuerst, dann j), Spalten sind die Realisationen.
+   sim_mat <- matrix(as.numeric(sim_use), nrow = n_cells, ncol = n_sim)
+   y <- as.numeric(actual)
+
+   # Jede Zelle aufsteigend sortieren (stabile Reihenfolge der Realisationen
+   # ist fuer Quantile, PIT und CRPS nicht noetig, nur der sortierte Wert).
+   zeilen_id <- rep(seq_len(n_cells), times = n_sim)
+   ordnung <- order(zeilen_id, as.vector(sim_mat))
+   xs <- matrix(as.vector(sim_mat)[ordnung], nrow = n_cells, ncol = n_sim,
+                byrow = TRUE)
+
+   # Quantile Typ 7 matrixweise ueber alle Zellen und Wahrscheinlichkeiten.
+   h <- (n_sim - 1) * probs + 1
+   q_lo <- floor(h)
+   q_hi <- ceiling(h)
+   q_unten <- xs[, q_lo, drop = FALSE]
+   q_oben <- xs[, q_hi, drop = FALSE]
+   q_all <- q_unten + rep(h - q_lo, each = n_cells) * (q_oben - q_unten)
+   cov_mat <- (y >= q_all[, lo_idx, drop = FALSE]) &
+      (y <= q_all[, hi_idx, drop = FALSE])
+   colnames(cov_mat) <- cov_labels
+
+   # PIT als Mid-Rank und CRPS je Zelle, ohne Schleife ueber die Zellen.
+   lt <- rowSums(sim_mat < y)
+   eq <- rowSums(sim_mat == y)
+   pit <- (lt + 0.5 * eq) / n_sim
+   term1 <- rowMeans(abs(xs - y))
+   gewichte <- 2 * seq_len(n_sim) - n_sim - 1
+   term2 <- rowSums(xs * rep(gewichte, each = n_cells)) / (n_sim^2)
+   crps <- term1 - term2
 
    cell_df <- data.frame(
       claim_id = claim_ids[claim_idx],
@@ -613,32 +618,45 @@ distribution_coverage <- function(sim,
          as.integer(meta$Large_since[claim_idx]) + 1L
    }
 
-   baue_zeile <- function(sub, group_name, level_value) {
-      z <- data.frame(
-         group = group_name,
-         level = as.character(level_value),
-         n_cells = nrow(sub),
-         n_claims = length(unique(sub$claim_id)),
-         stringsAsFactors = FALSE
+   zeilen_fuer_gruppe <- function(group_name, level_werte, indizes) {
+      coverage_spalten <- lapply(seq_along(cov_labels), function(l) {
+         vapply(indizes, function(idx) mean(cov_mat[idx, l]), numeric(1))
+      })
+      names(coverage_spalten) <- cov_labels
+      spalten <- c(
+         list(
+            group = rep(group_name, length(indizes)),
+            level = as.character(level_werte),
+            n_cells = as.integer(lengths(indizes)),
+            n_claims = vapply(indizes, function(idx) {
+               length(unique(cell_df$claim_id[idx]))
+            }, integer(1))
+         ),
+         coverage_spalten,
+         list(
+            pit_mean = vapply(indizes, function(idx) mean(pit[idx]),
+                              numeric(1)),
+            pit_sd = vapply(indizes, function(idx) {
+               if (length(idx) > 1L) stats::sd(pit[idx]) else NA_real_
+            }, numeric(1)),
+            crps_mean = vapply(indizes, function(idx) mean(crps[idx]),
+                               numeric(1))
+         )
       )
-      for (cl in cov_labels) z[[cl]] <- mean(sub[[cl]])
-      z$pit_mean <- mean(sub$pit)
-      z$pit_sd <- if (nrow(sub) > 1L) stats::sd(sub$pit) else NA_real_
-      z$crps_mean <- mean(sub$crps)
-      z
+      as.data.frame(spalten, stringsAsFactors = FALSE, optional = TRUE)
    }
 
    rows <- list()
    for (g in groups) {
       werte <- cell_df[[g]]
-      for (lvl in sort(unique(werte))) {
-         rows[[length(rows) + 1L]] <- baue_zeile(
-            cell_df[werte == lvl, , drop = FALSE], g, lvl
-         )
-      }
+      stufen <- sort(unique(werte))
+      indizes <- lapply(stufen, function(lvl) which(werte == lvl))
+      rows[[length(rows) + 1L]] <- zeilen_fuer_gruppe(g, stufen, indizes)
    }
    if (include_overall) {
-      rows[[length(rows) + 1L]] <- baue_zeile(cell_df, "overall", "all")
+      rows[[length(rows) + 1L]] <- zeilen_fuer_gruppe(
+         "overall", "all", list(seq_len(n_cells))
+      )
    }
    out <- do.call(rbind, rows)
    rownames(out) <- NULL
