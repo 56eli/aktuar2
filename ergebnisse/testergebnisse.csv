@@ -112,6 +112,10 @@
 "tests/methode/test-Kernschleifen.R","Kernschleifen: sample_next_year Slow-Pfad behandelt NA elementweise",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Kernschleifen.R","Kernschleifen: optimiertes xl_cashflow() ist bitgleich",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Kernschleifen.R","Kernschleifen: sicr_batch() ist bitgleich und seed-reproduzierbar",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Kernschleifen.R","Kernschleifen: inc2cum-Schnellpfad und xl_cashflow-Streufaelle sind bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Kernschleifen.R","Kernschleifen: sample_next_year Fast-Pfad und Tailfaktor-Cache halten Overrides",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Kernschleifen.R","Kernschleifen: sample_ibnr Cache-Invalidierung und Faktortabelle bleiben bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Kernschleifen.R","Kernschleifen: Future-Renten-Scan bleibt auf den Tail begrenzt und Export bitgleich",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: sicr_realisations() entspricht sicr(n = 1) je Realisation",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: risk_measures() berechnet Quantile, TVaR und Unterdeckung",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: sicr_risk_report() weist brutto, zediert und netto aus",TRUE,FALSE,FALSE,FALSE
