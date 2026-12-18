@@ -1567,18 +1567,19 @@ Methodenregeln, Seeds/RNG/Attribute/Dimnames und Ergebnis-CSVs bleiben unveränd
   je `Claim_id`) über `anyDuplicated(ids[starts])` und gruppiert sie exakt wie das Paket.
   Attributreihenfolge, Warnungen und Paket-Fallbacks bleiben erhalten.
 
-`tests/methode/test-M14-Restpfade.R` prüft in drei Blöcken (28 Erwartungen im Quelltext,
-60 Laufprüfungen) die `claims_data_ok()`-Parität samt Meldungen für gültige und ungültige
+`tests/methode/test-M14-Restpfade.R` prüft in drei Blöcken (30 Erwartungen im Quelltext,
+64 Laufprüfungen) die `claims_data_ok()`-Parität samt Meldungen für gültige und ungültige
 Eingaben (inklusive Dubletten, falscher Typen, `NA`, doppelter Namen und Unterklassen), die
-Null-/Faktor- und Mehr-`Origin_year`-Randfälle der `prepare_data()`-Schnellpfade sowie den
-exakten, begrenzten und rücksetzbaren Case-Key-Cache.
+Null-/Faktor-, All-`NA`-Reserve-ohne-`Origin_year`-Zeile- und Mehr-`Origin_year`-Randfälle der
+`prepare_data()`-Schnellpfade sowie den exakten, begrenzten und rücksetzbaren Case-Key-Cache.
 
-**Can-fail:** Sechs Mutanten in Scratch-Kopien werden alle erkannt (jeweils fehlschlagende
+**Can-fail:** Sieben Mutanten in Scratch-Kopien werden alle erkannt (jeweils fehlschlagende
 Erwartungen): entfernte Dublettenprüfung im `claims_data_ok()`-Schnellpfad (1), zurückgesetzte
 Erkennung nicht zusammenhängender Gruppen in `reduce_data()` (1), entfernter Null-Reset für
 `-0`-Zahlungen in `add_indexed_columns()` (1), entfernte Cumsumme im
 `.sicr_grouped_cumsum2()`-Schnellzweig (4), entfernter Cache-Treffer in `.m2_case_key()` (2),
-Cache-Rückgabe ohne `identical()`-Vergleich (7).
+Cache-Rückgabe ohne `identical()`-Vergleich (7) sowie erzwungene numerische
+`NA_real_`-Entry-Lags bei logischem `Ind_*_reserve` (2).
 
 **Messung vorher/nachher** (2026-12-18 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64; `a5caad3` gegen Branch; getrennte R-Prozesse mit Aufwärmlauf und geleerten Memo-/Template-/Case-Key-Caches; paralleler `cl1`-Legacy-Lauf auf einem der zwei Kerne, Hostlast ca. 2,1–3,5):
 - **Standardlauf (`sicr_benchmark_lauf()`, 3 ABBA-Paarrunden mit wechselnder Reihenfolge):**

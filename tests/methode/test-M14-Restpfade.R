@@ -175,6 +175,51 @@ test_that("M14: prepare_data-Schnellpfade behandeln Nullwerte und Faktoren exakt
       sicr_add_indexed_columns(ac_multi, idx1),
       sicr::add_indexed_columns(ac_multi, idx1)
    )
+   # Alle Reserven NA und keine Zeile mit Calendar_year == Origin_year:
+   # Paket-ifelse() erzeugt logische NA-Spalten; die Entry-Lags muessen deren
+   # Typ (logisches NA) erhalten statt numerisches NA_real_ zu erzwingen.
+   entry_idx <- data.frame(
+      Calendar_year = 2020:2025,
+      Index_gross = 0,
+      Index_re = 0,
+      Transition_factor = 1,
+      stringsAsFactors = FALSE
+   )
+   attr(entry_idx, "index_year") <- 2022L
+   entry_na <- data.frame(
+      Claim_id = "a",
+      Origin_year = 2020L,
+      Calendar_year = 2021,
+      Cl_payment_cal = 1,
+      Cl_reserve = NA_real_,
+      An_payment_cal = 1,
+      An_reserve = NA_real_,
+      stringsAsFactors = FALSE
+   )
+   entry_na2 <- rbind(
+      entry_na,
+      data.frame(
+         Claim_id = "b",
+         Origin_year = 2020L,
+         Calendar_year = 2020,
+         Cl_payment_cal = 1,
+         Cl_reserve = NA_real_,
+         An_payment_cal = 1,
+         An_reserve = NA_real_,
+         stringsAsFactors = FALSE
+      )
+   )
+   for (entry_d in list(entry_na, entry_na2)) {
+      ref_entry_na <- sicr::add_indexed_columns(entry_d, entry_idx)
+      expect_identical(
+         sicr_add_indexed_columns(entry_d, entry_idx),
+         ref_entry_na
+      )
+      expect_identical(
+         m14_serialize(sicr_add_indexed_columns(entry_d, entry_idx)),
+         m14_serialize(ref_entry_na)
+      )
+   }
    # Verschachtelte Cumsum-Funktion: nichtfallende und nicht zusammenhaengende
    # Gruppen muessen identisch zu split()/cumsum() kumulieren.
    x <- c(1, 2, 3, 4, 5)

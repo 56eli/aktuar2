@@ -1257,10 +1257,13 @@ sicr_add_columns <- function(extended_claims_data) {
    d$An_incurred <- an_cum + d$An_reserve
    d$Incurred <- d$Payment_cum + d$Reserve
    first_year <- which(d$Calendar_year == d$Origin_year)
-   entry_cl <- c(NA_real_, d$Cl_reserve[-n])
-   entry_cl[first_year] <- 0
-   entry_an <- c(NA_real_, d$An_reserve[-n])
-   entry_an[first_year] <- 0
+   lag_idx <- c(NA_integer_, seq_len(n - 1L))
+   entry_cl <- d$Cl_reserve[lag_idx]
+   entry_an <- d$An_reserve[lag_idx]
+   if (length(first_year)) {
+      entry_cl[first_year] <- 0
+      entry_an[first_year] <- 0
+   }
    d$Entry_cl_reserve <- entry_cl
    d$Entry_an_reserve <- entry_an
    d$Entry_reserve <- d$Entry_cl_reserve + d$Entry_an_reserve
@@ -1353,10 +1356,16 @@ sicr_add_indexed_columns <- function(extended_claims_data, indices) {
       )
    }
    first_year <- which(d$Calendar_year == d$Origin_year)
-   entry_cl <- c(NA_real_, ind_cl_reserve[-n])
-   entry_cl[first_year] <- 0
-   entry_an <- c(NA_real_, ind_an_reserve[-n])
-   entry_an[first_year] <- 0
+   # Lag ueber Indexierung bilden statt c(NA_real_, ...): bei einem logischen
+   # ind_*_reserve (z. B. alle Reserven NA) bleibt so der Quelltyp wie im
+   # Paket-ifelse() erhalten (logisches NA statt numerischem NA_real_).
+   lag_idx <- c(NA_integer_, seq_len(n - 1L))
+   entry_cl <- ind_cl_reserve[lag_idx]
+   entry_an <- ind_an_reserve[lag_idx]
+   if (length(first_year)) {
+      entry_cl[first_year] <- 0
+      entry_an[first_year] <- 0
+   }
    d$Ind_cl_payment_cal <- ind_cl_payment
    d$Ind_an_payment_cal <- ind_an_payment
    d$Ind_payment_cal <- ind_cl_payment + ind_an_payment
