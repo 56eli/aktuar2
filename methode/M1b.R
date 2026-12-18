@@ -347,7 +347,7 @@ bootstrap_claims <- function(claims_data,
                         "pool_of_annuities"))) {
       attr(x, nm) <- attr(ext0, nm)
    }
-   extended <- sicr::attach_future_annuities(x, config$pool_of_annuities)
+   extended <- sicr_attach_future_annuities(x, config$pool_of_annuities)
    settings <- context$settings
    large_claims_list <- sicr::generate_claims_list(
       extended, settings$first_orig_year, settings$last_orig_year
