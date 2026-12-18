@@ -135,11 +135,25 @@ sicr_case_cache_stats <- function(cache) {
    invisible(NULL)
 }
 
+# Strikter Identitaetsvergleich fuer wirksame Schluessel (Issue #63,
+# Schritt 15): bitweise Zahlen (0/-0), NA-Typen und Attributreihenfolge wie
+# bei der byteweisen serialize(..., version = 2L)-Gleichheit, ohne den
+# grossen claims_data-Block je Variante erneut zu serialisieren.
+.m2_identical_exact <- function(x, y) {
+   identical(x, y, num.eq = FALSE, single.NA = FALSE, attrib.as.set = FALSE)
+}
+
+# Effektive Eingaben direkt als strukturierter Schluessel fuer den
+# Case-Cache (Issue #63, Schritt 15): Listen werden von .m2_identical_exact()
+# exakt verglichen, ohne den grossen claims_data-Block je Variante erneut zu
+# serialisieren.
+.m2_case_effective_key <- function(x) x
+
 .m2_case_key <- function(x) {
    eintraege <- .m2_case_key_cache$entries
    if (is.null(eintraege)) eintraege <- list()
    for (i in seq_along(eintraege)) {
-      if (identical(eintraege[[i]]$input, x)) {
+      if (.m2_identical_exact(eintraege[[i]]$input, x)) {
          return(eintraege[[i]]$key)
       }
    }
@@ -206,7 +220,7 @@ sicr_case_cache_stats <- function(cache) {
    .m2_case_cache_check(cache)
    eintraege <- cache$prep
    for (i in seq_along(eintraege)) {
-      if (identical(eintraege[[i]]$key, key)) {
+      if (.m2_identical_exact(eintraege[[i]]$key, key)) {
          cache$stats[["prep_hits"]] <- cache$stats[["prep_hits"]] + 1L
          return(list(id = eintraege[[i]]$id, value = eintraege[[i]]$value,
                      hit = TRUE))
@@ -223,7 +237,7 @@ sicr_case_cache_stats <- function(cache) {
    .m2_case_cache_check(cache)
    eintraege <- cache$pools
    for (i in seq_along(eintraege)) {
-      if (identical(eintraege[[i]]$key, key)) {
+      if (.m2_identical_exact(eintraege[[i]]$key, key)) {
          cache$stats[["pools_hits"]] <- cache$stats[["pools_hits"]] + 1L
          return(eintraege[[i]]$value)
       }
@@ -786,7 +800,7 @@ pool_parameters <- function(pools,
       )
    }
    prep_key <- function() {
-      .m2_case_key(.m2_case_prep_inputs(
+      .m2_case_effective_key(.m2_case_prep_inputs(
          claims_data = config$claims_data,
          historic_indices = config$historic_indices,
          first_orig_year = first_orig_year,
@@ -802,7 +816,7 @@ pool_parameters <- function(pools,
       ))
    }
    pools_key <- function(prep_id) {
-      .m2_case_key(list(
+      .m2_case_effective_key(list(
          prep_id = prep_id,
          inputs = .m2_case_pool_inputs(
             reserve_classes = config$reserve_classes,
@@ -890,7 +904,8 @@ sicr_scenario_run <- function(base,
                               seed = 12345L,
                               level = 0.95,
                               progress = FALSE,
-                              cache = NULL) {
+                              cache = NULL,
+                              context = NULL) {
    n <- .m2_int_scalar(n, "n", min = 1L)
    if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
        !is.finite(seed)) {
@@ -934,7 +949,8 @@ sicr_scenario_run <- function(base,
       mortality = merged$mortality,
       reinsurance = merged$reinsurance,
       progress = FALSE,
-      summary = FALSE
+      summary = FALSE,
+      context = context
    )
    realisations <- vector("list", n)
    for (i in seq_len(n)) {
@@ -996,7 +1012,8 @@ sicr_scenarios <- function(base,
                            include_baseline = TRUE,
                            level = 0.95,
                            progress = FALSE,
-                           cache = NULL) {
+                           cache = NULL,
+                           context = NULL) {
    if (!is.list(scenarios)) {
       stop("scenarios muss eine benannte Liste von Overrides sein.",
            call. = FALSE)
@@ -1018,6 +1035,10 @@ sicr_scenarios <- function(base,
    }
    if (is.null(cache)) cache <- sicr_case_cache_new()
    else .m2_case_cache_check(cache)
+   if (is.null(context)) context <- .sicr_setup_context_new()
+   else if (!is.environment(context)) {
+      stop("context muss NULL oder ein Setup-Kontext sein.", call. = FALSE)
+   }
 
    start_time <- Sys.time()
    zeilen <- vector("list", length(scenarios))
@@ -1028,7 +1049,7 @@ sicr_scenarios <- function(base,
       nm <- names(scenarios)[i]
       run <- sicr_scenario_run(base, scenarios[[i]], n = n, seed = seed,
                                level = level, progress = progress,
-                               cache = cache)
+                               cache = cache, context = context)
       zeilen[[i]] <- cbind(
          data.frame(scenario = nm, stringsAsFactors = FALSE),
          run$metrics

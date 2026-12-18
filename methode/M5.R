@@ -356,11 +356,7 @@ generation_table <- function(mortality = NULL,
             pool_of_annuities = config$pool_of_annuities
          ))
       }
-      gp <- sicr::generate_pools
-      env <- new.env(parent = asNamespace("sicr"))
-      env$tail_factor <- .m5_tail_fun(tail_form, tail_shape, tail_rate)
-      environment(gp) <- env
-      gp(
+      sicr_generate_pools(
          extended_claims_data = extended,
          reserve_classes = config$reserve_classes,
          years_for_pools = config$years_for_pools,
@@ -368,7 +364,8 @@ generation_table <- function(mortality = NULL,
          end_of_tail = end_of_tail,
          lower_outlier_limit = lower_outlier_limit,
          upper_outlier_limit = upper_outlier_limit,
-         pool_of_annuities = config$pool_of_annuities
+         pool_of_annuities = config$pool_of_annuities,
+         tail_factor = .m5_tail_fun(tail_form, tail_shape, tail_rate)
       )
    }
 
@@ -376,7 +373,7 @@ generation_table <- function(mortality = NULL,
       vorbereitung <- baue_vorbereitung()
       pools <- baue_pools(vorbereitung$extended)
    } else {
-      prep_key <- .m2_case_key(.m2_case_prep_inputs(
+      prep_key <- .m2_case_effective_key(.m2_case_prep_inputs(
          claims_data = config$claims_data,
          historic_indices = config$historic_indices,
          first_orig_year = first_orig_year,
@@ -393,7 +390,7 @@ generation_table <- function(mortality = NULL,
       vorbereitung <- .m2_case_prep_get(cache, prep_key, baue_vorbereitung)
       pools <- .m2_case_pools_get(
          cache,
-         .m2_case_key(list(
+         .m2_case_effective_key(list(
             prep_id = vorbereitung$id,
             inputs = .m2_case_pool_inputs(
                reserve_classes = config$reserve_classes,
@@ -427,7 +424,8 @@ sicr_tail_scenario_run <- function(base,
                                    seed = 12345L,
                                    level = 0.95,
                                    progress = FALSE,
-                                   cache = NULL) {
+                                   cache = NULL,
+                                   context = NULL) {
    n <- .m2_int_scalar(n, "n", min = 1L)
    if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
        !is.finite(seed)) {
@@ -499,7 +497,8 @@ sicr_tail_scenario_run <- function(base,
       reinsurance = merged$reinsurance,
       sim_fun = lauf,
       progress = FALSE,
-      summary = FALSE
+      summary = FALSE,
+      context = context
    )
    realisations <- vector("list", n)
    for (i in seq_len(n)) {
@@ -601,7 +600,8 @@ sicr_tail_scenarios <- function(base,
                                 include_baseline = TRUE,
                                 level = 0.95,
                                 progress = FALSE,
-                                cache = NULL) {
+                                cache = NULL,
+                                context = NULL) {
    if (!is.list(scenarios)) {
       stop("scenarios muss eine benannte Liste von Overrides sein.",
            call. = FALSE)
@@ -623,6 +623,10 @@ sicr_tail_scenarios <- function(base,
    }
    if (is.null(cache)) cache <- sicr_case_cache_new()
    else .m2_case_cache_check(cache)
+   if (is.null(context)) context <- .sicr_setup_context_new()
+   else if (!is.environment(context)) {
+      stop("context muss NULL oder ein Setup-Kontext sein.", call. = FALSE)
+   }
 
    start_time <- Sys.time()
    zeilen <- vector("list", length(scenarios))
@@ -633,7 +637,7 @@ sicr_tail_scenarios <- function(base,
       nm <- names(scenarios)[i]
       run <- sicr_tail_scenario_run(base, scenarios[[i]], n = n, seed = seed,
                                     level = level, progress = progress,
-                                    cache = cache)
+                                    cache = cache, context = context)
       zeilen[[i]] <- cbind(
          data.frame(scenario = nm, stringsAsFactors = FALSE),
          run$metrics
@@ -828,7 +832,7 @@ if (!exists("distribution_coverage", mode = "function")) {
 
 .m5_variant_series <- function(case, config, tail_opts, annuity_tail,
                                n, seed, views, progress = FALSE,
-                               years = NULL) {
+                               years = NULL, context = NULL) {
    lauf <- .m5_make_sicr(tail_opts, annuity_tail)
    n_known <- NROW(case$large_claims_list)
    if (n_known < 1L) {
@@ -873,7 +877,8 @@ if (!exists("distribution_coverage", mode = "function")) {
       summary = FALSE,
       # Issue #63, Schritt 13: die Sichten nutzen nur Ebenen aus 1:5;
       # detailed_export = FALSE laesst die ungenutzten Ebenen 8:15 weg.
-      detailed_export = FALSE
+      detailed_export = FALSE,
+      context = context
    )
    if (!is.null(years) && length(sims)) {
       col_keep <- match(jahre, as.character(dimnames(sims[[1L]])[[2L]]))
@@ -1008,7 +1013,8 @@ sicr_tail_scenario_calibration <- function(base,
                                            include_baseline = TRUE,
                                            progress = FALSE,
                                            horizons = 1L,
-                                           cache = NULL) {
+                                           cache = NULL,
+                                           context = NULL) {
    if (!is.list(base)) stop("base muss eine benannte Liste sein.", call. = FALSE)
    n <- .m2_int_scalar(n, "n", min = 1L)
    if (!is.numeric(seed) || length(seed) != 1L || is.na(seed) ||
@@ -1076,6 +1082,10 @@ sicr_tail_scenario_calibration <- function(base,
    }
    if (is.null(cache)) cache <- sicr_case_cache_new()
    else .m2_case_cache_check(cache)
+   if (is.null(context)) context <- .sicr_setup_context_new()
+   else if (!is.environment(context)) {
+      stop("context muss NULL oder ein Setup-Kontext sein.", call. = FALSE)
+   }
    tail_names <- c("tail_form", "tail_shape", "tail_rate", "annuity_tail")
    szenario_names <- c("start_of_tail", "end_of_tail", "age_shift", "mortality")
    erlaubt <- c(szenario_names, tail_names)
@@ -1141,7 +1151,8 @@ sicr_tail_scenario_calibration <- function(base,
       serien <- .m5_variant_series(case, merged, tail_opts, annuity_tail,
                                    n = n, seed = seed, views = views,
                                    progress = progress,
-                                   years = backtest_years)
+                                   years = backtest_years,
+                                   context = context)
       detail[[nm]] <- list()
       for (view in views) {
          cov <- distribution_coverage(
@@ -1790,7 +1801,8 @@ sicr_tail_scenario_timeseries <- function(base,
                                           include_baseline = TRUE,
                                           drift_tolerance = 0.05,
                                           progress = FALSE,
-                                          cache = NULL) {
+                                          cache = NULL,
+                                          context = NULL) {
    if (!is.list(base)) stop("base muss eine benannte Liste sein.",
                             call. = FALSE)
    n <- .m2_int_scalar(n, "n", min = 1L)
@@ -1810,6 +1822,10 @@ sicr_tail_scenario_timeseries <- function(base,
    specs_i <- parsed$specs
    if (is.null(cache)) cache <- sicr_case_cache_new()
    else .m2_case_cache_check(cache)
+   if (is.null(context)) context <- .sicr_setup_context_new()
+   else if (!is.environment(context)) {
+      stop("context muss NULL oder ein Setup-Kontext sein.", call. = FALSE)
+   }
    had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
    old_seed <- if (had_seed) {
       get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
@@ -1839,7 +1855,7 @@ sicr_tail_scenario_timeseries <- function(base,
          valuation_year = sp$valuation_year, levels = levels,
          views = views, groups = groups, paid = paid, reserved = reserved,
          benchmarks = benchmarks, include_baseline = include_baseline,
-         progress = progress, cache = cache
+         progress = progress, cache = cache, context = context
       )
       cov <- cal$coverage
       cov$version_set <- rep(sp$label, nrow(cov))
