@@ -1049,28 +1049,37 @@ lokal ersetzt und bleiben unverändert:
   sind wie nach `left_join()` + `replace(is.na, 0)` double, `pool_of_annuities` wird als
   Attribut angehängt. Der Bootstrap-Schnellpfad in `M1b.R` nutzt denselben Wrapper.
 - **Guards/Fallbacks:** Die Fast-Paths akzeptieren nur reguläre plain `data.frame`s mit
-  automatischen kompakten Zeilennamen, erwarteten Spalten/Typen und den Attributreihenfolgen
-  `names,row.names,class` sowie `names,class,row.names` (plus erlaubte Zusatzattribute wie
-  `index_year`, `threshold`, `reserve_classes`); die Ausgabe erhält kompakte Zeilennamen und
-  exakt dieselbe Attributreihenfolge wie dplyr. Bei leeren Daten, fehlenden/abweichenden
+  automatischen kompakten Zeilennamen, erwarteten Spalten/Typen und den drei Kern-
+  Attributreihenfolgen `names,row.names,class`, `names,class,row.names` und
+  `row.names,names,class` (plus erlaubte Zusatzattribute wie `index_year`, `threshold`,
+  `reserve_classes`). Die Ausgabe erhält kompakte Zeilennamen und exakt dieselbe
+  Attributreihenfolge wie das Paket: Weil dplyr/vctrs diese je nach Version und Operation
+  unterschiedlich bilden (vctrs 0.7.3 immer `names,row.names,class`, 0.7.4 bei einfachen
+  `data.frame`-Ergebnissen `row.names,names,class`, bei `mutate`/`select` auf Tibbles
+  `names,row.names,class`), wird sie einmal an leichten `vctrs`/`dplyr`-Proben gemessen und
+  gecacht; der `names`-Vektor wird frisch kopiert, damit wiederholte Spaltenzuweisungen keine
+  abweichenden Interna hinterlassen. Bei leeren Daten, fehlenden/abweichenden
   Spalten/Typen/Attributen, `NA`-Schlüsseln, mehreren/ungültigen Klassen, nicht zusammen-
-  hängenden oder ungewöhnlichen Eingaben, `NULL`/leerem Rentenpool, vorhandenen
-  `New_annuity_*`-Spalten oder ungültigen `indices` greifen die Wrapper auf die unveränderten
+  hängenden oder ungewöhnlichen Eingaben, `NULL`/leerem Rentenpool, jeder vorhandenen
+  `New_annuity_*`-Spalte oder ungültigen `indices` greifen die Wrapper auf die unveränderten
   Paketfunktionen aus `sicr` 1.1.1 zurück. Damit bleiben Spalten, Typen, Zeilenreihenfolge,
   Attribute (inklusive Attributreihenfolge und kompakter Zeilennamen), Warnungen,
   Fehlermeldungen und RNG-Zustand bitgleich.
 
-`tests/methode/test-Base-R-Prepare.R` prüft in fünf Blöcken (55 Erwartungen im Quelltext) die
+`tests/methode/test-Base-R-Prepare.R` prüft in fünf Blöcken (67 Erwartungen im Quelltext) die
 Wrapper auf `minimal`/`full` per `expect_identical()` und bitgleicher
-`serialize(..., version = 2L)`-Ausgabe, beide Attributreihenfolgen, gemischte
-Zeilenreihenfolgen, mehrere `Origin_year`-Werte je `Claim_id`, leere/NA-/Zusatzspalten-Fälle,
-die `> 5`-Rentenwarnung samt RNG-Erhalt, geänderte/permutierte/leere Rentenpools, den
-Paket-Fehlerfall bei unsortierten Klassen, die Einbindung in `.sicr_prepare_data_clone()`,
-`sicr_scenario_build()` und den Bootstrap-Schnellpfad. Die Can-fail-Mutanten (Scratch-Kopie)
-erzeugen Fehler: nicht zusammenhängende Gruppen-Cumsumme deaktiviert → FAIL 1;
-Warnschwelle `> 6` statt `> 5` → FAIL 2; Alt-Schaden-Regel entfernt → FAIL 7; kompakte
-Zeilennamen entfernt → FAIL 6; Klon-Bindung auf die Paketfunktion umgestellt → FAIL 1;
-Bootstrap-Schnellpfad auf die Paketfunktion umgestellt → FAIL 1.
+`serialize(..., version = 2L)`-Ausgabe je Wrapper und für `prepare_data()`, alle drei
+Kern-Attributreihenfolgen, gemischte Zeilenreihenfolgen, mehrere `Origin_year`-Werte je
+`Claim_id`, leere/NA-/Zusatzspalten-Fälle, die `> 5`-Rentenwarnung samt RNG-Erhalt,
+geänderte/permutierte/leere Rentenpools, vorhandene `New_annuity_6`/`New_annuity_7`-Spalten,
+den Paket-Fehlerfall bei unsortierten Klassen, die Einbindung in
+`.sicr_prepare_data_clone()`, `sicr_scenario_build()` und den Bootstrap-Schnellpfad. Die
+Can-fail-Mutanten (Scratch-Kopie) erzeugen Fehler: nicht zusammenhängende Gruppen-Cumsumme
+deaktiviert → FAIL 1; Warnschwelle `> 6` statt `> 5` → FAIL 2; Alt-Schaden-Regel entfernt →
+FAIL 10; kompakte Zeilennamen entfernt → FAIL 22; Klon-Bindung auf die Paketfunktion
+umgestellt → FAIL 1; Bootstrap-Schnellpfad auf die Paketfunktion umgestellt → FAIL 1;
+`New_annuity_*`-Wächter auf `1..5` verengt → FAIL 3; Attributreihenfolge-Probe auf
+`names,row.names,class` festgelegt (unter vctrs 0.7.4) → FAIL 18.
 
 **Messung vorher/nachher** (2026-12-18 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
 `origin/main` `0ba74e9` gegen Branch; absolute Zeiten sind maschinen- und laufzeitabhängig):
@@ -2937,14 +2946,15 @@ doppelten/Zusatzspalten-Eingaben (inklusive mehrerer `Origin_year`-Werte je `Cla
 dplyr-Attributreihenfolge), Ausreißer-/Jahres-/Tail-Varianten, leerem `extended` und
 Rückfallfällen sowie die Einbindung in `sicr_prepare_data()` und `sicr_scenario_build()`.
 `tests/methode/test-Base-R-Prepare.R` prüft die vollständige Base-R-Neufassung der übrigen
-`prepare_data()`-Schritte aus Issue #63, Schritt 8, in fünf Blöcken (55 Erwartungen im
-Quelltext): `sicr_reduce_data()`, `sicr_add_columns()`, `sicr_add_indexed_columns()`,
-`sicr_filter_large_claims()`, `sicr_add_classes()` und `sicr_attach_future_annuities()` per
-`expect_identical()` und bitgleicher `serialize(..., version = 2L)`-Ausgabe gegen die
-Paketfunktionen auf `minimal`/`full`, beide Attributreihenfolgen, Permutationen, mehrere
-`Origin_year`-Werte je `Claim_id`, Alt-Schaden-Regel, leere/NA-/Zusatzspalten-Fälle,
-Klassen-Fehlerfall, `> 5`-Rentenwarnung samt RNG-Erhalt, geänderte/leere Rentenpools sowie
-die Einbindung in `.sicr_prepare_data_clone()`, `sicr_scenario_build()` und den
+`prepare_data()`-Schritte aus Issue #63, Schritt 8, in fünf Blöcken (67 Erwartungen im
+Quelltext): `sicr_reduce_data()`, `sicr_add_missing_years()`, `sicr_add_columns()`,
+`sicr_add_indexed_columns()`, `sicr_filter_large_claims()`, `sicr_add_classes()` und
+`sicr_attach_future_annuities()` per `expect_identical()` und bitgleicher
+`serialize(..., version = 2L)`-Ausgabe gegen die Paketfunktionen auf `minimal`/`full`, alle
+drei Kern-Attributreihenfolgen, Permutationen, mehrere `Origin_year`-Werte je `Claim_id`,
+Alt-Schaden-Regel, leere/NA-/Zusatzspalten-Fälle, Klassen-Fehlerfall, `> 5`-Rentenwarnung
+samt RNG-Erhalt, geänderte/leere Rentenpools, vorhandene `New_annuity_6`/`New_annuity_7`-
+Spalten sowie die Einbindung in `.sicr_prepare_data_clone()`, `sicr_scenario_build()` und den
 Bootstrap-Schnellpfad.
 `tests/methode/test-Setup-Sharing.R` prüft das Setup-Sharing aus Issue #63:
 `expect_identical` der lokalen Nachbauten `sicr_generate_annuity_probabilities()` und

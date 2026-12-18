@@ -61,16 +61,40 @@ test_that("Base-R prepare_data: Wrapper entsprechen Paket auf minimal/full", {
          st$red, info = paste(datensatz, "reduce_data")
       )
       expect_identical(
+         brp_serialize(sicr_reduce_data(
+            base$claims_data, st$indices, base$threshold
+         )),
+         brp_serialize(st$red),
+         info = paste(datensatz, "reduce_data serialisiert")
+      )
+      expect_identical(
          sicr_add_missing_years(st$red, base$last_orig_year),
          st$amy, info = paste(datensatz, "add_missing_years")
+      )
+      expect_identical(
+         brp_serialize(sicr_add_missing_years(
+            st$red, base$last_orig_year
+         )),
+         brp_serialize(st$amy),
+         info = paste(datensatz, "add_missing_years serialisiert")
       )
       expect_identical(
          sicr_add_columns(st$amy), st$ac,
          info = paste(datensatz, "add_columns")
       )
       expect_identical(
+         brp_serialize(sicr_add_columns(st$amy)),
+         brp_serialize(st$ac),
+         info = paste(datensatz, "add_columns serialisiert")
+      )
+      expect_identical(
          sicr_add_indexed_columns(st$ac, st$indices), st$aic,
          info = paste(datensatz, "add_indexed_columns")
+      )
+      expect_identical(
+         brp_serialize(sicr_add_indexed_columns(st$ac, st$indices)),
+         brp_serialize(st$aic),
+         info = paste(datensatz, "add_indexed_columns serialisiert")
       )
       expect_identical(
          sicr_filter_large_claims(
@@ -79,12 +103,32 @@ test_that("Base-R prepare_data: Wrapper entsprechen Paket auf minimal/full", {
          ), st$flc, info = paste(datensatz, "filter_large_claims")
       )
       expect_identical(
+         brp_serialize(sicr_filter_large_claims(
+            st$aic, base$threshold, base$first_orig_year,
+            base$expected_year_of_growing_large
+         )),
+         brp_serialize(st$flc),
+         info = paste(datensatz, "filter_large_claims serialisiert")
+      )
+      expect_identical(
          sicr_add_classes(st$flc, base$reserve_classes), st$acl,
          info = paste(datensatz, "add_classes")
       )
       expect_identical(
+         brp_serialize(sicr_add_classes(st$flc, base$reserve_classes)),
+         brp_serialize(st$acl),
+         info = paste(datensatz, "add_classes serialisiert")
+      )
+      expect_identical(
          sicr_attach_future_annuities(st$acl, base$pool_of_annuities),
          st$afa, info = paste(datensatz, "attach_future_annuities")
+      )
+      expect_identical(
+         brp_serialize(sicr_attach_future_annuities(
+            st$acl, base$pool_of_annuities
+         )),
+         brp_serialize(st$afa),
+         info = paste(datensatz, "attach_future_annuities serialisiert")
       )
       args <- list(
          claims_data = base$claims_data,
@@ -108,10 +152,17 @@ test_that("Base-R prepare_data: Wrapper entsprechen Paket auf minimal/full", {
 test_that("Base-R prepare_data: Attributreihenfolge, Permutation und Randfaelle", {
    base <- sicr_benchmark_base("minimal")
    st <- brp_stages(base)
-   # Beide Kern-Attributreihenfolgen und gemischte Zeilenreihenfolge.
+   # Alle drei Kern-Attributreihenfolgen und gemischte Zeilenreihenfolge.
    red_alt <- brp_attrs(base$claims_data, c("names", "class", "row.names"))
    expect_identical(
       brp_serialize(sicr_reduce_data(red_alt, st$indices, base$threshold)),
+      brp_serialize(st$red)
+   )
+   red_dplyr <- brp_attrs(base$claims_data,
+                          c("row.names", "names", "class"))
+   expect_identical(
+      brp_serialize(sicr_reduce_data(red_dplyr, st$indices,
+                                     base$threshold)),
       brp_serialize(st$red)
    )
    amy_alt <- st$amy[sample(nrow(st$amy)), , drop = FALSE]
@@ -135,6 +186,14 @@ test_that("Base-R prepare_data: Attributreihenfolge, Permutation und Randfaelle"
    )
    expect_identical(flc_alt, st$flc)
    expect_identical(brp_serialize(flc_alt), brp_serialize(st$flc))
+   aic_dplyr <- brp_attrs(st$aic, c("row.names", "names", "class"))
+   expect_identical(
+      brp_serialize(sicr_filter_large_claims(
+         aic_dplyr, base$threshold, base$first_orig_year,
+         base$expected_year_of_growing_large
+      )),
+      brp_serialize(st$flc)
+   )
    acl_alt <- brp_attrs(st$flc, c("names", "class", "row.names"))
    expect_identical(sicr_add_classes(acl_alt, base$reserve_classes), st$acl)
    expect_identical(
@@ -340,6 +399,25 @@ test_that("Base-R prepare_data: attach_future_annuities Warnung und Rueckfaelle"
       sicr_attach_future_annuities(x_existing, base$pool_of_annuities),
       sicr::attach_future_annuities(x_existing, base$pool_of_annuities)
    )
+   # Jede vorhandene Spalte mit Praefix New_annuity_ (auch ausserhalb 1..5)
+   # faellt auf das Paket zurueck, weil mutate(across(starts_with(...))) dort
+   # auch sie auf NA -> 0 bereinigt.
+   x_existing6 <- st$acl
+   x_existing6$New_annuity_6 <- NA_real_
+   x_existing6$New_annuity_7 <- 7
+   # $<- haengt bei data.frames mit Zusatzattributen class ans Ende; fuer den
+   # Fast-Path-Guard die Kernattribute wieder vor die Zusatzattribute setzen.
+   x_existing6 <- brp_attrs(x_existing6)
+   ref_existing6 <- sicr::attach_future_annuities(
+      x_existing6, base$pool_of_annuities
+   )
+   res_existing6 <- sicr_attach_future_annuities(
+      x_existing6, base$pool_of_annuities
+   )
+   expect_identical(res_existing6, ref_existing6)
+   expect_identical(brp_serialize(res_existing6),
+                    brp_serialize(ref_existing6))
+   expect_true(all(res_existing6$New_annuity_6 == 0))
 })
 
 test_that("Base-R prepare_data: Einbindung in prepare_data, Szenario und Bootstrap", {
