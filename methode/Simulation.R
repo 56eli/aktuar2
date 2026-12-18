@@ -1093,7 +1093,15 @@ sicr_generate_annuity_payments <- function(annuities,
    if (!all(is.finite(y_history))) {
       return(NULL)
    }
-   state$xl_history <- sicr::cum2inc(y_history)
+   # Bei einer einzelnen Historienjahresspalte ist die erste Spalte von
+   # cum2inc() bereits die kumulierte Spalte; sicr::cum2inc() erwartet fuer
+   # seine Spaltendifferenz mindestens zwei Spalten und wuerde hier sonst je
+   # nach R-Version Zeilen verlieren oder an Dimnames scheitern.
+   if (ncol(history) == 1L) {
+      state$xl_history <- y_history
+   } else {
+      state$xl_history <- sicr::cum2inc(y_history)
+   }
    state$y_history_end <- y_history[, ncol(history)]
    state
 }
