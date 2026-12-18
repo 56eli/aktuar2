@@ -619,10 +619,10 @@ folgten mit Schritt 3, die Kernschleife mit Schritt 4, Setup-Sharing mit Schritt
 2D-Matrizen/Ausgabeallokation mit Schritt 6, der XL-Umbau mit Schritt 7, die vollständige
 Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit Schritt 8, die leichten
 Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9, der Body-/Formals-Template-Cache
-für eigene `sicr_batch()`-Hüllen mit Schritt 10 und dem `sicr_series()`-Setup-Sharing in den
-Skriptpfaden mit Schritt 11; offen bleibt die
-Szenario-/Backtest-Kontext-Architektur (zusammen mit den weiteren Punkten der
-Roadmap-Ergänzung vom 2026-12-18).
+für eigene `sicr_batch()`-Hüllen mit Schritt 10, dem `sicr_series()`-Setup-Sharing in den
+Skriptpfaden mit Schritt 11 und der Kernschleifen-/Profilrest-Schärfung mit Schritt 12;
+offen bleibt die Szenario-/Backtest-Kontext-Architektur (zusammen mit den weiteren Punkten
+der Roadmap-Ergänzung vom 2026-12-18).
 
 ### Bootstrap-Vorbereitung (Issue #63, Schritt 2)
 
@@ -735,9 +735,10 @@ Die Kernschleife folgte mit Schritt 4, Setup-Sharing über Szenario-/Backtest-Au
 Schritt 5, die 2D-Matrix-Ablösung der 12-/15-Ebenen-Arrays mit Schritt 6, der XL-Umbau mit
 Schritt 7, die vollständige Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit
 Schritt 8, die leichten Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9, der
-Body-/Formals-Template-Cache für eigene `sicr_batch()`-Hüllen mit Schritt 10 und dem
-`sicr_series()`-Setup-Sharing in den Skriptpfaden mit Schritt 11; als nächster Schritt aus
-Issue #63 bleibt die Szenario-/Backtest-Kontext-Architektur offen.
+Body-/Formals-Template-Cache für eigene `sicr_batch()`-Hüllen mit Schritt 10, dem
+`sicr_series()`-Setup-Sharing in den Skriptpfaden mit Schritt 11 und der
+Kernschleifen-/Profilrest-Schärfung mit Schritt 12; als nächster Schritt aus Issue #63
+bleibt die Szenario-/Backtest-Kontext-Architektur offen.
 
 ### Kernschleifen weiter schärfen (Issue #63, Schritt 4)
 
@@ -1357,6 +1358,94 @@ läuft grün unter R 4.6.2/vctrs 0.7.3, R 4.3.3/vctrs 0.7.4 und R 4.3.3/dplyr 1.
 - **Bitgleichheit:** Standardbericht (`sicr_benchmark_lauf()` `minimal`/`full`, ohne Zeiten,
   `serialize(..., version = 2L)`) und `.Random.seed` sind bitgleich zu `origin/main` `41dfef1`;
   die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert.
+
+### Kernschleife `sample_next_year()`/Profilrest schärfen (Issue #63, Schritt 12)
+
+Der mittlere Punkt **Kernschleife `sample_next_year()`/Profilrest weiter schärfen** ist in
+`methode/Simulation.R` umgesetzt; `sicr` 1.1.1, paperkonforme Defaults, Methodenregeln,
+Seeds/RNG und Ergebnis-CSVs bleiben unverändert:
+
+- **Gemeinsame Cache-Vorbereitung:** `.sicr_kern_sny_prepare()` und
+  `.sicr_kern_sny_prepare_frame()` bereiten die Lookup-Tabellen für `start_of_tail`,
+  `number_of_reserve_classes` und `pools_as_matrix[[1]]` sowie die gecachte
+  Standard-Tailfaktortabelle nur bei exakter Änderung von `lengths_vector`,
+  `start_of_tail`, `number_of_reserve_classes`, `end_of_tail`, `tail_factor` oder
+  (in `.sicr_kern_sny_prepare()`) `get_matrix_info()` neu vor. Die Lookup-Tabellen werden nur bei finiten, ganzzahligen
+  Skalaren (`start_of_tail >= 2`, `number_of_reserve_classes >= 1`, endliches
+  `end_of_tail >= start_of_tail`) und echt ganzzahligen, finiten, lang genug belegten
+  `lengths_vector` verwendet (`nres * (start_of_tail - 1) <= 1e6`); sonst tragen
+  `lookup_ok`/`valid_default = FALSE` den Paketpfad. `sample_next_year()` nutzt dieselben
+  Cache-Felder und leitet nicht-ganzzahlige, `NA`-/nicht-numerische oder außerhalb der
+  Reserveklassen liegende Eingaben wie das Paket über den Slow-Pfad; die exakten
+  `get_matrix_info()`-Ergebnisse bleiben bitgleich.
+- **Jahresschleife der lokalen `sicr_batch()`-Kopie:** `.sicr_batch_patch_suffix()` ersetzt
+  die erkannte `for (year in seq(end_of_tail))`-Schleife durch
+  `.sicr_batch_year_loop_code()`: die Cache-Vorbereitung läuft einmal je Realisation statt je
+  Jahr, und die Poolziehungen werden direkt in die 2D-Matrizen (`known_claims_payment`,
+  `known_claims_idx`, bei `detailed_export` auch `known_claims_random`/`known_claims_reserve`/
+  `known_claims_dev`) geschrieben, statt je Jahr eine 8-Spalten-Matrix zu allokieren und zu
+  streuen. Je Jahr bleibt genau ein `floor(runif(claims_count, 1, sample_sizes + 1))` in
+  unveränderter Reihenfolge; aktive Zeilen, Übergangsfaktor (inklusive nicht-finiter
+  Fälle), Tailfaktor, Übergabefaktoren und Metadaten entsprechen exakt der bisherigen
+  Schleife. Randfälle und eigene `tail_factor`-Hooks laufen unverändert über den
+  `sample_next_year()`-Worker bzw. replizieren die vollflächige Faktormultiplikation
+  (einschließlich `0 * NaN` in inaktiven Zeilen) bitgleich.
+- **Matrix-Allokationen:** `known_claims_reserve` und `known_claims_dev` werden nur noch bei
+  `detailed_export = TRUE` allokiert. Die in jeder Batch-Realisation mit `n = 1` genutzten
+  `reinsurance_xl_array`-/IBNR-Arrays werden ohne die wirkungslose Nullinitialisierung,
+  Addition über eine einzelne Realisation und `/n`-Division direkt aus der Realisation
+  gebunden; die Ausgabespalte 6 wird nur bei `include_reinsurance` kopiert. Die Ausgabe
+  bleibt in Werten, Attributen, Dimnames und Ebenen (7/15) unverändert.
+
+`tests/methode/test-Kernschleife-Feinschliff.R` prüft in drei Blöcken (41 Erwartungen im
+Quelltext): die AST-Ersetzung der Jahresschleife samt Cache-Aufruf und entfallenden
+12-Ebenen-/Array-Allokationen; `identical()`, `serialize(..., version = 2L)` und exakten
+`.Random.seed` zwischen `sicr_batch()` und `sicr::sicr(n = 1)` auf `minimal`/`full`,
+`detailed_export = TRUE/FALSE`, Seed 20261223 und mehreren Seeds `c(12345, 5151)`;
+außerdem die Cache-/Guard-Fälle der Closure (`normal`, ganzzahlige/nicht-ganzzahlige/`NA`/`NaN`/
+`±Inf`/außerhalb der Grenzen/negative/leere Entwicklungsjahre, nicht-ganzzahlige `start_of_tail`/
+`end_of_tail`, `start_of_tail = 1` und zu groß, eigene `tail_factor`-Hooks, nicht-ganzzahlige
+`lengths_vector`, dynamische `get_matrix_info()`-Wrapper mit Invalidierung), die Batch-
+Randfälle (`one_active`, `zero_active`, `frac_dev`, `frac_class`, `na_dev`), den Lauf ohne
+Rückversicherung und einen nichtlinearen `tail_factor` auf `full`. Bei `na_dev` ist nur
+`identical()`/RNG geprüft, weil sich die `serialize()`-Bytes in genau einem NaN-Payload
+zwischen Paket und Batch bereits auf `origin/main` unterscheiden (bei identischer
+R-Ausgabe). Die fünf Can-fail-Mutanten in Scratch-Kopien werden von
+`test-Kernschleife-Feinschliff.R` alle erkannt (2/1/2/2/2 fehlschlagende Blöcke):
+Draw-Obergrenze um eins verschoben, Cache-Schlüssel ohne `orig_gmi`, Matrixspaltenindex
+vertauscht, Ganzzahl-Guard entfernt und Jahresschleifen-Ersetzung deaktiviert.
+
+**Messung vorher/nachher** (2026-12-18 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
+`origin/main` `1be36a0` gegen Branch; absolute Zeiten maschinen- und laufzeitabhängig;
+Hostlast 0,7–1,7 auf zwei Kernen, getrennte R-Prozesse, Aufwärmlauf und geleerte Memo-/
+Template-Caches vor der Zeitmessung):
+
+- **Standardlauf (`sicr_benchmark_lauf()`, alternierende Paar-Runden):** `minimal` (5 Paare)
+  Basis-Median 3,676 s (3,676/3,902/3,428/3,424/3,855 s) → Branch 3,187 s
+  (3,385/3,125/3,102/3,378/3,187 s), Median −13,3 % (Paare −7,9/−19,9/−9,5/−1,3/−17,3 %,
+  Paar-Median −9,5 %); `full` (3 Paare) Basis-Median 10,692 s
+  (10,467/10,989/10,692 s) → Branch 10,193 s (10,125/10,473/10,193 s), Median −4,7 %
+  (Paare −3,3/−4,7/−4,7 %); alle drei Full-Paare liegen zwischen −3,3 % und −4,7 %,
+  der Gewinn bleibt damit kleiner als bei `minimal` und im Bereich der Hostschwankung.
+- **Direkte Kernschleife (`sicr_batch()`, Aufwärmlauf, Median aus 5 Wiederholungen):**
+  `minimal` n = 200 Basis 1,450 s (1,428/1,450/1,450 s) → Branch 0,739 s
+  (0,745/0,739/0,725 s), −49,0 %; `full` n = 20 Basis 1,263 s (1,256/1,362/1,263 s) →
+  Branch 1,218 s (1,314/1,187/1,218 s), Median −3,6 % (Paare +4,6/−12,8/−3,6 %;
+  der Full-Gewinn liegt teils im Hostrauschen). Die isolierte `sample_next_year()`-Closure
+  misst 34,2 → 36,0 µs/Aufruf (+5,3 %, Median aus drei Runden à 25.000 Aufrufen); die
+  zusätzlichen exakten Typ-/Ganzzahl-Guards kosten dort etwas und werden im Standard-/
+  Kernpfad durch die direkt inline geführte Jahresschleife umgangen.
+- **`Rprof()`-Vergleich (10-ms-Stichprobe, Aufwärmlauf):** Standardlauf `minimal`
+  3,694 → 3,332 s (−9,8 %), `full` 11,123 → 10,557 s (−5,1 %); `sample_next_year()` sinkt
+  von 0,45 s Self / 0,70 s Total (`minimal`) bzw. 0,52 s / 0,90 s (`full`) auf keine
+  Messpunkte mehr, weil die Standard-Jahresschleife die Closure nicht mehr aufruft. Die
+  Arbeit liegt jetzt in der inline erzeugten `sicr_batch()`-Hülle (`<Anonymous>`), deren
+  Gesamtlaufzeit in derselben Messung sinkt.
+- **Bitgleichheit:** Standardbericht (`sicr_benchmark_lauf()` `minimal`/`full`, ohne Zeiten,
+  `serialize(..., version = 2L)`) und `.Random.seed` sind bitgleich zu `origin/main`
+  `1be36a0`; die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben
+  unverändert die Schritt-1-Basismessung. `test-Kernschleife-Feinschliff.R` läuft grün unter
+  R 4.6.2/vctrs 0.7.3, R 4.3.3/vctrs 0.7.4 und R 4.3.3/dplyr 1.1.4/vctrs 0.6.5.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 

@@ -2552,6 +2552,94 @@ sicr_generate_annuity_payments <- function(annuities,
    )
 }
 
+# Gemeinsame Cache-Vorbereitung fuer sample_next_year() und die geschaerfte
+# Jahresschleife der lokalen sicr_batch()-Kopie (Issue #63, Schritt 12):
+# Lookup-Tabellen und Tailfaktor-Tabelle werden nur bei tatsaechlicher
+# Aenderung der wirksamen Eingaben neu berechnet. Die Pruefung verwendet
+# weiterhin exaktes identical() auf den bisherigen Cache-Feldern; zusaetzlich
+# wird valid_default (Standard-Tailfaktor und gueltige Skalare) gecacht.
+.sicr_kern_sny_prepare <- function(cache, lengths_vector, st, nres, end,
+                                   tf_fun, orig_gmi, default_tf) {
+   if (!exists("lengths", envir = cache, inherits = FALSE) ||
+       !identical(cache$lengths, lengths_vector) ||
+       !identical(cache$start, st) ||
+       !identical(cache$nres, nres) ||
+       !identical(cache$end, end) ||
+       !identical(cache$tail_fun, tf_fun) ||
+       !identical(cache$orig_gmi, orig_gmi)) {
+      st_finite <- is.numeric(st) && length(st) == 1L && !is.na(st) &&
+         is.finite(st)
+      end_finite <- is.numeric(end) && length(end) == 1L &&
+         !is.na(end) && is.finite(end)
+      scalars_ok <- st_finite && end_finite && end >= st
+      lookup_ok <- st_finite && st == floor(st) && st >= 2 &&
+         is.numeric(nres) && length(nres) == 1L && !is.na(nres) &&
+         is.finite(nres) && nres == floor(nres) && nres >= 1L &&
+         is.numeric(lengths_vector) && !anyNA(lengths_vector) &&
+         all(is.finite(lengths_vector)) &&
+         all(lengths_vector == floor(lengths_vector)) &&
+         length(lengths_vector) >= nres * (st - 1) &&
+         nres * (st - 1) <= 1000000
+      if (lookup_ok) {
+         lookup <- .sicr_kern_matrix_info_lookup(
+            st, nres, lengths_vector, orig_gmi
+         )
+         start_lookup <- lookup$start
+         size_lookup <- lookup$sample_size
+      } else {
+         start_lookup <- NULL
+         size_lookup <- NULL
+      }
+      cache$lengths <- lengths_vector
+      cache$start <- st
+      cache$nres <- nres
+      cache$end <- end
+      cache$tail_fun <- tf_fun
+      cache$orig_gmi <- orig_gmi
+      cache$lookup_ok <- lookup_ok
+      cache$start_lookup <- start_lookup
+      cache$size_lookup <- size_lookup
+      cache$tf_table <- NULL
+      if (lookup_ok && identical(tf_fun, default_tf) && scalars_ok) {
+         n_tab <- suppressWarnings(as.integer(max(end, st) + 1L))
+         if (length(n_tab) == 1L && !is.na(n_tab) && n_tab >= 1L &&
+             n_tab <= 100000L) {
+            tf_table <- tryCatch(
+               tf_fun(dev_year = as.numeric(seq_len(n_tab)),
+                      start_of_tail = st, end_of_tail = end),
+               error = function(e) NULL
+            )
+            if (is.numeric(tf_table) && is.null(dim(tf_table)) &&
+                length(tf_table) == n_tab) {
+               cache$tf_table <- tf_table
+            }
+         }
+      }
+      cache$scalars_ok <- scalars_ok
+      cache$valid_default <- identical(tf_fun, default_tf) &&
+         scalars_ok && lookup_ok
+   }
+   cache
+}
+
+.sicr_kern_sny_prepare_frame <- function(frame, cache, orig_gmi = NULL,
+                                         default_tf = NULL) {
+   lengths_vector <- get("pools_as_matrix", envir = frame, inherits = TRUE)[[1]]
+   st <- get("start_of_tail", envir = frame, inherits = TRUE)
+   nres <- get("number_of_reserve_classes", envir = frame, inherits = TRUE)
+   end <- get("end_of_tail", envir = frame, inherits = TRUE)
+   tf_fun <- get("tail_factor", envir = frame, inherits = TRUE)
+   if (is.null(orig_gmi)) {
+      orig_gmi <- get("get_matrix_info", envir = frame, inherits = TRUE)
+   }
+   if (is.null(default_tf)) {
+      default_tf <- get("tail_factor", envir = asNamespace("sicr"),
+                        inherits = FALSE)
+   }
+   .sicr_kern_sny_prepare(cache, lengths_vector, st, nres, end, tf_fun,
+                          orig_gmi, default_tf)
+}
+
 .sicr_kern_make_sample_next_year <- function(frame) {
    fn_env <- new.env(parent = frame)
    cache <- new.env(parent = emptyenv())
@@ -2574,23 +2662,40 @@ sicr_generate_annuity_payments <- function(annuities,
           !identical(cache$nres, nres) ||
           !identical(cache$end, end) ||
           !identical(cache$tail_fun, tf_fun)) {
-         lookup <- .sicr_kern_matrix_info_lookup(
-            st, nres, lengths_vector, orig_gmi
-         )
+         st_finite <- is.numeric(st) && length(st) == 1L && !is.na(st) &&
+            is.finite(st)
+         end_finite <- is.numeric(end) && length(end) == 1L &&
+            !is.na(end) && is.finite(end)
+         scalars_ok <- st_finite && end_finite && end >= st
+         lookup_ok <- st_finite && st == floor(st) && st >= 2 &&
+            is.numeric(nres) && length(nres) == 1L && !is.na(nres) &&
+            is.finite(nres) && nres == floor(nres) && nres >= 1L &&
+            is.numeric(lengths_vector) && !anyNA(lengths_vector) &&
+            all(is.finite(lengths_vector)) &&
+            all(lengths_vector == floor(lengths_vector)) &&
+            length(lengths_vector) >= nres * (st - 1) &&
+            nres * (st - 1) <= 1000000
+         if (lookup_ok) {
+            lookup <- .sicr_kern_matrix_info_lookup(
+               st, nres, lengths_vector, orig_gmi
+            )
+            start_lookup <- lookup$start
+            size_lookup <- lookup$sample_size
+         } else {
+            start_lookup <- NULL
+            size_lookup <- NULL
+         }
          cache$lengths <- lengths_vector
          cache$start <- st
          cache$nres <- nres
          cache$end <- end
          cache$tail_fun <- tf_fun
-         cache$start_lookup <- lookup$start
-         cache$size_lookup <- lookup$sample_size
+         cache$orig_gmi <- orig_gmi
+         cache$lookup_ok <- lookup_ok
+         cache$start_lookup <- start_lookup
+         cache$size_lookup <- size_lookup
          cache$tf_table <- NULL
-         st_finite <- is.numeric(st) && length(st) == 1L && !is.na(st) &&
-            is.finite(st)
-         end_finite <- is.numeric(end) && length(end) == 1L &&
-            !is.na(end) && is.finite(end)
-         if (identical(tf_fun, default_tf) && st_finite && end_finite &&
-             end >= st) {
+         if (lookup_ok && identical(tf_fun, default_tf) && scalars_ok) {
             n_tab <- suppressWarnings(as.integer(max(end, st) + 1L))
             if (length(n_tab) == 1L && !is.na(n_tab) && n_tab >= 1L &&
                 n_tab <= 100000L) {
@@ -2605,48 +2710,33 @@ sicr_generate_annuity_payments <- function(annuities,
                }
             }
          }
+         cache$scalars_ok <- scalars_ok
+         cache$valid_default <- identical(tf_fun, default_tf) &&
+            scalars_ok && lookup_ok
       }
-      slow <- FALSE
+      slow <- !isTRUE(cache$lookup_ok)
       if (length(dv) == 0L) {
          slow <- TRUE
-      } else if (anyNA(dv) || anyNA(classes_vector_before)) {
-         slow <- TRUE
-      } else if (min(dv) < 2L || min(classes_vector_before) < 0L ||
+      } else if (!is.numeric(dv) || !is.numeric(classes_vector_before) ||
+                 anyNA(dv) || anyNA(classes_vector_before) ||
+                 min(dv) < 2L || min(classes_vector_before) < 0L ||
                  max(classes_vector_before) > nres - 1L) {
          slow <- TRUE
+      } else {
+         werte <- c(dv, classes_vector_before)
+         if (any(werte != floor(werte))) slow <- TRUE
       }
       if (slow) {
-         di <- dv
-         ueber <- di > (st - 1L)
-         ueber_idx <- which(ueber)
-         if (length(ueber_idx)) di[ueber_idx] <- st
-         ok <- !is.na(di) & !is.na(classes_vector_before) &
-            di >= 2L & classes_vector_before >= 0L &
-            classes_vector_before <= nres - 1L
-         start_of_pool_in_matrix <- rep(NA_real_, length(dv))
-         sample_sizes <- rep(NA_real_, length(dv))
-         if (any(ok)) {
-            idx_ok <- (di[ok] - 2) + classes_vector_before[ok] *
-               (st - 1L) + 1
-            start_of_pool_in_matrix[ok] <- cache$start_lookup[idx_ok]
-            sample_sizes[ok] <- cache$size_lookup[idx_ok]
-         }
-         if (any(!ok)) {
-            start_of_pool_in_matrix[!ok] <- orig_gmi(
-               dev_year = dv[!ok],
-               reserve_class = classes_vector_before[!ok],
-               start_of_tail = st,
-               number_of_reserve_classes = nres,
-               lengths_vector = lengths_vector, output = "start"
-            )
-            sample_sizes[!ok] <- orig_gmi(
-               dev_year = dv[!ok],
-               reserve_class = classes_vector_before[!ok],
-               start_of_tail = st,
-               number_of_reserve_classes = nres,
-               lengths_vector = lengths_vector, output = "sample_size"
-            )
-         }
+         start_of_pool_in_matrix <- orig_gmi(
+            dev_year = dv, reserve_class = classes_vector_before,
+            start_of_tail = st, number_of_reserve_classes = nres,
+            lengths_vector = lengths_vector, output = "start"
+         )
+         sample_sizes <- orig_gmi(
+            dev_year = dv, reserve_class = classes_vector_before,
+            start_of_tail = st, number_of_reserve_classes = nres,
+            lengths_vector = lengths_vector, output = "sample_size"
+         )
       } else {
          di <- dv
          ueber <- di > (st - 1L)
@@ -2656,11 +2746,7 @@ sicr_generate_annuity_payments <- function(annuities,
          sample_sizes <- cache$size_lookup[idx]
       }
       random_row <- floor(runif(claims_count, 1, sample_sizes + 1))
-      valid_default <- identical(tf_fun, default_tf) &&
-         is.numeric(st) && length(st) == 1L && !is.na(st) &&
-         is.finite(st) && is.numeric(end) && length(end) == 1L &&
-         !is.na(end) && is.finite(end) && end >= st
-      if (slow || !valid_default) {
+      if (slow || !isTRUE(cache$valid_default)) {
          result <- matrix(0, nrow = claims_count, ncol = 8)
          active_claims <- which(dv <= end)
          result[active_claims, 1:7] <-
@@ -2676,7 +2762,7 @@ sicr_generate_annuity_payments <- function(annuities,
       if (length(active_claims)) {
          rows <- start_of_pool_in_matrix[active_claims] - 1 +
             random_row[active_claims]
-         selected <- pools_as_matrix[[2]][as.integer(rows), , drop = FALSE]
+         selected <- pools_as_matrix[[2]][rows, , drop = FALSE]
          ad <- dv[active_claims]
          if (!is.null(cache$tf_table) && all(ad == floor(ad))) {
             tf <- cache$tf_table[ad]
@@ -3088,7 +3174,9 @@ sicr_generate_annuity_payments <- function(annuities,
           identical(n,
                     "start_array[,1,1]<-large_claims_list$Exit_reserve_class") ||
           identical(n,
-                    "start_array[,1,2]<-large_claims_list$Dev_year_since_large")) {
+                    "start_array[,1,2]<-large_claims_list$Dev_year_since_large") ||
+          identical(n,
+                    "reinsurance_xl_array<-array(data=0,dim=c(claims_count,250))")) {
          next
       }
       aus[[length(aus) + 1L]] <- e
@@ -3114,7 +3202,188 @@ sicr_generate_annuity_payments <- function(annuities,
             need_history = FALSE
          )
       }
+      .sicr_kern_year_cache <- new.env(parent = emptyenv())
    })))
+}
+
+.sicr_batch_year_loop_code <- function() {
+   # Issue #63, Schritt 12: die Jahresschleife der lokalen sicr_batch()-Kopie
+   # fuehrt die Lookup-Tabellen einmal je Realisation statt je Jahr und
+   # schreibt die Poolziehungen direkt in die 2D-Matrizen, ohne fuer jedes
+   # Jahr eine 8-Spalten-Ergebnismatrix zu allokieren und zu streuen.
+   # Ziehungsreihenfolge (ein floor(runif(claims_count, 1, sample_sizes + 1))
+   # je Jahr), aktive Zeilen, Uebergaenge, Tailfaktor und Uebergabefaktoren
+   # bleiben exakt wie in sample_next_year(); Randfaelle, NA/ungueltige Werte
+   # und eigene tail_factor-Hooks laufen ueber den vorhandenen
+   # sample_next_year()-Worker.
+   quote({
+      .sicr_kern_sny_prepare_frame(environment(), .sicr_kern_year_cache)
+      .sicr_kern_sny_lookup_start <- .sicr_kern_year_cache$start_lookup
+      .sicr_kern_sny_lookup_size <- .sicr_kern_year_cache$size_lookup
+      .sicr_kern_sny_tf_table <- .sicr_kern_year_cache$tf_table
+      .sicr_kern_sny_valid <- .sicr_kern_year_cache$valid_default
+      .sicr_kern_sny_scalars <- .sicr_kern_year_cache$scalars_ok
+      .sicr_kern_sny_lookup_ok <- .sicr_kern_year_cache$lookup_ok
+      .sicr_kern_sny_pool <- pools_as_matrix[[2L]]
+      .sicr_kern_sny_res_cur <- large_claims_list$Exit_reserve_class
+      .sicr_kern_sny_dev_cur <- large_claims_list$Dev_year_since_large
+      .sicr_kern_sny_next_res <- numeric(claims_count)
+      .sicr_kern_sny_pay <- numeric(claims_count)
+      for (year in seq(end_of_tail)) {
+         .sicr_kern_sny_dv <- .sicr_kern_sny_dev_cur + 1
+         .sicr_kern_sny_slow <- !isTRUE(.sicr_kern_sny_scalars) ||
+            !isTRUE(.sicr_kern_sny_lookup_ok) ||
+            !is.numeric(.sicr_kern_sny_dv) ||
+            !is.numeric(.sicr_kern_sny_res_cur) ||
+            length(.sicr_kern_sny_dv) == 0L ||
+            anyNA(.sicr_kern_sny_dv) || anyNA(.sicr_kern_sny_res_cur) ||
+            any(.sicr_kern_sny_dv != floor(.sicr_kern_sny_dv)) ||
+            any(.sicr_kern_sny_res_cur !=
+                   floor(.sicr_kern_sny_res_cur)) ||
+            min(.sicr_kern_sny_dv) < 2L ||
+            min(.sicr_kern_sny_res_cur) < 0L ||
+            max(.sicr_kern_sny_res_cur) >
+               number_of_reserve_classes - 1L
+         if (.sicr_kern_sny_slow) {
+            known_claims_one_year <- sample_next_year(
+               classes_vector_before = .sicr_kern_sny_res_cur,
+               dev_year_vector_before = .sicr_kern_sny_dev_cur)
+            known_claims_payment[, year] <- known_claims_one_year[, 1L]
+            known_claims_idx[, known_claims_tail_n * 0:4 + year] <-
+               known_claims_one_year[, 3:7, drop = FALSE]
+            if (detailed_export) {
+               known_claims_random[, year] <- known_claims_one_year[, 8L]
+               known_claims_dev[, year + 1] <-
+                  .sicr_kern_sny_dev_cur + 1
+               known_claims_reserve[, year + 1] <-
+                  known_claims_one_year[, 2]
+            }
+            known_claims_payment[, year] <-
+               known_claims_payment[, year] *
+                  known_claims_transition_factors[year]
+            .sicr_kern_sny_res_cur <- known_claims_one_year[, 2]
+            .sicr_kern_sny_dev_cur <- .sicr_kern_sny_dev_cur + 1
+         } else {
+            .sicr_kern_sny_di <- .sicr_kern_sny_dv
+            .sicr_kern_sny_ueber <-
+               .sicr_kern_sny_di > (start_of_tail - 1L)
+            if (any(.sicr_kern_sny_ueber)) {
+               .sicr_kern_sny_di[.sicr_kern_sny_ueber] <- start_of_tail
+            }
+            .sicr_kern_sny_idx <- (.sicr_kern_sny_di - 2) +
+               .sicr_kern_sny_res_cur * (start_of_tail - 1L) + 1
+            .sicr_kern_sny_start <-
+               .sicr_kern_sny_lookup_start[.sicr_kern_sny_idx]
+            .sicr_kern_sny_sizes <-
+               .sicr_kern_sny_lookup_size[.sicr_kern_sny_idx]
+            .sicr_kern_sny_rr <-
+               floor(runif(claims_count, 1, .sicr_kern_sny_sizes + 1))
+            .sicr_kern_sny_active <-
+               which(.sicr_kern_sny_dv <= end_of_tail)
+            .sicr_kern_sny_trans <- known_claims_transition_factors[year]
+            .sicr_kern_sny_next_res[] <- 0
+            if (isTRUE(.sicr_kern_sny_valid)) {
+               if (length(.sicr_kern_sny_active)) {
+                  .sicr_kern_sny_rows <-
+                     .sicr_kern_sny_start[.sicr_kern_sny_active] - 1 +
+                     .sicr_kern_sny_rr[.sicr_kern_sny_active]
+                  .sicr_kern_sny_sel <- .sicr_kern_sny_pool[
+                     .sicr_kern_sny_rows, , drop = FALSE]
+                  .sicr_kern_sny_ad <-
+                     .sicr_kern_sny_dv[.sicr_kern_sny_active]
+                  if (!is.null(.sicr_kern_sny_tf_table) &&
+                      all(.sicr_kern_sny_ad ==
+                             floor(.sicr_kern_sny_ad))) {
+                     .sicr_kern_sny_tf <-
+                        .sicr_kern_sny_tf_table[.sicr_kern_sny_ad]
+                  } else {
+                     .sicr_kern_sny_tf <- tail_factor(
+                        dev_year = .sicr_kern_sny_ad,
+                        start_of_tail = start_of_tail,
+                        end_of_tail = end_of_tail)
+                  }
+                  .sicr_kern_sny_vals <-
+                     .sicr_kern_sny_sel[, 1L] * .sicr_kern_sny_tf
+                  if (is.finite(.sicr_kern_sny_trans)) {
+                     known_claims_payment[
+                        .sicr_kern_sny_active, year] <-
+                        .sicr_kern_sny_vals * .sicr_kern_sny_trans
+                  } else {
+                     known_claims_payment[
+                        .sicr_kern_sny_active, year] <-
+                        .sicr_kern_sny_vals
+                     known_claims_payment[, year] <-
+                        known_claims_payment[, year] *
+                           .sicr_kern_sny_trans
+                  }
+                  .sicr_kern_sny_next_res[
+                     .sicr_kern_sny_active] <-
+                     .sicr_kern_sny_sel[, 2L]
+                  if (detailed_export) {
+                     known_claims_reserve[, year + 1L] <-
+                        .sicr_kern_sny_next_res
+                  }
+                  known_claims_idx[.sicr_kern_sny_active,
+                     known_claims_tail_n * 0:4 + year] <-
+                     .sicr_kern_sny_sel[, 3:7, drop = FALSE]
+                  if (detailed_export) {
+                     known_claims_random[.sicr_kern_sny_active, year] <-
+                        .sicr_kern_sny_rr[.sicr_kern_sny_active]
+                  }
+               } else {
+                  if (!is.finite(.sicr_kern_sny_trans)) {
+                     known_claims_payment[, year] <-
+                        known_claims_payment[, year] *
+                           .sicr_kern_sny_trans
+                  }
+                  if (detailed_export) {
+                     known_claims_reserve[, year + 1L] <-
+                        .sicr_kern_sny_next_res
+                  }
+               }
+            } else {
+               # Eigener tail_factor-Hook: wie im Paket wird der Faktor auf
+               # alle Zeilen (auch inaktive, dort 0 * tf) angewendet; die
+               # Ziehungsreihenfolge bleibt unveraendert.
+               .sicr_kern_sny_pay[] <- 0
+               if (length(.sicr_kern_sny_active)) {
+                  .sicr_kern_sny_rows <-
+                     .sicr_kern_sny_start[.sicr_kern_sny_active] - 1 +
+                     .sicr_kern_sny_rr[.sicr_kern_sny_active]
+                  .sicr_kern_sny_sel <- .sicr_kern_sny_pool[
+                     .sicr_kern_sny_rows, , drop = FALSE]
+                  .sicr_kern_sny_pay[.sicr_kern_sny_active] <-
+                     .sicr_kern_sny_sel[, 1L]
+                  .sicr_kern_sny_next_res[
+                     .sicr_kern_sny_active] <-
+                     .sicr_kern_sny_sel[, 2L]
+                  known_claims_idx[.sicr_kern_sny_active,
+                     known_claims_tail_n * 0:4 + year] <-
+                     .sicr_kern_sny_sel[, 3:7, drop = FALSE]
+                  if (detailed_export) {
+                     known_claims_random[.sicr_kern_sny_active, year] <-
+                        .sicr_kern_sny_rr[.sicr_kern_sny_active]
+                  }
+               }
+               .sicr_kern_sny_pay <- .sicr_kern_sny_pay * tail_factor(
+                  dev_year = .sicr_kern_sny_dv,
+                  start_of_tail = start_of_tail,
+                  end_of_tail = end_of_tail)
+               known_claims_payment[, year] <-
+                  .sicr_kern_sny_pay * .sicr_kern_sny_trans
+               if (detailed_export) {
+                  known_claims_reserve[, year + 1L] <-
+                     .sicr_kern_sny_next_res
+               }
+            }
+            if (detailed_export) {
+               known_claims_dev[, year + 1L] <- .sicr_kern_sny_dv
+            }
+            .sicr_kern_sny_res_cur <- .sicr_kern_sny_next_res
+            .sicr_kern_sny_dev_cur <- .sicr_kern_sny_dv
+         }
+      }
+   })
 }
 
 .sicr_batch_patch_suffix <- function(suffix) {
@@ -3173,6 +3442,14 @@ sicr_generate_annuity_payments <- function(annuities,
          return(res)
       }
       if (identical(op, as.name("for"))) {
+         if (identical(e[[2L]], as.name("year")) &&
+             identical(deparse(e[[3L]]), "seq(end_of_tail)") &&
+             grepl("known_claims_one_year<-sample_next_year(",
+                   norm(e), fixed = TRUE) &&
+             grepl("known_claims_realisation[,year,3:9]<-known_claims_one_year[,c(1,3:8)]",
+                   norm(e), fixed = TRUE)) {
+            return(.sicr_batch_year_loop_code())
+         }
          res <- e
          res[[4L]] <- besuche(e[[4L]])
          return(res)
@@ -3225,14 +3502,16 @@ sicr_generate_annuity_payments <- function(annuities,
                                              ncol = 250)
                known_claims_future <- matrix(0, nrow = claims_count,
                                              ncol = 250)
-               known_claims_reserve <- matrix(0, nrow = claims_count,
-                                              ncol = 250)
-               known_claims_reserve[, 1L] <-
-                  large_claims_list$Exit_reserve_class
-               known_claims_dev <- matrix(0, nrow = claims_count,
-                                          ncol = 250)
-               known_claims_dev[, 1L] <-
-                  large_claims_list$Dev_year_since_large
+               if (detailed_export) {
+                  known_claims_reserve <- matrix(0, nrow = claims_count,
+                                                 ncol = 250)
+                  known_claims_reserve[, 1L] <-
+                     large_claims_list$Exit_reserve_class
+                  known_claims_dev <- matrix(0, nrow = claims_count,
+                                             ncol = 250)
+                  known_claims_dev[, 1L] <-
+                     large_claims_list$Dev_year_since_large
+               }
                known_claims_idx <- matrix(0, nrow = claims_count,
                                           ncol = 5L * known_claims_tail_n)
                if (detailed_export) {
@@ -3383,6 +3662,38 @@ sicr_generate_annuity_payments <- function(annuities,
                      known_claims_idx_sum <- known_claims_idx_sum / n
                      known_claims_random_sum <- known_claims_random_sum / n
                   }
+               }
+            ))
+         }
+         if (identical(
+            n,
+            "reinsurance_xl_array<-reinsurance_xl_array+reinsurance_xl_realisation"
+         )) {
+            return(quote(reinsurance_xl_array <- reinsurance_xl_realisation))
+         }
+         if (identical(n, "ibnr_array<-ibnr_array+ibnr_realisation[[1]]")) {
+            return(quote(ibnr_array <- ibnr_realisation[[1]]))
+         }
+         if (identical(
+            n,
+            "ibnr_reinsurance_xl_array<-ibnr_reinsurance_xl_array+ibnr_realisation[[2]]"
+         )) {
+            return(quote(
+               ibnr_reinsurance_xl_array <- ibnr_realisation[[2]]
+            ))
+         }
+         if (identical(n, "reinsurance_xl_array<-reinsurance_xl_array/n") ||
+             identical(n, "ibnr_array<-ibnr_array/n") ||
+             identical(
+                n,
+                "ibnr_reinsurance_xl_array<-ibnr_reinsurance_xl_array/n")) {
+            return(quote(invisible(NULL)))
+         }
+         if (identical(n,
+                       "output[1:claims_count,,6]<-reinsurance_xl_array")) {
+            return(quote(
+               if (include_reinsurance) {
+                  output[1:claims_count, , 6] <- reinsurance_xl_array
                }
             ))
          }
@@ -3548,11 +3859,6 @@ sicr_generate_annuity_payments <- function(annuities,
       }
       known_claims_tail_n <- length(seq_len(end_of_tail))
       known_claims_transition_factors <- tail(indices$Transition_factor, 250)
-      reinsurance_xl_array <- array(data = 0, dim = c(claims_count, 250))
-      if (include_ibnr) {
-         ibnr_array <- ibnr_reinsurance_xl_array <-
-            array(data = 0, dim = c(ibnr_count, 250))
-      }
       gross_results <- c()
       reinsurance_results <- c()
       n <- 1L
