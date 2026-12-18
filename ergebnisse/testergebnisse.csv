@@ -86,6 +86,12 @@
 "tests/methode/test-Base-R-Prepare.R","Base-R prepare_data: attach_future_annuities Warnung und Rueckfaelle",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Base-R-Prepare.R","Base-R prepare_data: Einbindung in prepare_data, Szenario und Bootstrap",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Base-R-Prepare.R","Base-R prepare_data: Bootstrap-Fast-Pfad nutzt lokalen attach-Wrapper",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Batch-Cache.R","Batch-Cache: Standardbericht, Szenarien und Backtest bleiben bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Batch-Cache.R","Batch-Cache: Template-Schluessel nutzt Body und Formals, begrenzt und leert",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Batch-Cache.R","Batch-Cache: gleicher Body mit verschiedener Umgebung vermischt sich nicht",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Batch-Cache.R","Batch-Cache: Tail-Formen, annuity_tail, Formals und detailed_export bleiben exakt",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Batch-Cache.R","Batch-Cache: M5-Variantenreihe und Szenario-Pfad bleiben bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Batch-Cache.R","Batch-Cache: Fehler, Warnungen und ungueltige sim_fun werden nicht gecacht",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Batch.R","Batch: sicr_batch() entspricht sicr(n = 1) je Realisation auf minimal und full",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Batch.R","Batch: Standardlauf entspricht ungebatchter Referenz auf minimal und full",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Batch.R","Batch: M4-EB, M6-Zaehlschicht und E2E entsprechen ungebatchter Referenz",TRUE,FALSE,FALSE,FALSE

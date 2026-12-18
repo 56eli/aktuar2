@@ -32,7 +32,7 @@ und Grenzen.
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
 | Geschwindigkeitsmessung (Issue #55) | **Schritte 1–6 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard, vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife, profilgesteuerte Kernschleifen in der lokalen `sicr_batch()`-Kopie (`xl_cashflow()`, `sample_next_year()`/`get_matrix_info()`, `sample_ibnr()`) und Effizienzpfade `C-V02`/`D-V01` als Methoden-Layer-Nachbauten für `ibnr_transform2dataframe()`/`prepare_ibnr()`/`generate_annuity_payments()`; Nachher-Werte dokumentiert | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R`, `M4.R`, `M6.R` |
-| Geschwindigkeitsmessung (Issue #63) | **Schritte 1–8 umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`), optimierte Bootstrap-Vorbereitung (invariante Basis einmal, Replikat-Setup aus wiederverwendeten Claim-Blöcken, konservativer Fallback), gezielte `prepare_data()`/`generate_pools()`-Hotspots (`add_missing_years()` und `generate_pools()` über Integer-Schlüssel/vektorierte Masken mit Paket-Fallback), weiter geschärfte Kernschleifen (`xl_cashflow()`, `sample_next_year()`, `sample_ibnr()` mit Nichtnull-Indexzugriff, gecachtem Tailfaktor und direkter Faktortabelle ohne RNG-/Rechenreihenfolge-Änderung), Setup-Sharing über Szenario-/Backtest-Aufrufe (`generate_annuity_probabilities()` und `generate_history_per_claim()` lokal nachgebaut, Annuitätenzahlungs-/XL-Indizes-Memo über wirksame Felder, wiederverwendete Standard-`sicr_batch()`-Hülle), 2D-Matrizen statt 12-/15-Ebenen-Arrays in der lokalen `sicr_batch()`-Kopie (Metadaten nur bei `detailed_export`, geblockte Future-Renten-Indizes, linearer `sample_ibnr()`-Scan mit gecachter Leading-Maske), der größere XL-Umbau (`.xl_prepare_state()` einmal je `sicr_batch()`-Aufruf, getrennte `.xl_cashflow_internal()`-Pfade für `future`/`history`/`total` mit Trim der trailing-zero-Zukunftsspalten, exakten Dimnames inklusive NULL-Spaltennamen und einzeiligem `cum2inc()`-Zeilennamen, Referenz-/Paket-Fallback für Randfälle und eigene Hooks) sowie die vollständige Base-R-Neufassung der übrigen `prepare_data()`-Schritte (`reduce_data()`, `add_columns()`, `add_indexed_columns()`, `filter_large_claims()`, `add_classes()`, `attach_future_annuities()` mit radix-Sortierung, exakten Integer-Schlüsseln, Attribut-/Warnungs-/RNG-Erhalt und Paket-Fallback) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; der verbleibende hohe Punkt aus Issue #63 (Szenario-/Backtest-Kontextarchitektur) bleibt nächster Schritt | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R`, `M1b.R` |
+| Geschwindigkeitsmessung (Issue #63) | **Schritte 1–10 umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`), optimierte Bootstrap-Vorbereitung (invariante Basis einmal, Replikat-Setup aus wiederverwendeten Claim-Blöcken, konservativer Fallback), gezielte `prepare_data()`/`generate_pools()`-Hotspots (`add_missing_years()` und `generate_pools()` über Integer-Schlüssel/vektorierte Masken mit Paket-Fallback), weiter geschärfte Kernschleifen (`xl_cashflow()`, `sample_next_year()`, `sample_ibnr()` mit Nichtnull-Indexzugriff, gecachtem Tailfaktor und direkter Faktortabelle ohne RNG-/Rechenreihenfolge-Änderung), Setup-Sharing über Szenario-/Backtest-Aufrufe (`generate_annuity_probabilities()` und `generate_history_per_claim()` lokal nachgebaut, Annuitätenzahlungs-/XL-Indizes-Memo über wirksame Felder, wiederverwendete Standard-`sicr_batch()`-Hülle), 2D-Matrizen statt 12-/15-Ebenen-Arrays in der lokalen `sicr_batch()`-Kopie (Metadaten nur bei `detailed_export`, geblockte Future-Renten-Indizes, linearer `sample_ibnr()`-Scan mit gecachter Leading-Maske), der größere XL-Umbau (`.xl_prepare_state()` einmal je `sicr_batch()`-Aufruf, getrennte `.xl_cashflow_internal()`-Pfade für `future`/`history`/`total` mit Trim der trailing-zero-Zukunftsspalten, exakten Dimnames inklusive NULL-Spaltennamen und einzeiligem `cum2inc()`-Zeilennamen, Referenz-/Paket-Fallback für Randfälle und eigene Hooks) sowie die vollständige Base-R-Neufassung der übrigen `prepare_data()`-Schritte (`reduce_data()`, `add_columns()`, `add_indexed_columns()`, `filter_large_claims()`, `add_classes()`, `attach_future_annuities()` mit radix-Sortierung, exakten Integer-Schlüsseln, Attribut-/Warnungs-/RNG-Erhalt und Paket-Fallback), den leichten Paket-Helfern samt `pools2matrix()`-Restposten (lokale IBNR-/XL-Schnellpfade mit Paket-Fallback) und dem Template-Cache für eigene `sicr_batch()`-Hüllen (exakter Body-/Formals-Schlüssel, Limit 32, Statistik/Reset, frische Kern-Umgebung je Aufruf) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; der verbleibende hohe Punkt aus Issue #63 (Szenario-/Backtest-Kontextarchitektur) bleibt nächster Schritt | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R`, `M1b.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -617,8 +617,9 @@ Schritt-1-Basismessung. Zum Stand von Schritt 1 blieben die übrigen mittleren u
 aus Issue #63 nächste Schritte; die gezielten `prepare_data()`/`generate_pools()`-Hotspots
 folgten mit Schritt 3, die Kernschleife mit Schritt 4, Setup-Sharing mit Schritt 5, die
 2D-Matrizen/Ausgabeallokation mit Schritt 6, der XL-Umbau mit Schritt 7, die vollständige
-Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit Schritt 8 und die leichten
-Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9; offen bleibt die
+Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit Schritt 8, die leichten
+Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9 und der Body-/Formals-Template-Cache
+für eigene `sicr_batch()`-Hüllen mit Schritt 10; offen bleibt die
 Szenario-/Backtest-Kontext-Architektur (zusammen mit den weiteren Punkten der
 Roadmap-Ergänzung vom 2026-12-18).
 
@@ -732,8 +733,9 @@ Wiederholungen nach Aufwärmlauf): `add_missing_years()` 0,0405 → 0,0141 s je 
 Die Kernschleife folgte mit Schritt 4, Setup-Sharing über Szenario-/Backtest-Aufrufe mit
 Schritt 5, die 2D-Matrix-Ablösung der 12-/15-Ebenen-Arrays mit Schritt 6, der XL-Umbau mit
 Schritt 7, die vollständige Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit
-Schritt 8 und die leichten Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9; als
-nächster Schritt aus Issue #63 bleibt die Szenario-/Backtest-Kontext-Architektur offen.
+Schritt 8, die leichten Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9 und der
+Body-/Formals-Template-Cache für eigene `sicr_batch()`-Hüllen mit Schritt 10; als nächster
+Schritt aus Issue #63 bleibt die Szenario-/Backtest-Kontext-Architektur offen.
 
 ### Kernschleifen weiter schärfen (Issue #63, Schritt 4)
 
@@ -1204,6 +1206,69 @@ und laufzeitabhängig):
   sind in allen drei Paaren auf `minimal`/`full` bitgleich zu `origin/main` `0c59f28`
   (`serialize(..., version = 2L)`). Die versionierten CSVs
   `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die Schritt-1-Basismessung.
+
+### Gecachte `sicr_batch()`-Custom-Hüllen (Issue #63, Schritt 10)
+
+Der mittlere Punkt **`sicr_batch()`-Custom-Hüllen/Templates cachen** ist in
+`methode/Simulation.R` umgesetzt; `sicr` 1.1.1, paperkonforme Defaults, Methodenregeln,
+Seeds/RNG und Ergebnis-CSVs bleiben unverändert:
+
+- **Exakter Template-Cache:** `.sicr_batch_template()` speichert die von `.sicr_batch_build()`
+  gepatchte Hülle (Body und Formals) in `.sicr_batch_cache$templates` nach exaktem
+  `identical()` über `body(sim_fun)` und `formals(sim_fun)`; die Umgebung gehört bewusst nicht
+  zum Schlüssel. Standard-`sicr::sicr` nutzt weiterhin die zusätzlich gecachte
+  `standard_function`; eigene `sim_fun`/Hooks mit gleichem Body und gleichen Formals teilen
+  nur das unveränderliche Template.
+- **Getrennte Kern-Umgebung je Aufruf:** `.sicr_batch_function()` setzt für eigene `sim_fun`
+  weiterhin je Aufruf `environment(fun) <- .sicr_kern_env(environment(sim_fun))` auf ein
+  frisches Funktionsobjekt; unterschiedliche `tail_factor`-/`annuity_tail_factor`-Closures
+  oder Custom-Hooks mit identischem Body vermischen sich nicht. Eine Wiederverwendung der
+  `sim_fun`-Umgebung in `.m5_make_sicr()` war nicht nötig: `.m5_make_sicr()` kostete im
+  Profil nur rund 0,01–0,02 s, die Template-Erzeugung dagegen den Großteil.
+- **Begrenzung/Reset/Diagnose:** Höchstens 32 Einträge werden gehalten (ältester weicht);
+  `.sicr_batch_cache_stats()` liefert `hits`/`misses`/`entries`, `.sicr_batch_cache_reset()`
+  leert Templates, Zähler und `standard_function`. Fehler aus `.sicr_batch_build()` werden
+  nicht gespeichert (Template wird erst nach erfolgreichem Build eingetragen).
+- **Tests/Doku:** neue `tests/methode/test-Batch-Cache.R` (6 Blöcke, 77 Erwartungen im
+  Quelltext) mit `identical()`-Gleichheit für Standardbericht/Szenarien/Backtest auf
+  `minimal`/`full`, Cache-Schlüssel (Body/Formals), Begrenzung/Reset, getrennten
+  Tail-Umgebungen, `annuity_tail`, `detailed_export`, `n = 1`/`n > 1`, `.m5_variant_series()`,
+  `sicr_tail_scenario_run()`, Fehler-/Warnungsverhalten und Can-fail-Nachweis; `README.md`
+  (232 Blöcke/3156 Erwartungen, PR #73), `tests/methode/test-README.R`,
+  `ergebnisse/testergebnisse.csv`.
+
+**Messung vorher/nachher** (2026-12-18 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
+`origin/main` `e298028` gegen Branch; absolute Zeiten maschinen- und laufzeitabhängig):
+
+- **Standardlauf `Rprof()` (10-ms-Stichprobe, Aufwärmlauf, danach `.sicr_memo_reset()`)**:
+  `full` 11,266 s, `.sicr_batch_build()` 0,510 s (4,67 %; davon
+  `.sicr_batch_patch_suffix()` 0,500 s) und `.sicr_batch_function()` 0,530 s (4,86 %) →
+  Branch `full` 10,310 s, `.sicr_batch_build()` 0 s (0 Builds),
+  `.sicr_batch_function()` 0,010 s (0,10 %); `minimal` 3,966 s,
+  `.sicr_batch_build()` 0,400 s (10,90 %; Patch-Suffix 0,390 s) → Branch 3,304 s,
+  `.sicr_batch_build()` 0 s (0 Builds), `.sicr_batch_function()` 0,020 s (0,60 %).
+  Aufrufzahlen im gemessenen Standardlauf: `.m5_make_sicr()` 15, Custom-`sim_fun` 6,
+  Template-Aufrufe 6; auf `origin/main` 3 Builds (dieselbe gepatchte
+  `annuity_tail = "none"`-Hülle dreimal neu gebaut), im Branch 0 Builds/6 Treffer
+  (2 Einträge: Standard-Template und gepatchte Hülle). Im kalten Branch-Lauf (Cache-Reset
+  nach Aufwärmlauf) bleiben 2 Builds/Misses, 5 Treffer und 2 Einträge; der folgende warme
+  Lauf hat 6 Treffer, 0 Fehlschläge und weiterhin 2 Einträge.
+- **Standardlauf** (`sicr_benchmark_lauf()`, drei alternierende Paar-Runden mit je einem
+  Lauf): `minimal` Basis 3,619 s (4,020/3,613/3,619 s) → Branch 3,441 s
+  (3,441/3,234/3,550 s), Median −4,9 % (Paare −14,4 % / −10,5 % / −1,9 %, Paar-Median
+  −10,5 %). `full` in denselben drei Paaren Basis-Median 11,389 s
+  (11,389/11,668/10,822 s) → Branch 12,613 s (12,613/10,912/14,028 s), Median +10,7 %;
+  wegen des starken Hostrauschens (Last ~2,5 auf 2 Kernen) wurden drei weitere
+  alternierende Full-Paare ergänzt: über sechs Paare Basis-Median 11,001 s (Spanne
+  10,716–11,668 s) → Branch 11,251 s (Spanne 10,468–14,028 s), Median +2,3 %
+  (Paare +10,7 / −6,5 / +29,6 / +1,9 / +3,6 / −3,1 %, Paar-Median +2,7 %). Der per
+  `Rprof()` entfernte Build-Anteil (0,51 s von 11,27 s ≈ 4,5 %) liegt damit unter der
+  Hostschwankung; die Messung zeigt keine belastbare Full-Verbesserung über die
+  Gesamtzeit, der Gewinn ist über den Rprof-Anteil und die Aufrufzahlen belegt.
+- **Bitgleichheit:** Standardbericht (`ohne_zeiten`, `serialize(..., version = 2L)`) und
+  `.Random.seed` sind auf `minimal`/`full` bitgleich zu `origin/main` `e298028`. Die
+  versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die
+  Schritt-1-Basismessung.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
@@ -3071,6 +3136,21 @@ Poolblöcke, ungültige Pool-Listen), Warnungs-/Fehler-/Attribut-/Dimnames- und 
 den wirksamen `pools2matrix()`-Memo-Schlüssel ohne äußere Pool-Attribute sowie die
 Einbindung in `sicr_prepare_ibnr()`, `ibnr_count_model()`, die Memo-Wrapper und
 `.sicr_kern_env()`.
+`tests/methode/test-Batch-Cache.R` prüft den Body-/Formals-Template-Cache aus Issue #63,
+Schritt 10, in sechs Blöcken (77 Erwartungen im Quelltext): Standardbericht, Szenarien und
+Backtest auf `minimal`/`full` bitgleich (`ohne_zeiten`, `serialize(..., version = 2L)`,
+RNG-Zustand) zwischen kaltem und warmem Template-Cache, exakte Cache-Schlüssel über Body und
+Formals (inklusive `detailed_export`-Default), Hit-/Miss-/Eintragszähler, Begrenzung auf 32
+Einträge mit Verdrängung des ältesten und `Reset`, gleicher Body mit verschiedener
+`tail_factor`-/`annuity_tail_factor`-Umgebung und Custom-Hooks abwechselnd ohne
+Vermischung, Tail-Formen linear/power/exponential mit `annuity_tail` shared/none,
+Body-/Formals-Invalidierung, `detailed_export` TRUE/FALSE, `n = 1`/`n > 1`,
+`.m5_variant_series()` und `sicr_tail_scenario_run()`, Fehler-/Warnungsverhalten sowie
+Nicht-Cachen von fehlerhaften Templates oder Ausführungsfehlern. Die Can-fail-Mutanten
+(Scratch-Kopie) werden alle erkannt: Template-Cache deaktiviert → FAIL 10; Schlüssel ohne
+Body → FAIL 11; Schlüssel ohne Formals → FAIL 4; geteilte Custom-Umgebung → FAIL 19;
+Verdrängung des neuesten statt ältesten Eintrags → FAIL 1; Eintrag vor dem Fehler in
+`.sicr_batch_build()` gespeichert → FAIL 13.
 `tests/methode/test-Setup-Sharing.R` prüft das Setup-Sharing aus Issue #63:
 `expect_identical` der lokalen Nachbauten `sicr_generate_annuity_probabilities()` und
 `sicr_generate_history_per_claim()` gegen die Paketfunktionen auf `minimal`/`full` samt
