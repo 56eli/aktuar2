@@ -616,9 +616,11 @@ Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverände
 Schritt-1-Basismessung. Zum Stand von Schritt 1 blieben die übrigen mittleren und hohen Punkte
 aus Issue #63 nächste Schritte; die gezielten `prepare_data()`/`generate_pools()`-Hotspots
 folgten mit Schritt 3, die Kernschleife mit Schritt 4, Setup-Sharing mit Schritt 5, die
-2D-Matrizen/Ausgabeallokation mit Schritt 6, der XL-Umbau mit Schritt 7 und die vollständige
-Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit Schritt 8; offen bleibt nur die
-Szenario-/Backtest-Kontext-Architektur.
+2D-Matrizen/Ausgabeallokation mit Schritt 6, der XL-Umbau mit Schritt 7, die vollständige
+Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit Schritt 8 und die leichten
+Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9; offen bleibt die
+Szenario-/Backtest-Kontext-Architektur (zusammen mit den weiteren Punkten der
+Roadmap-Ergänzung vom 2026-12-18).
 
 ### Bootstrap-Vorbereitung (Issue #63, Schritt 2)
 
@@ -729,9 +731,9 @@ Wiederholungen nach Aufwärmlauf): `add_missing_years()` 0,0405 → 0,0141 s je 
 
 Die Kernschleife folgte mit Schritt 4, Setup-Sharing über Szenario-/Backtest-Aufrufe mit
 Schritt 5, die 2D-Matrix-Ablösung der 12-/15-Ebenen-Arrays mit Schritt 6, der XL-Umbau mit
-Schritt 7 und die vollständige Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit
-Schritt 8; als nächster Schritt aus Issue #63 bleibt die Szenario-/Backtest-Kontext-Architektur
-offen.
+Schritt 7, die vollständige Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit
+Schritt 8 und die leichten Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9; als
+nächster Schritt aus Issue #63 bleibt die Szenario-/Backtest-Kontext-Architektur offen.
 
 ### Kernschleifen weiter schärfen (Issue #63, Schritt 4)
 
@@ -1118,6 +1120,89 @@ Probe liefert gecachte Default-Reihenfolge statt Paket-Fallback → FAIL 1 (alle
   Backtest 7,206 → 6,897 s, Bootstrap 1,034 → 1,012 s; Prozess 0,286 → 0,357 s
   (Startrauschen). Standardbericht (`ohne_zeiten`) und `.Random.seed` sind auf
   `minimal`/`full` bitgleich zu `origin/main` `0ba74e9`. Die versionierten CSVs
+  `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die Schritt-1-Basismessung.
+
+### Leichte Paket-Helfer und `pools2matrix()`-Restposten (Issue #63, Schritt 9)
+
+Die leichten Paket-Helfer aus aktuar3 PR #7/#8 und der Setup-Restposten sind als lokale
+Base-R-Schnellpfade in `methode/Simulation.R` umgesetzt; `sicr` 1.1.1, Namespace,
+paperkonforme Defaults, Methodenregeln und Ergebnis-CSVs bleiben unverändert:
+
+- **IBNR-Helfer:** `sicr_get_additive_ibnr_model()`, `sicr_round_expected_ibnr_numbers()` und
+  `sicr_generate_ibnr_pools()` ersetzen die Paketfunktionen in `sicr_prepare_ibnr()` und in
+  M6 (`ibnr_count_model()`); `sicr_ibnr_transform2dataframe()` bleibt beim bestehenden
+  Base-R-Wrapper aus Schritt 5 und wurde um Guards für nicht-endliche/zu große Werte sowie
+  eine je Laufzeit gemessene Attributreihenfolge des Paketverbs ergänzt (R 4.6/vctrs 0.7.3
+  und vctrs 0.6.5: `names,row.names,class`, vctrs 0.7.4 auf R 4.3: `row.names,names,class`).
+  `sicr_generate_ibnr_pools()` baut die Liste wie das Paket schrittweise per `[[i]]` auf,
+  damit auch R 4.3/4.4 die gleiche Listenkapazität serialisiert. Bei NA/Inf,
+  nicht-ganzzahligen oder außerhalb des Entwicklungsjahres liegenden
+  Werten, ungewöhnlichen Jahren, fehlenden Spalten oder ungewöhnlichen Typen greifen die
+  Wrapper auf `sicr::get_additive_ibnr_model()`, `sicr::round_expected_ibnr_numbers()` bzw.
+  `sicr::generate_ibnr_pools()` zurück; die Rundungsreihenfolge (nur Nichtnull-Einträge je
+  Zeile, gleicher kumulierter Rest) und der `integer`-Typ von `Ibnr_numbers` bleiben exakt.
+- **Vektorisierte XL-Indizes:** `sicr_generate_xl_indices_per_claim()` bildet je
+  `Base_year` die `cumprod()`-Reihe einmal und gruppiert exakt gleiche
+  Typ/Base_year/Margin-Kombinationen über eine bitgenaue `%a`-Schlüsselung sowie eine
+  stabile Schlüssel-ID auch bei nicht zusammenhängenden Wiederholungen; die Prefix-Länge
+  wird gegen die Kalenderjahr-Position geprüft. Fehlende/doppelte Reinsurance-Zeilen,
+  Faktoren, unbekannte Margin-Typen, NA/Inf, nichtnumerische oder nicht abgedeckte
+  Kalenderjahre und doppelte Kalenderjahre fallen auf
+  `sicr::generate_xl_indices_per_claim()` zurück. Die Funktion wird in
+  `sicr_memo_generate_xl_indices_per_claim()` sowie in den M4-/M5-Direktaufrufen verwendet.
+- **`sicr_pools2matrix()` und Memo-Schlüssel:** `sicr_pools2matrix()` baut den Längenvektor
+  und die 7-spaltige Matrix in Base R aus den ersten sieben Spalten der Poolblöcke (ohne
+  `as.matrix()` je Block) und liefert wie das Paket `list(lengths_vector, sample_matrix,
+  pools[[3]])`; leere/ungültige Blöcke, fehlende Klassen, nichtnumerische/klassierte Spalten,
+  abweichende Blocklängen und zu große Matrizen fallen auf `sicr::pools2matrix()` zurück.
+  `sicr_memo_pools2matrix()` schlüsselt nur noch `pools[[1..3]]`: äußere Attribute wie
+  `threshold` oder `start_of_tail` liest `pools2matrix()` nicht und lösten im Standardlauf
+  einen unnötigen Cache-Miss aus. `pools2dataframe()` wird im Standardlauf nicht aufgerufen
+  und blieb daher unverändert beim Paket (die Cache-Miss-Analyse zeigt keine Aufrufe).
+- **Messung und Entscheidung:** siehe den Messabschnitt unten; der `pools2matrix()`-Restposten
+  wurde nach der aktuellen Messung umgesetzt, weil die 27 Fehlschläge auf `minimal` bzw. 25
+  auf `full` mit der Base-R-Konvertierung rund die Hälfte ihrer Zeit verlieren und der
+  korrigierte Schlüssel einen weiteren Fehlschlag vermeidet. `sicr` 1.1.1 bleibt unverändert.
+
+**Messung vorher/nachher** (2026-12-18 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
+`origin/main` `0c59f28` gegen Branch-Stand nach Fix-Runde 1; absolute Zeiten sind maschinen-
+und laufzeitabhängig):
+
+- **`pools2matrix()`-Memo und Cache-Misses** (Standardlauf `minimal`/`full`, jeweils mit
+  `Rprof()`): auf `origin/main` gab es `minimal` 36 Aufrufe (9 Treffer, 27 Fehlschläge) und
+  `full` 34 Aufrufe (9 Treffer, 25 Fehlschläge). Die Fehlschläge betrafen unterschiedliche
+  Poolzustände; genau ein zusätzlicher Fehlschlag entstand durch äußere Pool-Attribute
+  (`threshold`, `start_of_tail`), die `pools2matrix()` nicht liest. Nach dem wirksamen
+  Schlüssel `pools[[1..3]]` sinkt das auf `minimal` 36/10/26 und `full` 34/10/24. Alle
+  übrigen Misses sind echte unterschiedliche Poolzustände; `pools2dataframe()` wird im
+  Standardlauf nachweislich nicht aufgerufen. Die reine Base-R-Konvertierung war im
+  erneuerten Mikrobenchmark 11,23 → 2,68 ms (`minimal`) bzw. 25,26 → 7,49 ms (`full`) je
+  Aufruf; der Restposten wurde daher umgesetzt.
+- **Isolierte Helfer** (Mikrobenchmark, Mittel aus 100 Wiederholungen nach Aufwärmlauf,
+  R 4.6.2): `sicr_get_additive_ibnr_model()` 5,07 → 1,75 ms (`minimal`) /
+  9,13 → 0,59 ms (`full`); `sicr_round_expected_ibnr_numbers()` 1,28 → 0,25 ms /
+  1,88 → 0,84 ms; `sicr_generate_ibnr_pools()` 0,28 → 0,08 ms / 1,65 → 0,20 ms;
+  `sicr_generate_xl_indices_per_claim()` 2,58 → 0,82 ms / 8,17 → 3,45 ms;
+  `sicr_pools2matrix()` 11,23 → 2,68 ms / 25,26 → 7,49 ms. Jeweils `identical()` und
+  `serialize(..., version = 2L)` TRUE gegen die Paketfunktion.
+- **Standardlauf `Rprof()` (10-ms-Stichprobe)**: `minimal` 4,839 → 3,775 s,
+  `full` 18,582 → 22,886 s (der `full`-Lauf lag im Hostrauschen; die 10-ms-Stichprobe ist
+  bei den Sub-10-ms-Helfern unsicher). `pools2matrix()` sank `minimal` von 0,45 s (10,71 %)
+  auf 0,14 s (3,67 %; davon 0,06 s Base-R-Konvertierung) und `full` von 0,38 s (2,09 %) auf
+  0,33 s (1,78 %; davon 0,29 s Base-R-Konvertierung). Die übrigen Helfer lagen im Profil
+  im Bereich weniger 10-ms-Samples (z. B. `generate_xl_indices_per_claim` `full` 0,08 s /
+  0,44 % → 0,16 s / 0,86 %); isoliert oben klar schneller. Die Profilwerte überlappen sich
+  und sind nicht addierbar.
+- **Standardlauf** (`sicr_benchmark_lauf()`, drei alternierende Paar-Runden mit je einem
+  Lauf, `origin/main` `0c59f28` gegen Branch): `minimal` Basis 3,943 s
+  (3,799/3,943/4,734 s) → Branch 3,547 s (3,442/3,547/3,665 s), Median −10,0 %; alle drei
+  Paare waren schneller (−25,1 % / −3,5 % / −12,7 %, Paar-Median −12,7 %). `full` Basis
+  10,957 s (10,845/10,957/12,077 s) → Branch 11,142 s (10,976/11,142/12,231 s), Median
+  +1,7 % (Paare +1,3 % / +2,7 % / +0,2 %, Paar-Median +1,3 %; eine vorherige Dreierrunde
+  lag bei −0,6 %); der `full`-Gewinn ist nach dem hohen Anteil von Schritt 8 erwartungsgemäß
+  klein und liegt im Hostrauschen. Der Standardbericht (`ohne_zeiten`) und `.Random.seed`
+  sind in allen drei Paaren auf `minimal`/`full` bitgleich zu `origin/main` `0c59f28`
+  (`serialize(..., version = 2L)`). Die versionierten CSVs
   `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die Schritt-1-Basismessung.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
@@ -2971,6 +3056,21 @@ geänderte/leere Rentenpools, vorhandene `New_annuity_6`/`New_annuity_7`-Spalten
 tatsächlichen Paket-Proben und den Paket-Fallback bei fehlgeschlagener Probe sowie die
 Einbindung in `.sicr_prepare_data_clone()`, `sicr_scenario_build()` und den
 Bootstrap-Schnellpfad.
+`tests/methode/test-Leichte-Helfer.R` prüft die leichten Paket-Helfer aus Issue #63, Schritt 9,
+in sechs Blöcken (41 Erwartungen im Quelltext): `sicr_get_additive_ibnr_model()`,
+`sicr_round_expected_ibnr_numbers()`, `sicr_generate_ibnr_pools()`,
+`sicr_ibnr_transform2dataframe()`, vektorisierte `sicr_generate_xl_indices_per_claim()` und
+`sicr_pools2matrix()` per `expect_identical()` und bitgleicher
+`serialize(..., version = 2L)`-Ausgabe gegen die Paketfunktionen auf `minimal`/`full`,
+inklusive Randfälle (leere/ungültige/NA-/fraktionale/außerhalb liegende Eingaben,
+Integer-Exposure, negative/NA/Inf-/leere Rundungsmatrizen, doppelte/fehlende/alte
+Reinsurance-Zeilen, unbekannte Margin-Typen, nicht-aufeinanderfolgende/doppelte
+Kalenderjahre, nicht zusammenhängende Typ/Base_year/Margin-Schlüssel, Margins beiderseits
+einer `cumprod`-Schwelle mit kollidierendem `%.15g`-Format, classed/character/zero-row
+Poolblöcke, ungültige Pool-Listen), Warnungs-/Fehler-/Attribut-/Dimnames- und RNG-Erhalt,
+den wirksamen `pools2matrix()`-Memo-Schlüssel ohne äußere Pool-Attribute sowie die
+Einbindung in `sicr_prepare_ibnr()`, `ibnr_count_model()`, die Memo-Wrapper und
+`.sicr_kern_env()`.
 `tests/methode/test-Setup-Sharing.R` prüft das Setup-Sharing aus Issue #63:
 `expect_identical` der lokalen Nachbauten `sicr_generate_annuity_probabilities()` und
 `sicr_generate_history_per_claim()` gegen die Paketfunktionen auf `minimal`/`full` samt

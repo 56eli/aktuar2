@@ -344,7 +344,7 @@ ibnr_count_model <- function(large_claims_list,
    }
    exp_sorted <- .m6_exposure(exposure, first_orig_year, last_orig_year)
 
-   additive_model <- sicr::get_additive_ibnr_model(
+   additive_model <- sicr_get_additive_ibnr_model(
       large_claims_list = large_claims_list,
       first_orig_year = first_orig_year,
       last_orig_year = last_orig_year,
@@ -352,7 +352,7 @@ ibnr_count_model <- function(large_claims_list,
       years_for_ibnr_pools = years
    )
    expected <- sicr::get_expected_ibnr_numbers(additive_model, exp_sorted)
-   deterministic <- sicr::round_expected_ibnr_numbers(expected)
+   deterministic <- sicr_round_expected_ibnr_numbers(expected)
    over <- .m6_overdispersion(
       additive_model = additive_model,
       large_claims_list = large_claims_list,

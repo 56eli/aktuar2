@@ -1726,7 +1726,7 @@ eb_pool_shrinkage <- function(large_claims_list = NULL,
                          as.character(backtest_year:(backtest_year + 249L)))
       )
       future_actual[, 1L] <- actual_gross[, 1L]
-      xl_indices <- sicr::generate_xl_indices_per_claim(
+      xl_indices <- sicr_generate_xl_indices_per_claim(
          claims_list = case$large_claims_list,
          reinsurance = full_base$reinsurance,
          indices = case$indices,

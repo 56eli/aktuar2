@@ -933,7 +933,7 @@ if (!exists("distribution_coverage", mode = "function")) {
       )
       future_actual[, match(as.character(backtest_years),
                             colnames(future_actual))] <- actual_gross
-      xl_indices <- generate_xl_indices_per_claim(
+      xl_indices <- sicr_generate_xl_indices_per_claim(
          claims_list = case$large_claims_list,
          reinsurance = full_base$reinsurance,
          indices = case$indices,
