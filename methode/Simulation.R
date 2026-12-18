@@ -199,12 +199,17 @@ sicr_memo_reinsurance_ok <- function(reinsurance, indices,
 }
 
 sicr_memo_pools2matrix <- function(pools) {
+   # pools2matrix() liest nur pools[[1..3]]; aeussere Attribute wie
+   # threshold/start_of_tail aendern das Ergebnis nicht und gehoeren daher
+   # nicht in den Schluessel (im Standardlauf sonst ein falscher Cache-Miss).
+   key <- if (is.list(pools) && length(pools) >= 3L) {
+      list(pools[[1L]], pools[[2L]], pools[[3L]])
+   } else {
+      list(pools)
+   }
    .sicr_memo_get(
-      "pools2matrix", list(pools),
-      function() {
-         get("pools2matrix", envir = asNamespace("sicr"),
-             inherits = FALSE)(pools)
-      }
+      "pools2matrix", key,
+      function() sicr_pools2matrix(pools)
    )
 }
 
@@ -246,7 +251,7 @@ sicr_memo_generate_xl_indices_per_claim <- function(claims_list, reinsurance,
       list(claims_list, reinsurance, indices, first_orig_year,
            last_orig_year),
       function() {
-         sicr::generate_xl_indices_per_claim(
+         sicr_generate_xl_indices_per_claim(
             claims_list = claims_list, reinsurance = reinsurance,
             indices = indices, first_orig_year = first_orig_year,
             last_orig_year = last_orig_year
@@ -254,6 +259,83 @@ sicr_memo_generate_xl_indices_per_claim <- function(claims_list, reinsurance,
       },
       max_entries = 16L
    )
+}
+
+# Leichte Paket-Helfer (Issue #63, Schritt 9): pools2matrix() wird in Base R
+# nachgebaut, weil die Paketfunktion je Poolblock as.matrix() aufruft. Im
+# Standardlauf gab es trotz Memoisierung (PR #64) 36 Aufrufe / 27 Fehlschlaege
+# auf minimal bzw. 34 Aufrufe / 25 Fehlschlaege auf full; ein Fehlschlag kam
+# von aeusseren Pool-Attributen (threshold/start_of_tail), die die Funktion
+# nicht liest. Die Ausgabe (Laengenvektor, 7-spaltige Matrix mit identischer
+# Zeilen-/Spaltenbelegung, drittes Poolelement) ist bitgleich; ungewoehnliche
+# Eingaben (leere Bloecke, fehlende Klassen, nichtnumerische/klassierte erste
+# sieben Spalten, abweichende Laengen) fallen auf sicr::pools2matrix() zurueck.
+
+sicr_pools2matrix <- function(pools) {
+   fallback <- function() {
+      get("pools2matrix", envir = asNamespace("sicr"),
+          inherits = FALSE)(pools)
+   }
+   if (!is.list(pools) || length(pools) < 3L) return(fallback())
+   p1 <- pools[[1L]]
+   p2 <- pools[[2L]]
+   if (!is.list(p1) || !length(p1) || !is.list(p2) ||
+       length(p2) != length(p1)) {
+      return(fallback())
+   }
+   nrc <- length(p1)
+   L <- length(p1[[1L]])
+   if (L < 1L || any(lengths(p1) != L)) return(fallback())
+   n_slots <- nrc * L + nrc
+   lengths_vector <- numeric(n_slots)
+   blocks <- vector("list", n_slots)
+   slot <- 0L
+   for (r in seq_len(nrc)) {
+      cls <- p1[[r]]
+      if (!is.list(cls)) return(fallback())
+      for (j in seq_len(L)) {
+         df <- cls[[j]]
+         if (!is.data.frame(df) || ncol(df) < 7L ||
+             !identical(class(df), "data.frame")) {
+            return(fallback())
+         }
+         slot <- slot + 1L
+         lengths_vector[slot] <- NROW(df)
+         blocks[[slot]] <- unclass(df)[1:7]
+      }
+   }
+   for (r in seq_len(nrc)) {
+      df <- p2[[r]]
+      if (!is.data.frame(df) || ncol(df) < 7L ||
+          !identical(class(df), "data.frame")) {
+         return(fallback())
+      }
+      slot <- slot + 1L
+      lengths_vector[slot] <- NROW(df)
+      blocks[[slot]] <- unclass(df)[1:7]
+   }
+   if (any(lengths_vector < 1L)) return(fallback())
+   cols <- unlist(blocks, recursive = FALSE, use.names = FALSE)
+   plain_numeric <- function(x) {
+      (is.double(x) || is.integer(x) || is.logical(x)) &&
+         is.null(oldClass(x)) && is.null(dim(x))
+   }
+   if (!all(vapply(cols, plain_numeric, logical(1L)))) {
+      return(fallback())
+   }
+   max_len <- max(lengths_vector)
+   nr <- max_len * n_slots
+   if (!is.finite(nr) || nr > .Machine$integer.max) return(fallback())
+   sample_matrix <- matrix(0, nrow = as.integer(nr), ncol = 7L)
+   starts <- (seq_len(n_slots) - 1L) * max_len
+   for (i in seq_len(n_slots)) {
+      n <- lengths_vector[i]
+      vals <- unlist(blocks[[i]], use.names = FALSE)
+      dim(vals) <- c(n, 7L)
+      rows <- starts[i] + seq_len(n)
+      sample_matrix[rows, ] <- vals
+   }
+   list(lengths_vector, sample_matrix, pools[[3L]])
 }
 
 # Setup-Sharing (Issue #63, Schritt 5): generate_annuity_probabilities() und
@@ -1443,7 +1525,10 @@ sicr_ibnr_transform2dataframe <- function(expected_rounded_ibnr_numbers) {
        is.null(rownames(expected_rounded_ibnr_numbers)) ||
        is.null(colnames(expected_rounded_ibnr_numbers)) ||
        anyNA(expected_rounded_ibnr_numbers) ||
+       any(!is.finite(expected_rounded_ibnr_numbers)) ||
        any(expected_rounded_ibnr_numbers < 0) ||
+       any(expected_rounded_ibnr_numbers >
+           .Machine$integer.max) ||
        any(expected_rounded_ibnr_numbers !=
            floor(expected_rounded_ibnr_numbers))) {
       return(sicr::ibnr_transform2dataframe(expected_rounded_ibnr_numbers))
@@ -1476,6 +1561,285 @@ sicr_ibnr_transform2dataframe <- function(expected_rounded_ibnr_numbers) {
    grid
 }
 
+# Leichte IBNR-Helfer aus aktuar3 PR #7 (Issue #63, Schritt 9):
+# get_additive_ibnr_model(), round_expected_ibnr_numbers() und
+# generate_ibnr_pools() sind fuer regulaere Daten lokal nachgebaut und liefern
+# bitgleiche Ergebnisse inklusive Spalten-/Listentypen; bei NA/Inf,
+# nichtganzzahligen oder ausserhalb des Entwicklungsjahres liegenden Werten,
+# ungewoehnlichen Jahren oder fehlenden Spalten greifen die Wrapper auf die
+# unveraenderten Paketfunktionen zurueck. Die bestehende Rundungsreihenfolge
+# (nur Nichtnull-Eintraege je Zeile, gleicher kumulierter Rest) bleibt exakt.
+
+sicr_get_additive_ibnr_model <- function(large_claims_list,
+                                         first_orig_year,
+                                         last_orig_year,
+                                         exposure,
+                                         years_for_ibnr_pools) {
+   fallback <- function() {
+      sicr::get_additive_ibnr_model(
+         large_claims_list = large_claims_list,
+         first_orig_year = first_orig_year,
+         last_orig_year = last_orig_year,
+         exposure = exposure,
+         years_for_ibnr_pools = years_for_ibnr_pools
+      )
+   }
+   if (!is.data.frame(large_claims_list) || !is.data.frame(exposure) ||
+       !all(c("Large_since", "Dev_year_of_growing_large") %in%
+            names(large_claims_list)) ||
+       !all(c("Origin_year", "Exposure") %in% names(exposure)) ||
+       !is.numeric(exposure$Exposure) ||
+       !is.numeric(first_orig_year) || length(first_orig_year) != 1L ||
+       is.na(first_orig_year) || !is.finite(first_orig_year) ||
+       first_orig_year != floor(first_orig_year) ||
+       !is.numeric(last_orig_year) || length(last_orig_year) != 1L ||
+       is.na(last_orig_year) || !is.finite(last_orig_year) ||
+       last_orig_year != floor(last_orig_year) ||
+       last_orig_year < first_orig_year) {
+      return(fallback())
+   }
+   orig_years <- first_orig_year:last_orig_year
+   max_dev_year <- max(1, NROW(orig_years) - 1)
+   dev_years <- 1:max_dev_year
+   vexposure <- exposure$Exposure[match(orig_years, exposure$Origin_year)]
+   mask <- large_claims_list$Large_since %in% years_for_ibnr_pools
+   dev_values <- large_claims_list$Dev_year_of_growing_large[mask]
+   if (!is.numeric(dev_values) || anyNA(dev_values) ||
+       any(!is.finite(dev_values)) ||
+       any(dev_values != floor(dev_values)) ||
+       any(dev_values < 1 | dev_values > max_dev_year)) {
+      return(fallback())
+   }
+   ibnr_numbers <- tabulate(as.integer(dev_values), nbins = max_dev_year)
+   sum_of_exposures <- integer(max_dev_year)
+   sum_of_exposures[dev_years] <- unlist(lapply(dev_years, function(dev_year) {
+      sum(vexposure[(orig_years + dev_year - 1) %in% years_for_ibnr_pools])
+   }))
+   additive_factors <- ibnr_numbers / sum_of_exposures
+   data.frame(Dev_year = dev_years,
+              Ibnr_numbers = ibnr_numbers,
+              Sum_of_exposures = sum_of_exposures,
+              Factor = additive_factors)
+}
+
+sicr_round_expected_ibnr_numbers <- function(expected_ibnr_numbers) {
+   if (!is.matrix(expected_ibnr_numbers) ||
+       !is.numeric(expected_ibnr_numbers) ||
+       nrow(expected_ibnr_numbers) < 1L ||
+       ncol(expected_ibnr_numbers) < 1L ||
+       anyNA(expected_ibnr_numbers) ||
+       any(!is.finite(expected_ibnr_numbers))) {
+      return(sicr::round_expected_ibnr_numbers(expected_ibnr_numbers))
+   }
+   rounded_expected_ibnr_numbers <- expected_ibnr_numbers
+   for (i in seq_len(nrow(rounded_expected_ibnr_numbers))) {
+      row_values <- expected_ibnr_numbers[i, ]
+      remainders <- 0
+      for (j in which(row_values != 0)) {
+         total <- row_values[j] + remainders
+         rounded_value <- round(total, 0)
+         rounded_expected_ibnr_numbers[i, j] <- rounded_value
+         remainders <- total - rounded_value
+      }
+   }
+   rounded_expected_ibnr_numbers
+}
+
+sicr_generate_ibnr_pools <- function(large_claims_list,
+                                     first_orig_year,
+                                     last_orig_year,
+                                     years_for_ibnr_pools) {
+   fallback <- function() {
+      sicr::generate_ibnr_pools(
+         large_claims_list = large_claims_list,
+         first_orig_year = first_orig_year,
+         last_orig_year = last_orig_year,
+         years_for_ibnr_pools = years_for_ibnr_pools
+      )
+   }
+   if (!is.data.frame(large_claims_list) ||
+       !all(c("Large_since", "Dev_year_of_growing_large") %in%
+            names(large_claims_list)) ||
+       !is.numeric(first_orig_year) || length(first_orig_year) != 1L ||
+       is.na(first_orig_year) || !is.finite(first_orig_year) ||
+       first_orig_year != floor(first_orig_year) ||
+       !is.numeric(last_orig_year) || length(last_orig_year) != 1L ||
+       is.na(last_orig_year) || !is.finite(last_orig_year) ||
+       last_orig_year != floor(last_orig_year)) {
+      return(fallback())
+   }
+   if (last_orig_year <= first_orig_year) return(list())
+   number_of_dev_years <- last_orig_year - first_orig_year
+   dev_values <- large_claims_list$Dev_year_of_growing_large
+   if (!is.numeric(dev_values)) return(fallback())
+   target_levels <- seq_len(number_of_dev_years) + 1L
+   selected <- which(
+      large_claims_list$Large_since %in% years_for_ibnr_pools &
+         dev_values %in% target_levels
+   )
+   groups <- factor(dev_values[selected], levels = target_levels)
+   grouped_pools <- unname(split(selected, groups))
+   ibnr_pools <- vector("list", number_of_dev_years)
+   for (dev_year in seq_len(number_of_dev_years)) {
+      ibnr_pools[[dev_year]] <- grouped_pools[[dev_year]]
+   }
+   ibnr_pools
+}
+
+# Vektorisierte generate_xl_indices_per_claim() aus aktuar3 PR #8 (Issue #63,
+# Schritt 9): je Base_year/Indexklausel wird die cumprod-Reihe einmal gebildet
+# und je eindeutiger Kombination aus Typ/Base_year/Margin eine Zeile in die
+# Matrix geschrieben; Reihenfolge, Dimnames, NA-Faelle, Fehlermeldungen und
+# Warnungen entsprechen sicr 1.1.1. Bei doppelten/fehlenden Reinsurance-Zeilen,
+# Faktoren, ungewoehnlichen Typen, nichtnumerischen Indizes oder nicht
+# abgedeckten Jahren greift der Wrapper auf sicr::generate_xl_indices_per_claim()
+# als exakte Referenz zurueck.
+
+sicr_generate_xl_indices_per_claim <- function(claims_list,
+                                               reinsurance,
+                                               indices,
+                                               first_orig_year,
+                                               last_orig_year) {
+   orig_reinsurance <- reinsurance
+   fallback <- function() {
+      sicr::generate_xl_indices_per_claim(
+         claims_list = claims_list,
+         reinsurance = orig_reinsurance,
+         indices = indices,
+         first_orig_year = first_orig_year,
+         last_orig_year = last_orig_year
+      )
+   }
+   if (!is.data.frame(claims_list) || !is.data.frame(reinsurance) ||
+       !is.data.frame(indices) ||
+       !all(c("Origin_year", "Claim_id") %in% names(claims_list)) ||
+       !all(c("Origin_year", "Base_year", "Margin_type", "Margin") %in%
+            names(reinsurance)) ||
+       !all(c("Calendar_year", "Index_re") %in% names(indices)) ||
+       !is.numeric(first_orig_year) || length(first_orig_year) != 1L ||
+       is.na(first_orig_year) || !is.finite(first_orig_year) ||
+       first_orig_year != floor(first_orig_year) ||
+       !is.numeric(last_orig_year) || length(last_orig_year) != 1L ||
+       is.na(last_orig_year) || !is.finite(last_orig_year) ||
+       last_orig_year != floor(last_orig_year)) {
+      return(fallback())
+   }
+   number_of_rows <- last_orig_year - first_orig_year + 1
+   number_of_calendar_years <- NROW(indices)
+   if (number_of_rows < 1L || number_of_calendar_years < 1L) {
+      return(fallback())
+   }
+   if (!is.numeric(reinsurance$Origin_year) ||
+       anyNA(reinsurance$Origin_year)) {
+      return(fallback())
+   }
+   reinsurance <- reinsurance[reinsurance$Origin_year <= last_orig_year, ]
+   origin_years <- first_orig_year + seq_len(number_of_rows) - 1L
+   matched <- match(reinsurance$Origin_year, origin_years)
+   relevant <- which(!is.na(matched))
+   if (anyDuplicated(matched[relevant])) return(fallback())
+   row_matches <- match(origin_years, reinsurance$Origin_year)
+   if (anyNA(row_matches)) return(fallback())
+
+   base_year <- reinsurance$Base_year[row_matches]
+   margin_type_raw <- reinsurance$Margin_type[row_matches]
+   margin_raw <- reinsurance$Margin[row_matches]
+   if (!is.numeric(base_year) || anyNA(base_year) ||
+       any(!is.finite(base_year)) || any(base_year != floor(base_year)) ||
+       any(base_year < 0) ||
+       !is.character(margin_type_raw) || anyNA(margin_type_raw) ||
+       !is.numeric(margin_raw) || anyNA(margin_raw) ||
+       any(!is.finite(margin_raw))) {
+      return(fallback())
+   }
+   if (!all(margin_type_raw %in% c("FIC", "APK", "SIC", "none"))) {
+      return(fallback())
+   }
+   calendar_years <- indices$Calendar_year
+   index_re <- indices$Index_re
+   if (!is.numeric(calendar_years) || anyNA(calendar_years) ||
+       any(!is.finite(calendar_years)) ||
+       !is.numeric(index_re) || anyNA(index_re) ||
+       any(!is.finite(index_re))) {
+      return(fallback())
+   }
+
+   effective_type <- margin_type_raw
+   effective_margin <- margin_raw
+   fic_rows <- margin_type_raw == "FIC"
+   effective_type[fic_rows] <- "APK"
+   effective_margin[fic_rows] <- 0
+
+   flat <- base_year == 0 | effective_type == "none"
+   nonflat_rows <- which(!flat)
+   unique_years <- unique(base_year[nonflat_rows])
+   cum_indices_by_year <- vector("list", length(unique_years))
+   if (length(unique_years) > 0L) {
+      for (i in seq_along(unique_years)) {
+         current_year <- unique_years[i]
+         year_positions <- which(calendar_years == current_year)
+         if (length(year_positions) != 1L) return(fallback())
+         start_position <- year_positions[1L]
+         prefix_length <- current_year - calendar_years[1L]
+         if (!is.finite(prefix_length) || prefix_length < 0 ||
+             prefix_length != floor(prefix_length) ||
+             prefix_length != start_position - 1L) {
+            return(fallback())
+         }
+         cum_indices_by_year[[i]] <-
+            cumprod((1 + index_re)[start_position:NROW(indices)])
+      }
+   }
+
+   xl_indices_matrix <- matrix(1,
+                               nrow = number_of_rows,
+                               ncol = number_of_calendar_years)
+   if (length(nonflat_rows) > 0L) {
+      combo_key <- paste(
+         effective_type[nonflat_rows],
+         base_year[nonflat_rows],
+         sprintf("%a", effective_margin[nonflat_rows]),
+         sep = "\r"
+      )
+      is_new <- !duplicated(combo_key)
+      combo_starts <- which(is_new)
+      combo_id <- cumsum(is_new)
+      for (k in seq_along(combo_starts)) {
+         probe_row <- nonflat_rows[combo_starts[k]]
+         current_year <- base_year[probe_row]
+         cum_indices <-
+            cum_indices_by_year[[match(current_year, unique_years)]]
+         margin <- effective_margin[probe_row]
+         prefix <- rep(1, current_year - calendar_years[1L])
+         if (effective_type[probe_row] == "APK") {
+            pattern <- c(prefix,
+                         ifelse(cum_indices >= (1 + margin),
+                                cum_indices,
+                                1))
+         } else {
+            pattern <- c(prefix,
+                         ifelse(cum_indices >= (1 + margin),
+                                cum_indices / (1 + margin),
+                                1))
+         }
+         target_rows <- nonflat_rows[combo_id == k]
+         xl_indices_matrix[target_rows, ] <-
+            matrix(pattern,
+                   nrow = length(target_rows),
+                   ncol = number_of_calendar_years,
+                   byrow = TRUE)
+      }
+   }
+
+   rownames(xl_indices_matrix) <- first_orig_year:last_orig_year
+   colnames(xl_indices_matrix) <- indices$Calendar_year
+   xl_indices_per_claim <- xl_indices_matrix[c(as.character(claims_list$Origin_year)),
+                                             colnames(xl_indices_matrix) >= first_orig_year,
+                                             drop = FALSE]
+   rownames(xl_indices_per_claim) <- claims_list$Claim_id
+   xl_indices_per_claim
+}
+
 sicr_prepare_ibnr <- function(large_claims_list,
                               first_orig_year,
                               last_orig_year,
@@ -1495,14 +1859,14 @@ sicr_prepare_ibnr <- function(large_claims_list,
       list(large_claims_list, first_orig_year, last_orig_year, exposure,
            years_for_ibnr_pools),
       function() {
-         additive_model <- sicr::get_additive_ibnr_model(
+         additive_model <- sicr_get_additive_ibnr_model(
             large_claims_list, first_orig_year, last_orig_year, exposure,
             years_for_ibnr_pools
          )
          expected <- sicr::get_expected_ibnr_numbers(additive_model, exposure)
-         rounded <- sicr::round_expected_ibnr_numbers(expected)
+         rounded <- sicr_round_expected_ibnr_numbers(expected)
          df <- sicr_ibnr_transform2dataframe(rounded)
-         pools <- sicr::generate_ibnr_pools(
+         pools <- sicr_generate_ibnr_pools(
             large_claims_list, first_orig_year, last_orig_year,
             years_for_ibnr_pools
          )

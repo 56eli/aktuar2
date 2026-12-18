@@ -123,6 +123,12 @@
 "tests/methode/test-Kernschleifen.R","Kernschleifen: sample_next_year Fast-Pfad und Tailfaktor-Cache halten Overrides",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Kernschleifen.R","Kernschleifen: sample_ibnr Cache-Invalidierung und Faktortabelle bleiben bitgleich",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Kernschleifen.R","Kernschleifen: Future-Renten-Scan bleibt auf den Tail begrenzt und Export bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Leichte-Helfer.R","Leichte Helfer: IBNR-Funktionen entsprechen sicr auf minimal/full",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Leichte-Helfer.R","Leichte Helfer: IBNR-Randfaelle und Paket-Fallbacks bleiben bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Leichte-Helfer.R","Leichte Helfer: generate_xl_indices_per_claim entspricht sicr inklusive Randfaelle",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Leichte-Helfer.R","Leichte Helfer: pools2matrix bleibt bitgleich und Memo-Schluessel nutzt wirksame Elemente",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Leichte-Helfer.R","Leichte Helfer: Warnungen, Attribute, RNG und Eingaben bleiben erhalten",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Leichte-Helfer.R","Leichte Helfer: Einbindung in Memo, prepare_ibnr und M6 bleibt bitgleich",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: sicr_realisations() entspricht sicr(n = 1) je Realisation",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: risk_measures() berechnet Quantile, TVaR und Unterdeckung",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: sicr_risk_report() weist brutto, zediert und netto aus",TRUE,FALSE,FALSE,FALSE
