@@ -1630,9 +1630,11 @@ Attribute/Dimnames und versionierte Ergebnis-CSVs bleiben unverändert:
   Realisations-/Ausgabeteile ein und lädt nur die Bindings aus dem Kontext; jede Warnung
   oder jeder Fehler in einem Baustein verwirft den Kontexttreffer und läuft unverändert
   durch den bisherigen `sicr_batch()`-Pfad, damit Warnungs-/Fehlerreihenfolge und
-  `conditionCall` bitgleich bleiben. Eigene `sim_fun`-Hooks, `pools_list`,
-  `ibnr_prepared_list`, `progress`/`summary` und nicht unterstützte Hüllen umgehen den
-  Kontext; der Paket-Namespace bleibt unberührt.
+  `conditionCall` bitgleich bleiben. Eigene `sim_fun`-Hooks (auch mit geändertem Prefix
+  und leerer Umgebung), `pools_list`, `ibnr_prepared_list`, `progress`/`summary` und
+  nicht unterstützte Hüllen umgehen den Kontext; der Kontextpfad verlangt, dass die
+  Ausdrücke vor der Realisationsschleife exakt dem `sicr`-Prefix entsprechen. Der
+  Paket-Namespace bleibt unberührt.
 - **Strikte effektive Case-Cache-Schlüssel:** `.m2_case_effective_key()` übergibt die
   wirksamen Eingabelisten direkt an den Case-Cache; `.m2_identical_exact()` vergleicht sie
   bitweise/attributreihenfolgegenau wie die früheren `serialize(..., version = 2L)`-Bytes,
@@ -1644,22 +1646,24 @@ Attribute/Dimnames und versionierte Ergebnis-CSVs bleiben unverändert:
   zu laufen. Das Ergebnis ist inklusive `serialize(..., version = 2L)` bitgleich zur
   Paketfunktion; `sicr` 1.1.1 selbst bleibt unverändert.
 
-`tests/methode/test-Setup-Kontext.R` prüft in sechs Blöcken (86 Erwartungen im Quelltext,
-166 Laufprüfungen) die Bitgleichheit von `sicr_batch()` und aller Szenario-Hüllen mit/ohne
+`tests/methode/test-Setup-Kontext.R` prüft in sechs Blöcken (91 Erwartungen im Quelltext,
+171 Laufprüfungen) die Bitgleichheit von `sicr_batch()` und aller Szenario-Hüllen mit/ohne
 Kontext samt exaktem RNG-Zustand, die Komponenten-Wiederverwendung und gezielte Neuberechnung
 nur geänderter Felder (Tail-Form, Sterblichkeit), Randfälle ohne Rückversicherung/aktive/
 künftige/leere Annuitäten, Warnungs-/Fehler-`conditionCall`- und RNG-Parität mit
 Paket-Fallback ohne Warnungs-Cache, das Umgehen des Kontexts bei `pools_list` und eigenen
-Hooks, die exakte Gleichheit des schnellen nichtlinearen `sicr_generate_pools()`-Pfads zum
+Hooks einschließlich eines Hooks mit geändertem Prefix und leerer Umgebung, die exakte
+Gleichheit des schnellen nichtlinearen `sicr_generate_pools()`-Pfads zum
 Paketpfad (`power`/`exponential`, `minimal`/`full`) sowie die strikten effektiven
 Case-Key- und Kontext-Schlüssel (0/−0, Attributreihenfolge).
 
-**Can-fail:** 9 Mutanten in Scratch-Kopien werden alle erkannt (jeweils fehlschlagende
+**Can-fail:** 10 Mutanten in Scratch-Kopien werden alle erkannt (jeweils fehlschlagende
 Erwartungen): Deaktivieren des Kontextpfads in `sicr_batch()`, Sterblichkeit im
 Validierungs- und Annuitätenschlüssel, Pools im `pools_info`-Schlüssel, Large-Claims-Liste
 im `prepare_ibnr`-Schlüssel, Cachen einer warnenden Kontextkomponente, Ignorieren des
-übergebenen `tail_factor` im schnellen `generate_pools()`-Pfad sowie geschwächte strikte
-Vergleiche in Case-Cache und Kontext.
+übergebenen `tail_factor` im schnellen `generate_pools()`-Pfad, geschwächte strikte
+Vergleiche in Case-Cache und Kontext sowie Ignorieren des Prefix-Vergleichs für eigene
+Hooks.
 
 **Messung vorher/nachher** (2026-12-18 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64; `1279bfa`
 gegen Branch; getrennte R-Prozesse mit Aufwärmlauf und geleerten Memo-/Template-/Case-Key-

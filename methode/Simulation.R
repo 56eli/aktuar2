@@ -4332,6 +4332,22 @@ sicr_generate_annuity_payments <- function(annuities,
    list(ok = TRUE, bindings = bindings)
 }
 
+.sicr_context_sim_prefix <- function(sim_fun) {
+   b <- body(sim_fun)
+   if (!is.call(b) || !identical(b[[1L]], as.name("{"))) return(NULL)
+   exprs <- as.list(b)[-1L]
+   ist_realisationsschleife <- function(e) {
+      is.call(e) && identical(e[[1L]], as.name("for")) &&
+         identical(e[[2L]], as.name("realisation")) &&
+         identical(deparse(e[[3L]]), "seq(n)")
+   }
+   treffer <- vapply(exprs, ist_realisationsschleife, logical(1L))
+   if (sum(treffer) != 1L) return(NULL)
+   loop_idx <- which(treffer)
+   if (loop_idx <= 1L) return(list())
+   exprs[seq_len(loop_idx - 1L)]
+}
+
 .sicr_context_supported_sim <- function(sim_fun) {
    if (!is.function(sim_fun)) return(FALSE)
    if (identical(sim_fun, sicr::sicr)) return(TRUE)
@@ -4340,8 +4356,15 @@ sicr_generate_annuity_payments <- function(annuities,
    ns <- asNamespace("sicr")
    if (!identical(parent.env(env), ns)) return(FALSE)
    if (!identical(formals(sim_fun), formals(sicr::sicr))) return(FALSE)
-   all(ls(env, all.names = TRUE) %in%
-          c("tail_factor", "annuity_tail_factor"))
+   if (!all(ls(env, all.names = TRUE) %in%
+               c("tail_factor", "annuity_tail_factor"))) return(FALSE)
+   # Die Kontext-Huelle ersetzt den gesamten Prefix vor der Realisations-
+   # schleife durch die Kontext-Bindings; nur ein exakt zum Paket identischer
+   # Prefix darf diesen Weg nehmen. Eigene Hooks mit geaendertem Prefix laufen
+   # unveraendert ueber den bisherigen sicr_batch()-Pfad. Der M5-Patch aendert
+   # nur die Schleife selbst und bleibt im erhaltenen Suffix.
+   identical(.sicr_context_sim_prefix(sim_fun),
+             .sicr_context_sim_prefix(sicr::sicr))
 }
 
 .sicr_batch_build <- function(sim_fun) {

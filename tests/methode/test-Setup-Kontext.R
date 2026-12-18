@@ -326,6 +326,34 @@ test_that("Setup-Kontext: Grenzfaelle, Warnungen, Fehler und Fallbacks sind exak
    expect_gt(aufrufe$n, 0L)
    expect_equal(.sicr_setup_context_stats(ctx_hook)$total,
                 c(hits = 0L, misses = 0L))
+
+   # Eigener Hook mit geaendertem Prefix und leerer Umgebung muss den Kontext
+   # umgehen; sonst wuerde der Kontext-Prefix den Hook-Prefix ersetzen.
+   prefix_hook <- sicr::sicr
+   exprs <- as.list(body(prefix_hook))
+   idx <- which(vapply(exprs, function(e) {
+      is.call(e) && identical(e[[1L]], as.name("<-")) &&
+         identical(e[[2L]], as.name("include_reinsurance"))
+   }, logical(1L)))
+   expect_length(idx, 1L)
+   exprs[[idx]] <- quote(include_reinsurance <- FALSE)
+   body(prefix_hook) <- as.call(exprs)
+   environment(prefix_hook) <- new.env(parent = asNamespace("sicr"))
+   expect_false(.sicr_context_supported_sim(prefix_hook))
+   prefix_args <- batch_common_args(base)
+   prefix_args$seeds <- 11L
+   prefix_args$sim_fun <- prefix_hook
+   ref_prefix <- do.call(sicr_batch, prefix_args)
+   standard_args <- prefix_args
+   standard_args$sim_fun <- NULL
+   standard_result <- do.call(sicr_batch, standard_args)
+   expect_false(identical(ref_prefix, standard_result))
+   ctx_prefix <- .sicr_setup_context_new()
+   got_prefix <- do.call(sicr_batch,
+                         c(prefix_args, list(context = ctx_prefix)))
+   expect_identical(got_prefix, ref_prefix)
+   expect_equal(.sicr_setup_context_stats(ctx_prefix)$total,
+                c(hits = 0L, misses = 0L))
 })
 
 test_that("Setup-Kontext: Szenario-, Kalibrierungs- und Zeitreihen-Huellen sind bitgleich", {
