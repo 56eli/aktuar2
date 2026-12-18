@@ -133,10 +133,65 @@
    value
 }
 
+# Schneller exakter Pfad fuer sicr::claims_data_ok() bei regulaeren gueltigen
+# Eingaben: Struktur, Typen, Jahresbedingungen und Dubletten werden direkt
+# geprueft; jede Abweichung laeuft unveraendert durch die Paketfunktion, damit
+# Ausgaben, Warnungen und Rueckgaben auch bei ungueltigen Daten bitgleich
+# bleiben. Die Dublettenpruefung bildet das exakte Paar (Claim_id,
+# Calendar_year) ueber den ersten Auftretensindex der Claim_id und den
+# Kalenderjahr-Span als praezisen Double-Schluessel (nur bei <= 2^52).
+.sicr_claims_data_ok_fast <- function(claims_data, last_orig_year) {
+   fallback <- function() sicr::claims_data_ok(claims_data, last_orig_year)
+   if (is.null(claims_data) || !is.data.frame(claims_data) ||
+       !identical(class(claims_data), "data.frame")) return(fallback())
+   n <- NROW(claims_data)
+   if (n < 1L) return(fallback())
+   nm <- names(claims_data)
+   if (is.null(nm) || anyDuplicated(nm)) return(fallback())
+   erwartet <- c("Claim_id", "Origin_year", "Calendar_year",
+                 "Cl_payment_cal", "Cl_reserve", "An_payment_cal",
+                 "An_reserve")
+   if (!all(erwartet %in% nm)) return(fallback())
+   id <- claims_data$Claim_id
+   oy <- claims_data$Origin_year
+   cy <- claims_data$Calendar_year
+   if (!is.character(id) || anyNA(id)) return(fallback())
+   if (!is.numeric(oy) || anyNA(oy) || !all(is.finite(oy)) ||
+       any(oy != floor(oy)) ||
+       max(abs(oy)) > .Machine$integer.max) {
+      return(fallback())
+   }
+   if (!is.numeric(cy) || anyNA(cy) || !all(is.finite(cy)) ||
+       any(cy != floor(cy)) ||
+       max(abs(cy)) > .Machine$integer.max) {
+      return(fallback())
+   }
+   for (nm in c("Cl_payment_cal", "Cl_reserve", "An_payment_cal",
+                "An_reserve")) {
+      v <- claims_data[[nm]]
+      if (!is.numeric(v) || anyNA(v)) return(fallback())
+   }
+   if (!is.numeric(last_orig_year) || length(last_orig_year) != 1L ||
+       is.na(last_orig_year) || !is.finite(last_orig_year)) {
+      return(fallback())
+   }
+   if (any(oy > last_orig_year) || any(cy < oy) ||
+       any(cy > last_orig_year)) {
+      return(fallback())
+   }
+   cy_lo <- min(cy)
+   cy_span <- as.numeric(max(cy) - cy_lo) + 1
+   if (as.numeric(n) * cy_span > 2^52) return(fallback())
+   ids_code <- match(id, id)
+   key <- (ids_code - 1) * cy_span + (cy - cy_lo)
+   if (anyDuplicated(key)) return(fallback())
+   TRUE
+}
+
 sicr_memo_claims_data_ok <- function(claims_data, last_orig_year) {
    .sicr_memo_get(
       "claims_data_ok", list(claims_data, last_orig_year),
-      function() sicr::claims_data_ok(claims_data, last_orig_year),
+      function() .sicr_claims_data_ok_fast(claims_data, last_orig_year),
       only_true = TRUE
    )
 }
@@ -614,18 +669,22 @@ sicr_add_missing_years <- function(claims_data, last_orig_year) {
       return(sicr::add_missing_years(claims_data, last_orig_year))
    }
    last_int <- as.integer(last_orig_year)
-   ids <- unique(claims_data$Claim_id)
-   id_code <- match(claims_data$Claim_id, ids)
+   raw_ids <- claims_data$Claim_id
+   n_rows <- length(raw_ids)
+   # Erster Auftretensindex je Claim_id; dieselbe Gruppierung wie
+   # unique()/match(), aber ohne getrennten unique()-Durchlauf.
+   id_code <- match(raw_ids, raw_ids)
+   n_ids <- if (n_rows > 0L) max(id_code) else 0L
    origin <- claims_data$Origin_year
    min_origin <- min(origin)
    origin_span <- as.numeric(max(c(origin, last_int)) - min_origin) + 1
-   if (length(ids) * origin_span > 2^52) {
+   if (as.numeric(n_ids) * origin_span > 2^52) {
       return(sicr::add_missing_years(claims_data, last_orig_year))
    }
    # distinct (Claim_id, Origin_year) in Reihenfolge des ersten Auftretens
    pair_key <- (id_code - 1) * origin_span + (origin - min_origin)
    keep <- which(!duplicated(pair_key))
-   claim_ids <- ids[id_code[keep]]
+   claim_ids <- raw_ids[id_code[keep]]
    claim_origins <- origin[keep]
    lens <- as.integer(last_int - claim_origins + 1L)
    if (any(lens < 0L)) {
@@ -640,7 +699,7 @@ sicr_add_missing_years <- function(claims_data, last_orig_year) {
    year_span <- as.numeric(
       max(c(out_cal, right_cal, as.numeric(last_int))) - min_year
    ) + 1
-   if (length(ids) * year_span * year_span > 2^52) {
+   if (as.numeric(n_ids) * year_span * year_span > 2^52) {
       return(sicr::add_missing_years(claims_data, last_orig_year))
    }
    right_origin <- claims_data$Origin_year
@@ -654,22 +713,24 @@ sicr_add_missing_years <- function(claims_data, last_orig_year) {
                    (out_origin - min_year)) * year_span +
       (out_cal - min_year)
    idx <- match(left_key, right_key)
+   cl_payment <- claims_data$Cl_payment_cal[idx]
+   cl_payment[is.na(cl_payment)] <- 0
+   cl_reserve <- claims_data$Cl_reserve[idx]
+   cl_reserve[is.na(cl_reserve)] <- 0
+   an_payment <- claims_data$An_payment_cal[idx]
+   an_payment[is.na(an_payment)] <- 0
+   an_reserve <- claims_data$An_reserve[idx]
+   an_reserve[is.na(an_reserve)] <- 0
    out <- data.frame(
       Claim_id = claim_ids[rep_idx],
       Origin_year = out_origin,
       Calendar_year = out_cal,
-      Cl_payment_cal = claims_data$Cl_payment_cal[idx],
-      Cl_reserve = claims_data$Cl_reserve[idx],
-      An_payment_cal = claims_data$An_payment_cal[idx],
-      An_reserve = claims_data$An_reserve[idx],
+      Cl_payment_cal = cl_payment,
+      Cl_reserve = cl_reserve,
+      An_payment_cal = an_payment,
+      An_reserve = an_reserve,
       stringsAsFactors = FALSE
    )
-   for (nm in c("Cl_payment_cal", "Cl_reserve", "An_payment_cal",
-                "An_reserve")) {
-      v <- out[[nm]]
-      v[is.na(v)] <- 0
-      out[[nm]] <- v
-   }
    .sicr_prep_finish(
       out, verb = "add_missing_years",
       input_ord = .sicr_prep_core_order(claims_data)
@@ -1008,13 +1069,18 @@ sicr_generate_pools <- function(extended_claims_data, reserve_classes,
       return(out)
    }
    out <- x
-   transitions <- which(group[-1L] != group[-n])
-   if (length(transitions) + 1L == length(unique(group))) {
-      starts <- c(1L, transitions + 1L)
-      ends <- c(transitions, n)
-      for (k in seq_along(starts)) {
-         rows <- starts[k]:ends[k]
-         out[rows] <- cumsum(x[rows])
+   if (!is.unsorted(group)) {
+      # Nichtfallende Gruppenwerte sind zwangslaeufig zusammenhaengend.
+      transitions <- which(group[-1L] != group[-n])
+      if (length(transitions)) {
+         starts <- c(1L, transitions + 1L)
+         ends <- c(transitions, n)
+         for (k in seq_along(starts)) {
+            rows <- starts[k]:ends[k]
+            out[rows] <- cumsum(x[rows])
+         }
+      } else {
+         out[] <- cumsum(x)
       }
    } else {
       # Gruppen, die nach der Sortierung nicht zusammenhaengend sind (z. B.
@@ -1024,6 +1090,41 @@ sicr_generate_pools <- function(extended_claims_data, reserve_classes,
       }
    }
    out
+}
+
+.sicr_grouped_cumsum2 <- function(x, y, group) {
+   n <- length(x)
+   if (n == 0L) return(list(x, y))
+   if (n == 1L) {
+      outx <- x
+      outy <- y
+      outx[1L] <- cumsum(x[1L])
+      outy[1L] <- cumsum(y[1L])
+      return(list(outx, outy))
+   }
+   outx <- x
+   outy <- y
+   if (!is.unsorted(group)) {
+      transitions <- which(group[-1L] != group[-n])
+      if (length(transitions)) {
+         starts <- c(1L, transitions + 1L)
+         ends <- c(transitions, n)
+         for (k in seq_along(starts)) {
+            rows <- starts[k]:ends[k]
+            outx[rows] <- cumsum(x[rows])
+            outy[rows] <- cumsum(y[rows])
+         }
+      } else {
+         outx[] <- cumsum(x)
+         outy[] <- cumsum(y)
+      }
+   } else {
+      for (rows in split(seq_len(n), group)) {
+         outx[rows] <- cumsum(x[rows])
+         outy[rows] <- cumsum(y[rows])
+      }
+   }
+   list(outx, outy)
 }
 
 sicr_reduce_data <- function(claims_data, indices, threshold) {
@@ -1072,10 +1173,12 @@ sicr_reduce_data <- function(claims_data, indices, threshold) {
    if (n == 1L) {
       grp <- 1L
    } else {
-      grp <- cumsum(c(TRUE, ids[-1L] != ids[-n]))
+      same <- ids[-1L] == ids[-n]
+      grp <- cumsum(c(TRUE, !same))
+      starts <- c(1L, which(!same) + 1L)
       # Bei mehreren Origin_years je Claim_id sind gleiche Claim_ids in der
       # Sortierung nicht zusammenhaengend; dann exakt ueber Claim_id gruppieren.
-      if (length(unique(ids)) != grp[n]) {
+      if (anyDuplicated(ids[starts])) {
          grp <- match(ids, unique(ids))
       }
    }
@@ -1128,20 +1231,22 @@ sicr_add_columns <- function(extended_claims_data) {
    ord <- order(extended_claims_data$Origin_year,
                 extended_claims_data$Claim_id,
                 extended_claims_data$Calendar_year, method = "radix")
-   d <- extended_claims_data[ord, , drop = FALSE]
+   n0 <- NROW(extended_claims_data)
+   if (identical(ord, seq_len(n0))) {
+      d <- extended_claims_data
+   } else {
+      d <- extended_claims_data[ord, , drop = FALSE]
+   }
    n <- NROW(d)
    same_group <- c(FALSE,
                    d$Origin_year[-1L] == d$Origin_year[-n] &
                       d$Claim_id[-1L] == d$Claim_id[-n])
-   starts <- which(!same_group)
-   ends <- c(starts[-1L] - 1L, n)
-   cl_cum <- d$Cl_payment_cal
-   an_cum <- d$An_payment_cal
-   for (k in seq_along(starts)) {
-      rows <- starts[k]:ends[k]
-      cl_cum[rows] <- cumsum(d$Cl_payment_cal[rows])
-      an_cum[rows] <- cumsum(d$An_payment_cal[rows])
-   }
+   grp <- cumsum(c(TRUE, !same_group[-1L]))
+   # Kumulierte Zahlungen je (Origin_year, Claim_id) exakt in derselben
+   # Reihenfolge wie zuvor, aber ohne Data-Frame-Zugriff in der Schleife.
+   cums <- .sicr_grouped_cumsum2(d$Cl_payment_cal, d$An_payment_cal, grp)
+   cl_cum <- cums[[1L]]
+   an_cum <- cums[[2L]]
    d$Development_year <- d$Calendar_year - d$Origin_year + 1
    d$Payment_cal <- d$Cl_payment_cal + d$An_payment_cal
    d$Reserve <- d$Cl_reserve + d$An_reserve
@@ -1151,14 +1256,13 @@ sicr_add_columns <- function(extended_claims_data) {
    d$Cl_incurred <- cl_cum + d$Cl_reserve
    d$An_incurred <- an_cum + d$An_reserve
    d$Incurred <- d$Payment_cum + d$Reserve
-   lag_cl_reserve <- d$Cl_reserve[c(NA_integer_, seq_len(n - 1L))]
-   lag_an_reserve <- d$An_reserve[c(NA_integer_, seq_len(n - 1L))]
-   d$Entry_cl_reserve <- ifelse(
-      d$Calendar_year == d$Origin_year, 0, lag_cl_reserve
-   )
-   d$Entry_an_reserve <- ifelse(
-      d$Calendar_year == d$Origin_year, 0, lag_an_reserve
-   )
+   first_year <- which(d$Calendar_year == d$Origin_year)
+   entry_cl <- c(NA_real_, d$Cl_reserve[-n])
+   entry_cl[first_year] <- 0
+   entry_an <- c(NA_real_, d$An_reserve[-n])
+   entry_an[first_year] <- 0
+   d$Entry_cl_reserve <- entry_cl
+   d$Entry_an_reserve <- entry_an
    d$Entry_reserve <- d$Entry_cl_reserve + d$Entry_an_reserve
    .sicr_prep_finish(
       d, verb = "add_columns",
@@ -1209,41 +1313,63 @@ sicr_add_indexed_columns <- function(extended_claims_data, indices) {
    ord <- order(extended_claims_data$Origin_year,
                 extended_claims_data$Claim_id,
                 extended_claims_data$Calendar_year, method = "radix")
-   d <- extended_claims_data[ord, , drop = FALSE]
+   n0 <- NROW(extended_claims_data)
+   if (identical(ord, seq_len(n0))) {
+      d <- extended_claims_data
+   } else {
+      d <- extended_claims_data[ord, , drop = FALSE]
+   }
    n <- NROW(d)
    index_factors <- indices$Transition_factor[
       match(d$Calendar_year, indices$Calendar_year)
    ]
-   ind_cl_payment <- ifelse(
-      d$Cl_payment_cal == 0, 0, d$Cl_payment_cal / index_factors
-   )
-   ind_an_payment <- ifelse(
-      d$An_payment_cal == 0, 0, d$An_payment_cal / index_factors
-   )
-   ind_cl_reserve <- ifelse(
-      d$Cl_reserve == 0, 0, d$Cl_reserve / index_factors
-   )
-   ind_an_reserve <- ifelse(
-      d$An_reserve == 0, 0, d$An_reserve / index_factors
-   )
-   lag_ind_cl <- ind_cl_reserve[c(NA_integer_, seq_len(n - 1L))]
-   lag_ind_an <- ind_an_reserve[c(NA_integer_, seq_len(n - 1L))]
+   zero_ok <- all(is.finite(d$Cl_payment_cal)) &&
+      all(is.finite(d$An_payment_cal)) &&
+      all(is.finite(d$Cl_reserve)) &&
+      all(is.finite(d$An_reserve)) &&
+      all(is.finite(index_factors)) &&
+      all(index_factors != 0)
+   if (zero_ok) {
+      ind_cl_payment <- d$Cl_payment_cal / index_factors
+      ind_cl_payment[which(d$Cl_payment_cal == 0)] <- 0
+      ind_an_payment <- d$An_payment_cal / index_factors
+      ind_an_payment[which(d$An_payment_cal == 0)] <- 0
+      ind_cl_reserve <- d$Cl_reserve / index_factors
+      ind_cl_reserve[which(d$Cl_reserve == 0)] <- 0
+      ind_an_reserve <- d$An_reserve / index_factors
+      ind_an_reserve[which(d$An_reserve == 0)] <- 0
+   } else {
+      ind_cl_payment <- ifelse(
+         d$Cl_payment_cal == 0, 0, d$Cl_payment_cal / index_factors
+      )
+      ind_an_payment <- ifelse(
+         d$An_payment_cal == 0, 0, d$An_payment_cal / index_factors
+      )
+      ind_cl_reserve <- ifelse(
+         d$Cl_reserve == 0, 0, d$Cl_reserve / index_factors
+      )
+      ind_an_reserve <- ifelse(
+         d$An_reserve == 0, 0, d$An_reserve / index_factors
+      )
+   }
+   first_year <- which(d$Calendar_year == d$Origin_year)
+   entry_cl <- c(NA_real_, ind_cl_reserve[-n])
+   entry_cl[first_year] <- 0
+   entry_an <- c(NA_real_, ind_an_reserve[-n])
+   entry_an[first_year] <- 0
    d$Ind_cl_payment_cal <- ind_cl_payment
    d$Ind_an_payment_cal <- ind_an_payment
    d$Ind_payment_cal <- ind_cl_payment + ind_an_payment
    d$Ind_cl_reserve <- ind_cl_reserve
    d$Ind_an_reserve <- ind_an_reserve
-   d$Ind_entry_cl_reserve <- ifelse(
-      d$Calendar_year == d$Origin_year, 0, lag_ind_cl
-   )
-   d$Ind_entry_an_reserve <- ifelse(
-      d$Calendar_year == d$Origin_year, 0, lag_ind_an
-   )
+   d$Ind_entry_cl_reserve <- entry_cl
+   d$Ind_entry_an_reserve <- entry_an
    d$Ind_entry_reserve <- d$Ind_entry_cl_reserve + d$Ind_entry_an_reserve
    d$Ind_reserve <- ind_cl_reserve + ind_an_reserve
-   grp <- match(d$Claim_id, unique(d$Claim_id))
-   ind_cl_cum <- .sicr_grouped_cumsum(ind_cl_payment, grp)
-   ind_an_cum <- .sicr_grouped_cumsum(ind_an_payment, grp)
+   grp <- match(d$Claim_id, d$Claim_id)
+   cums <- .sicr_grouped_cumsum2(ind_cl_payment, ind_an_payment, grp)
+   ind_cl_cum <- cums[[1L]]
+   ind_an_cum <- cums[[2L]]
    d$Ind_cl_payment_cum <- ind_cl_cum
    d$Ind_an_payment_cum <- ind_an_cum
    d$Ind_payment_cum <- ind_cl_cum + ind_an_cum
@@ -1330,7 +1456,9 @@ sicr_filter_large_claims <- function(extended_claims_data, threshold,
    d$Dev_year_since_large <- d$Calendar_year - d$Large_since + 1
    ord <- order(d$Origin_year, d$Claim_id, d$Calendar_year,
                 method = "radix")
-   d <- d[ord, , drop = FALSE]
+   if (!identical(ord, seq_len(NROW(d)))) {
+      d <- d[ord, , drop = FALSE]
+   }
    extras <- .sicr_prep_preserve_extras(extended_claims_data)
    extras$threshold <- threshold
    .sicr_prep_finish(
