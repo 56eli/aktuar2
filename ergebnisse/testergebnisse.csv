@@ -228,6 +228,12 @@
 "tests/methode/test-Series.R","Series: Umgebungs-Hooks werden wie im Paket ignoriert",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Series.R","Series: JIT-Zustand und Package-Fallback werden exakt wiederhergestellt",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Series.R","Series: M3-/M8-Pfade erreichen den lokalen Wrapper",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Kontext.R","Setup-Kontext: sicr_batch() ist bitgleich und teilt alle Bausteine",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Kontext.R","Setup-Kontext: nur geaenderte Felder bauen Komponenten neu",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Kontext.R","Setup-Kontext: Grenzfaelle, Warnungen, Fehler und Fallbacks sind exakt",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Kontext.R","Setup-Kontext: Szenario-, Kalibrierungs- und Zeitreihen-Huellen sind bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Kontext.R","Setup-Kontext: nichtlineare Pool-Tails nutzen den schnellen Pfad exakt",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Setup-Kontext.R","Setup-Kontext: effektive Schluessel vergleichen strikt",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Setup-Sharing.R","Setup-Sharing: generate_annuity_probabilities entspricht Paket",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Setup-Sharing.R","Setup-Sharing: generate_history_per_claim entspricht Paket",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Setup-Sharing.R","Setup-Sharing: Memo teilt Annuitaeten- und XL-Setup ueber wirksame Felder",TRUE,FALSE,FALSE,FALSE

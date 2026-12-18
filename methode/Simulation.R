@@ -37,6 +37,10 @@
               inherits = FALSE)) {
       rm("standard_function", envir = .sicr_batch_cache)
    }
+   if (exists("standard_context_function", envir = .sicr_batch_cache,
+              inherits = FALSE)) {
+      rm("standard_context_function", envir = .sicr_batch_cache)
+   }
    if (exists("series_function", envir = .sicr_batch_cache,
               inherits = FALSE)) {
       rm("series_function", envir = .sicr_batch_cache)
@@ -741,11 +745,12 @@ sicr_generate_pools <- function(extended_claims_data, reserve_classes,
                                 years_for_pools, start_of_tail, end_of_tail,
                                 lower_outlier_limit = -Inf,
                                 upper_outlier_limit = Inf,
-                                pool_of_annuities) {
+                                pool_of_annuities, tail_factor = NULL) {
    cols_pre <- c("Ind_cl_payment_cal", "Exit_reserve_class",
                  paste0("New_annuity_", 1:5), "Ind_entry_cl_reserve")
    need <- c("Dev_year_since_large", "Entry_reserve_class",
              "Calendar_year", cols_pre)
+   custom_tail <- !is.null(tail_factor)
    fast <- is.data.frame(extended_claims_data) &&
       identical(class(extended_claims_data), "data.frame") &&
       all(need %in% names(extended_claims_data)) &&
@@ -765,9 +770,28 @@ sicr_generate_pools <- function(extended_claims_data, reserve_classes,
       !is.na(end_of_tail) && is.finite(end_of_tail) &&
       end_of_tail == floor(end_of_tail) &&
       start_of_tail >= 3 && end_of_tail >= start_of_tail &&
-      is.atomic(years_for_pools)
+      is.atomic(years_for_pools) &&
+      (!custom_tail || is.function(tail_factor))
    if (!fast) {
-      return(sicr::generate_pools(
+      if (!custom_tail) {
+         return(sicr::generate_pools(
+            extended_claims_data = extended_claims_data,
+            reserve_classes = reserve_classes,
+            years_for_pools = years_for_pools,
+            start_of_tail = start_of_tail,
+            end_of_tail = end_of_tail,
+            lower_outlier_limit = lower_outlier_limit,
+            upper_outlier_limit = upper_outlier_limit,
+            pool_of_annuities = pool_of_annuities
+         ))
+      }
+      # Wie im Paket loest generate_pools tail_factor aus seiner Umgebung auf;
+      # fuer nichtlineare Varianten bleibt der Paketpfad der exakte Rueckfall.
+      gp <- sicr::generate_pools
+      env <- new.env(parent = asNamespace("sicr"))
+      env$tail_factor <- tail_factor
+      environment(gp) <- env
+      return(gp(
          extended_claims_data = extended_claims_data,
          reserve_classes = reserve_classes,
          years_for_pools = years_for_pools,
@@ -838,8 +862,11 @@ sicr_generate_pools <- function(extended_claims_data, reserve_classes,
    # wie Pretail; die Dev-Spalte wird nur zur Faktorberechnung gefuehrt.
    tail_base <- year_ok &
       dev >= start_of_tail & dev <= end_of_tail
-   tail_fun <- get("tail_factor", envir = asNamespace("sicr"),
-                   inherits = FALSE)
+   tail_fun <- if (custom_tail) {
+      tail_factor
+   } else {
+      get("tail_factor", envir = asNamespace("sicr"), inherits = FALSE)
+   }
    empty_tail <- lapply(rc_vals, function(reserve_class) {
       cell <- structure(lapply(pre_vec, function(v) v[0]),
                         names = cols_pre, row.names = rn_empty,
@@ -3950,6 +3977,373 @@ sicr_generate_annuity_payments <- function(annuities,
    aus
 }
 
+# Gemeinsamer sicr()-Setup-Kontext (Issue #63, Schritt 15).
+#
+# Die Szenario-/Stichtags-/Backtest-Schleifen rufen sicr_batch() je Variante
+# mit denselben wirksamen Eingaben oder nur einzeln geaenderten Feldern auf.
+# Der Kontext haelt die deterministischen Setup-Bausteine des sicr()-Prefix
+# (Validierung, Pools-Matrix, IBNR, Annuitaeten, XL-Indizes/-Zustand,
+# wirksame Flags) je exaktem wirksamen Feld-Schluessel bereit. Ein Treffer
+# liefert die gespeicherten Bindings ohne erneute Validierungs-/Memo-Aufrufe;
+# geaenderte Felder bilden einen neuen Schluessel und bauen nur die
+# betroffenen Bausteine neu. Sobald ein Baustein warnt oder einen Fehler
+# wirft, laeuft der unveraenderte bisherige sicr_batch()-Pfad, damit
+# Warnungs-/Fehlerreihenfolge und conditionCall exakt gleich bleiben.
+.sicr_setup_context_limit <- 8L
+
+.sicr_setup_context_new <- function() {
+   ctx <- new.env(parent = emptyenv())
+   ctx$components <- list()
+   ctx$stats <- new.env(parent = emptyenv())
+   ctx$stats$hits <- 0L
+   ctx$stats$misses <- 0L
+   ctx$stats$by_component <- new.env(parent = emptyenv())
+   ctx
+}
+
+.sicr_setup_context_stats <- function(ctx) {
+   if (!is.environment(ctx) || !is.list(ctx$components) ||
+       !is.environment(ctx$stats)) {
+      stop("context muss aus .sicr_setup_context_new() stammen.",
+           call. = FALSE)
+   }
+   nms <- sort(ls(ctx$stats$by_component, all.names = TRUE))
+   by <- stats::setNames(lapply(nms, function(nm) {
+      st <- get(nm, envir = ctx$stats$by_component, inherits = FALSE)
+      entries <- ctx$components[[nm]]
+      c(hits = st$hits, misses = st$misses,
+        entries = if (is.null(entries)) 0L else length(entries))
+   }), nms)
+   list(total = c(hits = ctx$stats$hits, misses = ctx$stats$misses),
+        components = by)
+}
+
+.sicr_context_stat_add <- function(ctx, name, field) {
+   if (!exists(name, envir = ctx$stats$by_component, inherits = FALSE)) {
+      st <- new.env(parent = emptyenv())
+      st$hits <- 0L
+      st$misses <- 0L
+      assign(name, st, envir = ctx$stats$by_component)
+   }
+   st <- get(name, envir = ctx$stats$by_component, inherits = FALSE)
+   st[[field]] <- st[[field]] + 1L
+   invisible(NULL)
+}
+
+.sicr_context_component_get <- function(ctx, name, key, compute,
+                                        max_entries = .sicr_setup_context_limit) {
+   entries <- ctx$components[[name]]
+   if (!is.null(entries)) {
+      for (i in seq_along(entries)) {
+         if (identical(entries[[i]]$key, key, num.eq = FALSE,
+                       single.NA = FALSE, attrib.as.set = FALSE)) {
+            ctx$stats$hits <- ctx$stats$hits + 1L
+            .sicr_context_stat_add(ctx, name, "hits")
+            return(list(ok = TRUE, value = entries[[i]]$value))
+         }
+      }
+   }
+   ctx$stats$misses <- ctx$stats$misses + 1L
+   .sicr_context_stat_add(ctx, name, "misses")
+   warned <- FALSE
+   failed <- FALSE
+   value <- tryCatch(
+      withCallingHandlers(
+         compute(),
+         warning = function(w) {
+            warned <<- TRUE
+            invokeRestart("muffleWarning")
+         }
+      ),
+      error = function(e) {
+         failed <<- TRUE
+         NULL
+      }
+   )
+   if (failed || warned) return(list(ok = FALSE))
+   if (is.null(entries)) entries <- list()
+   if (length(entries) >= max_entries) entries <- entries[-1L]
+   entries[[length(entries) + 1L]] <- list(key = key, value = value)
+   ctx$components[[name]] <- entries
+   list(ok = TRUE, value = value)
+}
+
+.sicr_setup_context_plan <- function(ctx, args) {
+   if (!is.environment(ctx) || !is.list(ctx$components) ||
+       !is.environment(ctx$stats)) {
+      return(list(ok = FALSE))
+   }
+   hole <- function(nm) args[[nm]]
+   large_claims_list <- hole("large_claims_list")
+   first_orig_year <- hole("first_orig_year")
+   last_orig_year <- hole("last_orig_year")
+   pools <- hole("pools")
+   indices <- hole("indices")
+   history <- hole("history")
+   exposure <- hole("exposure")
+   years_for_ibnr_pools <- hole("years_for_ibnr_pools")
+   active_annuities <- hole("active_annuities")
+   age_shift <- hole("age_shift")
+   mortality <- hole("mortality")
+   reinsurance <- hole("reinsurance")
+   pool_of_annuities <- pools[[3L]]
+
+   include_active_annuities <- !any(is.null(active_annuities),
+                                    is.null(age_shift),
+                                    is.null(mortality))
+   include_future_annuities <- !any(is.null(pool_of_annuities),
+                                    is.null(age_shift),
+                                    is.null(mortality))
+   include_reinsurance <- !any(is.null(reinsurance), is.null(history))
+   pools_index_year <- attr(pools, "index_year")
+   pools_reserve_classes <- attr(pools, "reserve_classes")
+   lcl_index_year <- attr(large_claims_list, "index_year")
+   lcl_reserve_classes <- attr(large_claims_list, "reserve_classes")
+
+   val_key <- list(
+      active_annuities = active_annuities,
+      last_orig_year = last_orig_year,
+      pool_of_annuities = pool_of_annuities,
+      mortality = mortality,
+      age_shift = age_shift,
+      exposure = exposure,
+      first_orig_year = first_orig_year,
+      indices = indices,
+      reinsurance = reinsurance,
+      pools_attrs = list(pools_index_year, pools_reserve_classes),
+      lcl_attrs = list(lcl_index_year, lcl_reserve_classes)
+   )
+   val_res <- .sicr_context_component_get(
+      ctx, "validation", val_key,
+      function() {
+         if (!isTRUE(sicr_memo_active_annuities_ok(
+            active_annuities, last_orig_year))) {
+            stop("sicr_context_fallback")
+         }
+         if (!isTRUE(sicr_memo_pool_of_annuities_ok(pool_of_annuities))) {
+            stop("sicr_context_fallback")
+         }
+         if (!isTRUE(sicr_memo_mortality_ok(mortality))) {
+            stop("sicr_context_fallback")
+         }
+         if (!isTRUE(sicr_memo_age_shift_ok(age_shift))) {
+            stop("sicr_context_fallback")
+         }
+         if (!isTRUE(sicr_memo_exposure_ok(exposure, first_orig_year,
+                                           last_orig_year))) {
+            stop("sicr_context_fallback")
+         }
+         if (!isTRUE(sicr_memo_indices_ok(indices, first_orig_year,
+                                          last_orig_year))) {
+            stop("sicr_context_fallback")
+         }
+         if (!isTRUE(sicr_memo_reinsurance_ok(reinsurance, indices,
+                                              first_orig_year,
+                                              last_orig_year))) {
+            stop("sicr_context_fallback")
+         }
+         if (!all(pools_index_year == lcl_index_year,
+                  pools_reserve_classes == lcl_reserve_classes)) {
+            warning(paste0(
+               "One of the attributes index_year or reserve_classes ",
+               "doesn't match between pools and large_claims_list.\n",
+               "              Maybe the pools were generated with different ",
+               "parameters.\n",
+               "              This may lead to wrong results."
+            ))
+         }
+         list(ok = TRUE)
+      }
+   )
+   if (!isTRUE(val_res$ok)) return(list(ok = FALSE))
+
+   pools_res <- .sicr_context_component_get(
+      ctx, "pools_info", list(pools = pools),
+      function() {
+         list(
+            start_of_tail = attr(pools, "start_of_tail"),
+            end_of_tail = attr(pools, "end_of_tail"),
+            number_of_reserve_classes =
+               length(attr(pools, "reserve_classes")) + 1,
+            pools_as_matrix = sicr_memo_pools2matrix(pools)
+         )
+      },
+      max_entries = 1L
+   )
+   if (!isTRUE(pools_res$ok)) return(list(ok = FALSE))
+   pools_info <- pools_res$value
+
+   hist_res <- .sicr_context_component_get(
+      ctx, "history_matrix", list(history = history),
+      function() rbind(history)
+   )
+   if (!isTRUE(hist_res$ok)) return(list(ok = FALSE))
+   history_matrix <- hist_res$value
+   hist_dev_years_count <- NCOL(history)
+
+   ibnr_res <- .sicr_context_component_get(
+      ctx, "prepare_ibnr",
+      list(
+         large_claims_list = large_claims_list,
+         first_orig_year = first_orig_year,
+         last_orig_year = last_orig_year,
+         exposure = exposure,
+         years_for_ibnr_pools = years_for_ibnr_pools
+      ),
+      function() {
+         sicr_prepare_ibnr(
+            large_claims_list = large_claims_list,
+            first_orig_year = first_orig_year,
+            last_orig_year = last_orig_year,
+            exposure = exposure,
+            years_for_ibnr_pools = years_for_ibnr_pools
+         )
+      }
+   )
+   if (!isTRUE(ibnr_res$ok)) return(list(ok = FALSE))
+   ibnr <- ibnr_res$value
+   ibnr_list <- ibnr[[1L]]
+   ibnr_pools <- ibnr[[2L]]
+   include_ibnr <- NROW(ibnr_list) != 0L
+   ibnr_count <- if (include_ibnr) NROW(ibnr_list) else 0
+
+   ann_res <- .sicr_context_component_get(
+      ctx, "annuities",
+      list(
+         active_annuities = active_annuities,
+         pool_of_annuities = pool_of_annuities,
+         large_claims_list = large_claims_list,
+         last_orig_year = last_orig_year,
+         age_shift = age_shift,
+         mortality = mortality,
+         indices = indices
+      ),
+      function() {
+         active_sub <- active_annuities
+         active_payments <- NULL
+         active_probabilities <- NULL
+         inc_active <- include_active_annuities
+         if (inc_active) {
+            active_sub <- active_annuities[
+               active_annuities$Claim_id %in% large_claims_list$Claim_id,
+            ]
+            if (NROW(active_sub) == 0L) {
+               inc_active <- FALSE
+            } else {
+               active_payments <- sicr_memo_generate_annuity_payments(
+                  annuities = active_sub, last_orig_year = last_orig_year
+               )
+               active_probabilities <-
+                  sicr_memo_generate_annuity_probabilities(
+                     annuities = active_sub, mortality = mortality,
+                     age_shift = age_shift
+                  )
+            }
+         }
+         future_payments <- NULL
+         future_probabilities <- NULL
+         if (include_future_annuities) {
+            future_payments <- sicr_memo_generate_annuity_payments(
+               annuities = pool_of_annuities,
+               last_orig_year = last_orig_year,
+               indices = indices, future_annuities = TRUE
+            )
+            future_probabilities <- sicr_memo_generate_annuity_probabilities(
+               annuities = pool_of_annuities, mortality = mortality,
+               age_shift = age_shift
+            )
+         }
+         list(
+            include_active_annuities = inc_active,
+            active_annuities = active_sub,
+            active_annuities_payments = active_payments,
+            active_annuities_probabilities = active_probabilities,
+            future_annuities_payments = future_payments,
+            future_annuities_probabilities = future_probabilities
+         )
+      }
+   )
+   if (!isTRUE(ann_res$ok)) return(list(ok = FALSE))
+   ann <- ann_res$value
+
+   xl_res <- tryCatch(
+      .sicr_context_component_get(
+         ctx, "xl",
+         list(
+            large_claims_list = large_claims_list,
+            history = history_matrix,
+            indices = indices,
+            reinsurance = reinsurance,
+            first_orig_year = first_orig_year,
+            last_orig_year = last_orig_year
+         ),
+         function() {
+            if (!include_reinsurance) {
+               return(list(include_reinsurance = FALSE,
+                           xl_indices_per_claim = NULL,
+                           xl_state = NULL))
+            }
+            xl_indices <- sicr_memo_generate_xl_indices_per_claim(
+               claims_list = large_claims_list, reinsurance = reinsurance,
+               indices = indices, first_orig_year = first_orig_year,
+               last_orig_year = last_orig_year
+            )
+            state <- .xl_prepare_state(
+               history_matrix, large_claims_list, reinsurance, xl_indices,
+               need_history = FALSE
+            )
+            list(include_reinsurance = TRUE,
+                 xl_indices_per_claim = xl_indices,
+                 xl_state = state)
+         }
+      ),
+      error = function(e) list(ok = FALSE)
+   )
+   if (!isTRUE(xl_res$ok)) return(list(ok = FALSE))
+   xl <- xl_res$value
+
+   include_active_annuities <- isTRUE(ann$include_active_annuities)
+   include_future_annuities <- isTRUE(include_future_annuities)
+   bindings <- list(
+      claims_count = NROW(large_claims_list),
+      ibnr_count = ibnr_count,
+      hist_dev_years_count = hist_dev_years_count,
+      dev_years_count = hist_dev_years_count + 250,
+      history = history_matrix,
+      start_of_tail = pools_info$start_of_tail,
+      end_of_tail = pools_info$end_of_tail,
+      number_of_reserve_classes = pools_info$number_of_reserve_classes,
+      pools_as_matrix = pools_info$pools_as_matrix,
+      pool_of_annuities = pool_of_annuities,
+      ibnr_list = ibnr_list,
+      ibnr_pools = ibnr_pools,
+      include_active_annuities = include_active_annuities,
+      include_future_annuities = include_future_annuities,
+      include_ibnr = include_ibnr,
+      include_reinsurance = include_reinsurance,
+      active_annuities = ann$active_annuities,
+      active_annuities_payments = ann$active_annuities_payments,
+      active_annuities_probabilities = ann$active_annuities_probabilities,
+      future_annuities_payments = ann$future_annuities_payments,
+      future_annuities_probabilities = ann$future_annuities_probabilities,
+      xl_indices_per_claim = xl$xl_indices_per_claim,
+      .sicr_kern_xl_state = xl$xl_state
+   )
+   list(ok = TRUE, bindings = bindings)
+}
+
+.sicr_context_supported_sim <- function(sim_fun) {
+   if (!is.function(sim_fun)) return(FALSE)
+   if (identical(sim_fun, sicr::sicr)) return(TRUE)
+   env <- environment(sim_fun)
+   if (!is.environment(env)) return(FALSE)
+   ns <- asNamespace("sicr")
+   if (!identical(parent.env(env), ns)) return(FALSE)
+   if (!identical(formals(sim_fun), formals(sicr::sicr))) return(FALSE)
+   all(ls(env, all.names = TRUE) %in%
+          c("tail_factor", "annuity_tail_factor"))
+}
+
 .sicr_batch_build <- function(sim_fun) {
    if (!is.function(sim_fun)) {
       stop("sim_fun muss eine Funktion sein.", call. = FALSE)
@@ -4073,7 +4467,34 @@ sicr_generate_annuity_payments <- function(annuities,
                     ibnr_prepared_list = NULL))
    ))
    neuer_koerper <- .sicr_batch_patch_suffix(neuer_koerper)
-   list(formals = formale, body = neuer_koerper)
+   # Kontext-Huelle: derselbe gepatchte Realisations-/Ausgabeteil, aber das
+   # Setup kommt aus dem gemeinsamen Kontextobjekt statt aus dem Prefix.
+   ctx_prelude <- list(
+      quote(list2env(.sicr_ctx_bindings, envir = environment())),
+      quote(sample_next_year <-
+               .sicr_kern_make_sample_next_year(environment())),
+      quote(sample_ibnr <- .sicr_kern_make_sample_ibnr(environment())),
+      quote(.sicr_kern_year_cache <- new.env(parent = emptyenv()))
+   )
+   ctx_koerper <- as.call(c(
+      as.name("{"),
+      ctx_prelude,
+      list(
+         quote(.sicr_batch_progress <- isTRUE(progress)),
+         quote(progress <- FALSE),
+         quote(.sicr_batch_annuity_pool <- pool_of_annuities),
+         quote(.sicr_batch_outputs <- vector("list", length(seeds))),
+         schleife,
+         quote(.sicr_batch_outputs)
+      )
+   ))
+   ctx_koerper <- .sicr_batch_patch_suffix(ctx_koerper)
+   ctx_formale <- as.pairlist(c(
+      as.list(formale),
+      as.list(alist(.sicr_ctx_bindings = NULL))
+   ))
+   list(formals = formale, body = neuer_koerper,
+        context_formals = ctx_formale, context_body = ctx_koerper)
 }
 
 .sicr_batch_template <- function(sim_fun) {
@@ -4147,11 +4568,34 @@ sicr_generate_annuity_payments <- function(annuities,
    fun
 }
 
+.sicr_batch_context_function <- function(sim_fun) {
+   if (identical(sim_fun, sicr::sicr)) {
+      if (!exists("standard_context_function", envir = .sicr_batch_cache,
+                 inherits = FALSE)) {
+         tpl <- .sicr_batch_template(sim_fun)
+         fun <- sim_fun
+         formals(fun) <- tpl$context_formals
+         body(fun) <- tpl$context_body
+         environment(fun) <- .sicr_kern_env(environment(sim_fun))
+         assign("standard_context_function", fun, envir = .sicr_batch_cache)
+      }
+      return(get("standard_context_function", envir = .sicr_batch_cache,
+                 inherits = FALSE))
+   }
+   tpl <- .sicr_batch_template(sim_fun)
+   fun <- sim_fun
+   formals(fun) <- tpl$context_formals
+   body(fun) <- tpl$context_body
+   environment(fun) <- .sicr_kern_env(environment(sim_fun))
+   fun
+}
+
 sicr_batch <- function(seeds,
                        ...,
                        sim_fun = NULL,
                        pools_list = NULL,
-                       ibnr_prepared_list = NULL) {
+                       ibnr_prepared_list = NULL,
+                       context = NULL) {
    if (is.null(sim_fun)) sim_fun <- sicr::sicr
    if (!is.function(sim_fun)) {
       stop("sim_fun muss eine Funktion sein.", call. = FALSE)
@@ -4172,12 +4616,33 @@ sicr_batch <- function(seeds,
       stop("ibnr_prepared_list muss eine Liste mit einem Eintrag je Seed sein.",
            call. = FALSE)
    }
+   if (!is.null(context) && !is.environment(context)) {
+      stop("context muss NULL oder ein Setup-Kontext sein.", call. = FALSE)
+   }
    argumente <- list(...)
    argumente$n <- length(seeds)
    argumente$seed <- seeds[[1L]]
    argumente$seeds <- seeds
    argumente$pools_list <- pools_list
    argumente$ibnr_prepared_list <- ibnr_prepared_list
+   pflicht <- c("large_claims_list", "first_orig_year", "last_orig_year",
+                "pools", "indices", "history")
+   if (!is.null(context) && is.environment(context) &&
+       is.null(pools_list) && is.null(ibnr_prepared_list) &&
+       identical(argumente$summary, FALSE) &&
+       identical(argumente$progress, FALSE) &&
+       all(pflicht %in% names(argumente)) &&
+       .sicr_context_supported_sim(sim_fun)) {
+      plan <- tryCatch(
+         .sicr_setup_context_plan(context, argumente),
+         error = function(e) list(ok = FALSE)
+      )
+      if (isTRUE(plan$ok)) {
+         fun <- .sicr_batch_context_function(sim_fun)
+         argumente$.sicr_ctx_bindings <- plan$bindings
+         return(do.call(fun, argumente))
+      }
+   }
    fun <- .sicr_batch_function(sim_fun)
    do.call(fun, argumente)
 }

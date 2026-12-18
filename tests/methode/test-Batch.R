@@ -15,9 +15,11 @@ referenz_sicr_batch <- function(seeds,
                                 ...,
                                 sim_fun = NULL,
                                 pools_list = NULL,
-                                ibnr_prepared_list = NULL) {
+                                ibnr_prepared_list = NULL,
+                                context = NULL) {
    if (is.null(sim_fun)) sim_fun <- sicr::sicr
    argumente <- list(...)
+   argumente$context <- NULL
    out <- vector("list", length(seeds))
    for (i in seq_along(seeds)) {
       a <- argumente
