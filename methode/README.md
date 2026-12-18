@@ -1458,12 +1458,13 @@ Methodenregeln, Seeds/RNG/Attribute/Dimnames und Ergebnis-CSVs bleiben unveränd
 
 - **Backtest-Ansichten auf Ist-Jahre und ohne Detail-Export:** `.m5_variant_series()` nimmt
   ein optionales `years` entgegen; `sicr_tail_scenario_calibration()` übergibt die
-  `backtest_years`. Die Jahre werden vor der Simulation auf eindeutige, nicht-leere,
-  nicht-`NA`-Kalenderjahre geprüft; die Ebenen 5:7 der `sicr_batch()`-Ansichten werden direkt
-  auf die passenden Kalenderspalten (`col_keep`) zugeschnitten, statt je Ansicht alle
-  Kalenderjahre zu aggregieren. Nicht enthaltene Jahre fallen auf die volle Ansicht zurück.
-  `detailed_export = FALSE` vermeidet die von den Sichten 1:7 ungenutzten Reserve-/
-  Entwicklungs-/Zufallsmatrizen; ohne `years` bleibt das Ergebnis vollständig wie bisher.
+  `backtest_years`. Die Jahre werden vor der Simulation auf ganze, endliche, eindeutige
+  Kalenderjahre ohne `NA`/leere Werte geprüft; die Kalenderjahrdimension (2. Array-Dimension)
+  der Ansichten wird über `col_keep` direkt auf die passenden Kalenderspalten zugeschnitten,
+  statt je Ansicht alle Kalenderjahre zu aggregieren. Nicht enthaltene Jahre fallen auf die
+  volle Ansicht zurück. Die Sichten lesen nur Ebenen aus 1:5; `detailed_export = FALSE`
+  lässt die ungenutzten Metadatenebenen 8:15 weg (7 statt 15 Ebenen); ohne `years` bleibt das
+  Ergebnis vollständig wie bisher.
 - **`distribution_coverage()` ohne Zell-`data.frame`:** Die Gruppenspalten (`reserve_class`,
   `origin_year`, `dev_year`) entstehen direkt als Vektoren; die 0/1-Abdeckungsmatrix wird je
   Gruppe exakt mit `rowsum(cov_mat * 1, gid, reorder = TRUE) / counts` aggregiert statt mit
@@ -1480,23 +1481,26 @@ Methodenregeln, Seeds/RNG/Attribute/Dimnames und Ergebnis-CSVs bleiben unveränd
   (Tail ohne `Dev_year_since_large`) entsprechen dem Paket bitgleich.
 - **AST-basierte Batch-Hüllenmuster:** `.sicr_batch_function()` erkennt die bekannten Muster
   in `sicr`-/`.m5_make_sicr()`-Hüllen über direkte AST-Vergleiche und `ast_has_name()` statt
-  wiederholtem `deparse()`/`gsub()` (nur die Jahresschleifen-Erkennung nutzt noch einmal
-  `norm()`), mit unverändertem Ersetzungs- und Fallback-Verhalten.
+  wiederholtem `deparse()`/`gsub()` (für die Erkennung der Jahresschleife und des
+  `<-`-Zuweisungsmusters bleibt je ein `norm()`-Textvergleich), mit unverändertem
+  Ersetzungs- und Fallback-Verhalten.
 
 `tests/methode/test-Kontext-Architektur.R` prüft in vier Blöcken (28 Erwartungen im
-Quelltext, 119 Laufprüfungen): die auf `years` beschränkten Ansichten samt Werten, Dimnames,
+Quelltext, 129 Laufprüfungen): die auf `years` beschränkten Ansichten samt Werten, Dimnames,
 Attributen und `distribution_coverage()`-Gleichheit auf `minimal`/`full`, den Rückfall bei
 nicht enthaltenen Jahren und die Ablehnung ungültiger/doppelter Jahre; den tatsächlich
 übergebenen `detailed_export = FALSE`-Schalter; die Bitgleichheit des
 `sicr_generate_pools()`-Fast-Pfads samt Clamping, charakteristischen/expliziten Integer-
 Zeilennamen, kurzem Tail, echtem Paket-Fallback bei geerbtem Spaltenattribut (per
 `trace()` genau ein Paketaufruf) und regulärem Fast-Pfad ohne Paketaufruf; sowie die per AST
-erkannten Batch-Hüllenmuster für `shared`/`none`/`sicr::sicr`. Die sieben Can-fail-Mutanten
+erkannten Batch-Hüllenmuster für `shared`/`none`/`sicr::sicr`. Die acht Can-fail-Mutanten
 in Scratch-Kopien werden alle erkannt: vertauschter Abdeckungs-Spaltenindex (180
 fehlgeschlagene Erwartungen im M3-Referenzblock), umgangene Jahresbeschränkung (32),
 `detailed_export = TRUE` (1), vertauschte Clamping-Reihenfolge (6 plus 1 Abbruch),
-ignorierte Zeilennamen (2) sowie die deaktivierten AST-Muster für `future_annuities_indices`
-und `known_claims_realisation[, , 12]` (jeweils 3 fehlschlagende Blöcke).
+ignorierte Zeilennamen (2), entfernte numerische Jahresprüfung (`"abc"`, 2023.5, `TRUE`,
+`Inf`, `NaN`: 10 fehlgeschlagene Erwartungen) sowie die deaktivierten AST-Muster für
+`future_annuities_indices` und `known_claims_realisation[, , 12]` (jeweils 3 fehlschlagende
+Blöcke).
 
 **Messung vorher/nachher** (2026-12-18 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
 `origin/main` `cb2c5c1` gegen Branch; absolute Zeiten maschinen- und laufzeitabhängig;

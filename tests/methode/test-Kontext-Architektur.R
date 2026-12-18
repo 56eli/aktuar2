@@ -96,7 +96,8 @@ test_that("Kontext-Architektur: Variantenreihe beschraenkt Ansichten auf Ist-Jah
          views = views, progress = FALSE, years = 1800L
       )
       expect_identical(ser_fallback, ser, info = datensatz)
-      for (bad in list(integer(0), NA_integer_, c(2023L, 2023L), "")) {
+      for (bad in list(integer(0), NA_integer_, c(2023L, 2023L), "",
+                       "abc", 2023.5, TRUE, Inf, NaN)) {
          expect_error(
             .m5_variant_series(
                case, vb, tail_opts, "shared", n = 1L, seed = 12345L,

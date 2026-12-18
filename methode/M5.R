@@ -843,9 +843,13 @@ if (!exists("distribution_coverage", mode = "function")) {
    # Ergebnis unveraendert vollstaendig (interne Aufrufer/Tests).
    col_keep <- NULL
    if (!is.null(years)) {
+      if (!is.numeric(years) || length(years) < 1L || anyNA(years) ||
+          any(!is.finite(years)) || any(years != floor(years))) {
+         stop("years muss eindeutige gueltige Kalenderjahre enthalten.",
+              call. = FALSE)
+      }
       jahre <- as.character(years)
-      if (length(jahre) < 1L || anyNA(jahre) || any(!nzchar(jahre)) ||
-          anyDuplicated(jahre)) {
+      if (any(!nzchar(jahre)) || anyDuplicated(jahre)) {
          stop("years muss eindeutige gueltige Kalenderjahre enthalten.",
               call. = FALSE)
       }
@@ -867,8 +871,8 @@ if (!exists("distribution_coverage", mode = "function")) {
       sim_fun = lauf,
       progress = FALSE,
       summary = FALSE,
-      # Issue #63, Schritt 13: die Sichten nutzen nur die Ebenen 1:7;
-      # Reserve-/Entwicklungs-/Zufallsmetadaten waeren ungenutzt.
+      # Issue #63, Schritt 13: die Sichten nutzen nur Ebenen aus 1:5;
+      # detailed_export = FALSE laesst die ungenutzten Ebenen 8:15 weg.
       detailed_export = FALSE
    )
    if (!is.null(years) && length(sims)) {
