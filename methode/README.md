@@ -32,7 +32,7 @@ und Grenzen.
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
 | Geschwindigkeitsmessung (Issue #55) | **Schritte 1–6 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard, vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife, profilgesteuerte Kernschleifen in der lokalen `sicr_batch()`-Kopie (`xl_cashflow()`, `sample_next_year()`/`get_matrix_info()`, `sample_ibnr()`) und Effizienzpfade `C-V02`/`D-V01` als Methoden-Layer-Nachbauten für `ibnr_transform2dataframe()`/`prepare_ibnr()`/`generate_annuity_payments()`; Nachher-Werte dokumentiert | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R`, `M4.R`, `M6.R` |
-| Geschwindigkeitsmessung (Issue #63) | **Schritte 1–10 umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`), optimierte Bootstrap-Vorbereitung (invariante Basis einmal, Replikat-Setup aus wiederverwendeten Claim-Blöcken, konservativer Fallback), gezielte `prepare_data()`/`generate_pools()`-Hotspots (`add_missing_years()` und `generate_pools()` über Integer-Schlüssel/vektorierte Masken mit Paket-Fallback), weiter geschärfte Kernschleifen (`xl_cashflow()`, `sample_next_year()`, `sample_ibnr()` mit Nichtnull-Indexzugriff, gecachtem Tailfaktor und direkter Faktortabelle ohne RNG-/Rechenreihenfolge-Änderung), Setup-Sharing über Szenario-/Backtest-Aufrufe (`generate_annuity_probabilities()` und `generate_history_per_claim()` lokal nachgebaut, Annuitätenzahlungs-/XL-Indizes-Memo über wirksame Felder, wiederverwendete Standard-`sicr_batch()`-Hülle), 2D-Matrizen statt 12-/15-Ebenen-Arrays in der lokalen `sicr_batch()`-Kopie (Metadaten nur bei `detailed_export`, geblockte Future-Renten-Indizes, linearer `sample_ibnr()`-Scan mit gecachter Leading-Maske), der größere XL-Umbau (`.xl_prepare_state()` einmal je `sicr_batch()`-Aufruf, getrennte `.xl_cashflow_internal()`-Pfade für `future`/`history`/`total` mit Trim der trailing-zero-Zukunftsspalten, exakten Dimnames inklusive NULL-Spaltennamen und einzeiligem `cum2inc()`-Zeilennamen, Referenz-/Paket-Fallback für Randfälle und eigene Hooks) sowie die vollständige Base-R-Neufassung der übrigen `prepare_data()`-Schritte (`reduce_data()`, `add_columns()`, `add_indexed_columns()`, `filter_large_claims()`, `add_classes()`, `attach_future_annuities()` mit radix-Sortierung, exakten Integer-Schlüsseln, Attribut-/Warnungs-/RNG-Erhalt und Paket-Fallback), den leichten Paket-Helfern samt `pools2matrix()`-Restposten (lokale IBNR-/XL-Schnellpfade mit Paket-Fallback) und dem Template-Cache für eigene `sicr_batch()`-Hüllen (exakter Body-/Formals-Schlüssel, Limit 32, Statistik/Reset, frische Kern-Umgebung je Aufruf) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; der verbleibende hohe Punkt aus Issue #63 (Szenario-/Backtest-Kontextarchitektur) bleibt nächster Schritt | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R`, `M1b.R` |
+| Geschwindigkeitsmessung (Issue #63) | **Schritte 1–11 umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`), optimierte Bootstrap-Vorbereitung (invariante Basis einmal, Replikat-Setup aus wiederverwendeten Claim-Blöcken, konservativer Fallback), gezielte `prepare_data()`/`generate_pools()`-Hotspots (`add_missing_years()` und `generate_pools()` über Integer-Schlüssel/vektorierte Masken mit Paket-Fallback), weiter geschärfte Kernschleifen (`xl_cashflow()`, `sample_next_year()`, `sample_ibnr()` mit Nichtnull-Indexzugriff, gecachtem Tailfaktor und direkter Faktortabelle ohne RNG-/Rechenreihenfolge-Änderung), Setup-Sharing über Szenario-/Backtest-Aufrufe (`generate_annuity_probabilities()` und `generate_history_per_claim()` lokal nachgebaut, Annuitätenzahlungs-/XL-Indizes-Memo über wirksame Felder, wiederverwendete Standard-`sicr_batch()`-Hülle), 2D-Matrizen statt 12-/15-Ebenen-Arrays in der lokalen `sicr_batch()`-Kopie (Metadaten nur bei `detailed_export`, geblockte Future-Renten-Indizes, linearer `sample_ibnr()`-Scan mit gecachter Leading-Maske), der größere XL-Umbau (`.xl_prepare_state()` einmal je `sicr_batch()`-Aufruf, getrennte `.xl_cashflow_internal()`-Pfade für `future`/`history`/`total` mit Trim der trailing-zero-Zukunftsspalten, exakten Dimnames inklusive NULL-Spaltennamen und einzeiligem `cum2inc()`-Zeilennamen, Referenz-/Paket-Fallback für Randfälle und eigene Hooks) sowie die vollständige Base-R-Neufassung der übrigen `prepare_data()`-Schritte (`reduce_data()`, `add_columns()`, `add_indexed_columns()`, `filter_large_claims()`, `add_classes()`, `attach_future_annuities()` mit radix-Sortierung, exakten Integer-Schlüsseln, Attribut-/Warnungs-/RNG-Erhalt und Paket-Fallback), den leichten Paket-Helfern samt `pools2matrix()`-Restposten (lokale IBNR-/XL-Schnellpfade mit Paket-Fallback), dem Template-Cache für eigene `sicr_batch()`-Hüllen (exakter Body-/Formals-Schlüssel, Limit 32, Statistik/Reset, frische Kern-Umgebung je Aufruf) sowie dem lokalen `sicr_series()`-Wrapper mit Setup-Sharing über Realisationen (einmaliges `sicr()`-Setup, exakte Seeds `seed - 1 + i`, RNG-/Ausgabe-/Warnungs-/Fehler-/`conditionCall`-Parität, Paket-Fallback, JIT nur während des lokalen Laufs kurz aus und per `on.exit()` wiederhergestellt, Erreichbarkeit über `M3.R`/`Simulation.R` in den Skriptpfaden) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; der verbleibende hohe Punkt aus Issue #63 (Szenario-/Backtest-Kontextarchitektur) bleibt nächster Schritt | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R`, `M1b.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -618,8 +618,9 @@ aus Issue #63 nächste Schritte; die gezielten `prepare_data()`/`generate_pools(
 folgten mit Schritt 3, die Kernschleife mit Schritt 4, Setup-Sharing mit Schritt 5, die
 2D-Matrizen/Ausgabeallokation mit Schritt 6, der XL-Umbau mit Schritt 7, die vollständige
 Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit Schritt 8, die leichten
-Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9 und der Body-/Formals-Template-Cache
-für eigene `sicr_batch()`-Hüllen mit Schritt 10; offen bleibt die
+Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9, der Body-/Formals-Template-Cache
+für eigene `sicr_batch()`-Hüllen mit Schritt 10 und dem `sicr_series()`-Setup-Sharing in den
+Skriptpfaden mit Schritt 11; offen bleibt die
 Szenario-/Backtest-Kontext-Architektur (zusammen mit den weiteren Punkten der
 Roadmap-Ergänzung vom 2026-12-18).
 
@@ -733,9 +734,10 @@ Wiederholungen nach Aufwärmlauf): `add_missing_years()` 0,0405 → 0,0141 s je 
 Die Kernschleife folgte mit Schritt 4, Setup-Sharing über Szenario-/Backtest-Aufrufe mit
 Schritt 5, die 2D-Matrix-Ablösung der 12-/15-Ebenen-Arrays mit Schritt 6, der XL-Umbau mit
 Schritt 7, die vollständige Base-R-Neufassung der übrigen `prepare_data()`-Schritte mit
-Schritt 8, die leichten Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9 und der
-Body-/Formals-Template-Cache für eigene `sicr_batch()`-Hüllen mit Schritt 10; als nächster
-Schritt aus Issue #63 bleibt die Szenario-/Backtest-Kontext-Architektur offen.
+Schritt 8, die leichten Paket-Helfer samt `pools2matrix()`-Restposten mit Schritt 9, der
+Body-/Formals-Template-Cache für eigene `sicr_batch()`-Hüllen mit Schritt 10 und dem
+`sicr_series()`-Setup-Sharing in den Skriptpfaden mit Schritt 11; als nächster Schritt aus
+Issue #63 bleibt die Szenario-/Backtest-Kontext-Architektur offen.
 
 ### Kernschleifen weiter schärfen (Issue #63, Schritt 4)
 
@@ -1269,6 +1271,89 @@ Seeds/RNG und Ergebnis-CSVs bleiben unverändert:
   `.Random.seed` sind auf `minimal`/`full` bitgleich zu `origin/main` `e298028`. Die
   versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die
   Schritt-1-Basismessung.
+
+### Setup-Sharing für `sicr_series()` in den Skriptpfaden (Issue #63, Schritt 11)
+
+Der mittlere Punkt **`sicr_series()`-Setup-Sharing für Skriptpfade** ist in
+`methode/Simulation.R` umgesetzt und über `methode/M3.R` in den Skripten erreichbar;
+`sicr` 1.1.1, paperkonforme Defaults, Methodenregeln, Seeds/RNG und Ergebnis-CSVs bleiben
+unverändert:
+
+- **Einmaliges Setup je Serie:** `.sicr_series_function()` baut aus demselben AST-gepatchten
+  `sicr()`-Template wie `sicr_batch()` eine lokale Hülle, die das Setup einmal ausführt und in
+  der Realisationsschleife je Lauf exakt `set.seed(seed - 1 + realisation)` setzt. Der lokale
+  Wrapper reduziert jedes Ergebnis mit `columns`, `drop_ibnr_claims`, `rowSums(..., dims = 2)`
+  und `simplify2array()` und setzt `last_orig_year`, `columns`, `large_claims_list` sowie
+  Dimnames `seed:(seed + n - 1)` exakt wie `sicr::sicr_series()`. Die Hülle wird als
+  `series_function` in `.sicr_batch_cache` gehalten; `.sicr_batch_cache_reset()` leert auch
+  diesen Eintrag.
+- **Warnungen, Fehler und `conditionCall()`:** Setup-Warnungen werden je Realisation in
+  Reihenfolge und Anzahl mit derselben Bedingung erneut ausgegeben; die Validierungs- und
+  Setup-`stop()`/`warning()`-Aufrufe tragen den `conditionCall` des Paketaufrufs
+  `sicr(n = 1, ..., seed = seed - 1 + realisation, ...)`. Warnungen aus
+  `generate_annuity_probabilities()` nutzen bewusst die Paketfunktion, damit auch der
+  `Vectorize`-Aufrufrahmen und `deparse(conditionCall())` dem Paket entsprechen.
+- **Paket-Fallback und Erreichbarkeit:** Bei `progress != FALSE` (einschließlich Default
+  `progress = TRUE`), ungewöhnlichem `n`/`seed` (inklusive nicht-ganzzahlig, `n < 1`,
+  Überlauf), ungültigen Spalten, fehlenden Pflichtargumenten, abweichender Paketversion oder
+  nicht baubarer Hülle ruft der Wrapper unverändert `sicr::sicr_series()` mit der ursprünglichen
+  Aufruf- und Fehlerform auf. `methode/M3.R` sourced `Simulation.R` über einen Sentinel; damit
+  verwenden `skripte/methode_m3.R`, `skripte/methode_m8.R` und
+  `skripte/methode_kalibrierung_casdatasets.R` den lokalen Wrapper, ohne den Paket-Namespace
+  oder `sicr::sicr_series()` zu verändern.
+- **JIT nur während des lokalen Laufs aus:** Die aus Quelltext geladenen lokalen Helfer
+  würden sonst in einer frischen R-Sitzung beim ersten Serienaufruf von R-JIT (Stufe 3)
+  byte-compiliert; das kostete gemessen ca. 1,5 s und überstieg den Setup-Gewinn (der erste
+  Skriptlauf war dadurch zunächst sogar langsamer). Der Wrapper setzt JIT nur für den lokalen
+  Lauf auf 0 und stellt den vorherigen Stand per `on.exit()` wieder her, auch bei Warnungen
+  und Fehlern. Paketfunktionen sind bereits byte-compiliert; `sicr` 1.1.1 bleibt unberührt.
+
+`tests/methode/test-Series.R` prüft in sieben Blöcken (73 Erwartungen im Quelltext) die
+Bitgleichheit zu `sicr::sicr_series()` per `identical()` und `serialize(..., version = 2L)`
+auf `minimal`/`full` mit `n = 1`, `n > 1`, Spaltenkombinationen, allen 15 Ebenen,
+`drop_ibnr_claims = TRUE/FALSE`, Dimnames/Attributen und RNG-Zustand; außerdem
+Setup-Sharing-Aktivierung, Cache/Reset und wiederholte Aufrufe, Attribut- und
+Annuitätenwarnungen (`conditionCall`-Deparse), Setup-/Spalten-/Pflichtargumentfehler
+(inklusive identischer serialisierter Bedingung), `progress = TRUE` und Paket-Default,
+nicht-ganzzahliges `n`, JIT-Wiederherstellung und Paket-Fallback bei Hüllenfehler,
+Umgebungs-Hooks sowie die Erreichbarkeit über `M3.R`/`Simulation.R`. Die acht
+Can-fail-Mutanten in Scratch-Kopien werden alle erkannt: Setup-Sharing-Bypass (3 FAIL),
+Seed-Verschiebung (2), Attributverlust (28), entferntes Warnungs-Replay (7), falscher
+`conditionCall` (4), nicht wiederhergestelltes JIT (3), fehlender `series_function`-Reset (3)
+und entfernte Progress-Guard (4). Die fokussierte Datei läuft grün unter R 4.6.2/vctrs 0.7.3,
+R 4.3.3/vctrs 0.7.4 und R 4.3.3/dplyr 1.1.4/vctrs 0.6.5.
+
+**Messung vorher/nachher** (2026-12-18 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
+`origin/main` `41dfef1` gegen Branch; absolute Zeiten maschinen- und laufzeitabhängig):
+
+- **Skriptpfade** (je drei alternierende Paar-Runden in getrennten Kopien; Median):
+  `skripte/methode_m3.R minimal 10` Gesamt 3,996 s -> 2,880 s (−27,9 %), Serienblock
+  1,48 s -> 0,44 s (−70,3 %); `methode_m3.R full 2` Gesamt 5,424 s -> 4,314 s (−20,5 %),
+  Serienblock 2,28 s -> 1,26 s (−44,7 %); `methode_m8.R minimal 20` Gesamt 8,955 s ->
+  8,609 s (−3,9 %), Serie 0,72 s -> 0,37 s (−48,6 %); `methode_m8.R full 2` Gesamt
+  11,936 s -> 11,653 s (−2,4 %), Serie 0,68 s -> 0,55 s (−19,1 %). Die erzeugten
+  `ergebnisse/`-Bäume beider Skripte sind zwischen Basis und Branch bytegleich. Der
+  Kalibrierungslauf ist ohne die nicht versionierten CASdatasets-Rohdaten lokal nicht
+  ausführbar; seine Erreichbarkeit ist über das `M3.R`-Sourcing und die isolierten
+  Serienmessungen geprüft.
+- **Isolierte `sicr_series()`-Aufrufe** (`columns = "Claim_payments"`, frische R-Prozesse):
+  warme Wiederholungen (Aufwärmlauf + Median aus 5) `minimal` n = 2 0,089 -> 0,020 s,
+  n = 5 0,242 -> 0,043 s, n = 10 0,490 -> 0,085 s; `full` n = 2 0,701 -> 0,165 s,
+  n = 5 1,499 -> 0,495 s, n = 10 2,970 -> 0,873 s. Einzelne frische Aufrufe (inklusive
+  einmaligem Template-Build) `full` n = 2 1,002 -> 0,681 s, n = 5 1,909 -> 1,191 s,
+  n = 10 3,354 -> 1,875 s; `minimal` n = 10 0,471 -> 0,300 s. Auf `minimal` n = 2/5 liegt
+  der erste einzelne Aufruf wegen des einmaligen Template-Builds (ca. 0,14 s) noch knapp über
+  dem Paket (0,106 -> 0,238 s bzw. 0,247 -> 0,260 s); ab weiteren Aufrufen amortisiert sich
+  der Build, und die Skriptblöcke sind deutlich schneller.
+- **Rprof-Vergleich** (10-ms-Stichprobe, frischer Drei-Aufruf-Block):
+  `minimal` n = 10 1,451 s -> 0,488 s; `sicr` machte im Paket 93,5 % der Zeit aus, im Branch
+  entfallen 25,9 % auf den einmaligen `.sicr_series_function()`-/`.sicr_batch_build()`-Aufbau
+  und danach auf die lokalen Kernschleifen. `full` n = 5 5,116 s -> 2,623 s; `sicr` 96,9 % im
+  Paket gegenüber 6,0 % einmaligem Aufbau im Branch, danach lokale `xl_cashflow()`-/
+  `sample_next_year()`-Pfade.
+- **Bitgleichheit:** Standardbericht (`sicr_benchmark_lauf()` `minimal`/`full`, ohne Zeiten,
+  `serialize(..., version = 2L)`) und `.Random.seed` sind bitgleich zu `origin/main` `41dfef1`;
+  die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
@@ -3158,6 +3243,15 @@ Grenzwarnungen, `min_age`-Erweiterung, Randfällen und Rückfallpfaden, tatsäch
 der Schnellpfade, Memo-Treffer und wirksame Schlüssel über `sicr_tail_scenario_run()`,
 Wiederverwendung der Standard-`sicr_batch()`-Hülle samt Bitgleichheit zu `sicr(n = 1)` sowie
 den Erhalt eigener Hooks.
+`tests/methode/test-Series.R` prüft den lokalen `sicr_series()`-Wrapper aus Issue #63,
+Schritt 11, in sieben Blöcken (73 Erwartungen im Quelltext): Bitgleichheit zu
+`sicr::sicr_series()` per `identical()`/`serialize(version = 2L)` auf `minimal`/`full` mit
+`n = 1`/`n > 1`, Spaltenauswahl, allen 15 Ebenen, `drop_ibnr_claims` TRUE/FALSE, Dimnames,
+Attributen und RNG; Setup-Sharing-Cache/Reset und wiederholte Aufrufe; Warnungen (Attribut und
+`generate_annuity_probabilities()` mit `conditionCall`-Deparse), Setup-/Spalten-/
+Pflichtargumentfehler samt serialisierter Bedingung; `progress = TRUE`, Paket-Default und
+nicht-ganzzahliges `n`; JIT-Wiederherstellung und Paket-Fallback bei Hüllenfehler;
+Umgebungs-Hooks sowie die Erreichbarkeit über `M3.R`/`Simulation.R` in den Skriptpfaden.
 `tests/methode/test-M1b.R` prüft das Schaden-Resampling mit seinen Renten (Schadenjahre bleiben
 zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed) und
 die optionale Kalenderjahr-Kohortenziehung (`unit = "calendar_year"`: alle Schäden eines

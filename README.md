@@ -52,7 +52,7 @@ Reproduktionsbefehle, Kennungen und Lizenzhinweise.
 | Befunde | 30 belegt: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
 | Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
 | Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Absicherung | 232 `test_that`-Blöcke mit 3156 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render-, Wächter- und Seitenprüfungen |
+| Absicherung | 239 `test_that`-Blöcke mit 3229 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render-, Wächter- und Seitenprüfungen |
 | Methode | M1–M6, M8-Evidenzprüfung und Validierung als optionale Hülle um sicr 1.1.1; paperkonforme Defaults, bestätigte Owner-Entscheidungen; M3–M6 auf dem öffentlichen CASdatasets-Feuerbestand als FR/Proxy-only kalibriert, deutsche Realdaten weiterhin zurückgestellt |
 
 **→ [Vollständiger Prüfbericht](bericht/bericht.md)** ·
@@ -271,7 +271,7 @@ illustrieren den Mechanismus.
   prüft – wo vorhanden – zusätzlich die Korrektur. Die Both-ways-Prüfung hat alle 30 Fehler gegen
   Original, Korrektur und Mutant geprüft (30/30), die Nachprüfung wiederholte das mit eigenen
   Mutanten für 10 der 30 Fehler (10/10) und prüfte alle 12 Verbesserungen mit einem falschen
-  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 232 `test_that`-Blöcke mit 3156
+  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 239 `test_that`-Blöcke mit 3229
   Erwartungen, alle grün; die GitHub-Action
   [`r-tests.yml`](.github/workflows/r-tests.yml) führt Tests, Wächterprüfungen, das
   Rendern und die Node-Tests der Methodenseite bei jedem Push aus.
@@ -424,7 +424,7 @@ Both-ways-Auswertung erfolgt seit PR [#46](https://github.com/56eli/aktuar2/pull
 kanonisch in R (`gegenpruefung/skripte/both_ways_auswerten.R`) und reproduziert
 `gegenpruefung/both_ways.csv` byte-identisch.
 
-Die Testsuite wuchs von 76 Blöcken/200 Erwartungen am Anfang auf 232 Blöcke/3156 Erwartungen.
+Die Testsuite wuchs von 76 Blöcken/200 Erwartungen am Anfang auf 239 Blöcke/3229 Erwartungen.
 PR [#47](https://github.com/56eli/aktuar2/pull/47) gliederte dieses README in die drei Stufen
 und ergänzte die vollständige Änderungsliste; PR
 [#48](https://github.com/56eli/aktuar2/pull/48) ergänzte die statische, selbstenthaltene
@@ -528,7 +528,7 @@ und Tests stehen im jeweiligen PR).
 | [#53](https://github.com/56eli/aktuar2/pull/53) | README-Entwicklungsstand und PR-Trail durch #49, #50 und #52 aktualisiert: FR/Proxy-only-Kalibrierstatus statt zurückgestellter Kalibrierung, Testzahlen, Links und Testwächter | [`README.md`](README.md), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`docs/README.md`](docs/README.md) |
 | [#54](https://github.com/56eli/aktuar2/pull/54) | Doku: aktuellen `/sicr`-Deploy-Stand beschrieben (CSV-Uploads mit trennzeichengebundenem Dezimalzeichen, CSV-Exporte inklusive R-Hinweisen, optionale browser-adaptierte Methodendiagnose M1/M1b und Backtest/Zählschicht M3/M5/M6, HTTP-Basic-Auth-Login-Bremse, Realdaten-Empfänger mit 1-GiB-Volumen und Aufbewahrung bis Löschung) | [`README.md`](README.md), [`docs/README.md`](docs/README.md), [`docs/index.html`](docs/index.html), [`methode/README.md`](methode/README.md), [`methode/Realdaten.md`](methode/Realdaten.md), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`tests/methode/test-Seite.R`](tests/methode/test-Seite.R) |
 
-#### Geschwindigkeitsmessung (Issue #55/63, PR #56–#57, #59–#62, #64–#73)
+#### Geschwindigkeitsmessung (Issue #55/63, PR #56–#57, #59–#62, #64–#74)
 
 | PR | Was geändert wurde | Belege im Repository |
 |---|---|---|
@@ -548,6 +548,7 @@ und Tests stehen im jeweiligen PR).
 | [#71](https://github.com/56eli/aktuar2/pull/71) | Issue #63, Schritt 8: vollständige Base-R-Neufassung der übrigen `prepare_data()`-Schritte (`sicr_reduce_data()`, `sicr_add_columns()`, `sicr_add_indexed_columns()`, `sicr_filter_large_claims()`, `sicr_add_classes()`, `sicr_attach_future_annuities()`) mit radix-Sortierung, exakten Gruppen-Cumsummen, Attribut-/Warnungs-/RNG-Erhalt, Paket-Fallback und Einbindung in `.sicr_prepare_data_clone()`/Bootstrap-Schnellpfad, Gleichheits-/Can-fail-Tests, Vorher-/Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`methode/M1b.R`](methode/M1b.R), [`tests/methode/test-Base-R-Prepare.R`](tests/methode/test-Base-R-Prepare.R), [`methode/README.md`](methode/README.md) |
 | [#72](https://github.com/56eli/aktuar2/pull/72) | Issue #63, Schritt 9: leichte Paket-Helfer als lokale Base-R-Schnellpfade mit Paket-Fallback (`sicr_get_additive_ibnr_model()`, `sicr_round_expected_ibnr_numbers()`, `sicr_generate_ibnr_pools()`, vektorisierte `sicr_generate_xl_indices_per_claim()`, `sicr_pools2matrix()` samt wirksamem Memo-Schlüssel ohne äußere Pool-Attribute) und Einbindung in `prepare_ibnr()`/M4/M5/M6, Gleichheits-/Randfall-/Can-fail-Tests, Vorher-/Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`methode/M4.R`](methode/M4.R), [`methode/M5.R`](methode/M5.R), [`methode/M6.R`](methode/M6.R), [`tests/methode/test-Leichte-Helfer.R`](tests/methode/test-Leichte-Helfer.R), [`methode/README.md`](methode/README.md) |
 | [#73](https://github.com/56eli/aktuar2/pull/73) | Issue #63, Schritt 10: Body-/Formals-Template-Cache für `sicr_batch()`-Custom-Hüllen in `.sicr_batch_cache` (exakte Schlüssel, Limit 32, Statistik/Reset, Fehler nicht gecacht), je Aufruf frische Kern-Umgebung für eigene `sim_fun`/Hooks, Gleichheits-/Randfall-/Can-fail-Tests, Vorher-/Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`tests/methode/test-Batch-Cache.R`](tests/methode/test-Batch-Cache.R), [`methode/README.md`](methode/README.md) |
+| [#74](https://github.com/56eli/aktuar2/pull/74) | Issue #63, Schritt 11: lokaler `sicr_series()`-Wrapper mit Setup-Sharing über Realisationen (einmaliges `sicr()`-Setup, exakte Seeds `seed - 1 + i`, RNG-/Ausgabe-/Warnungs-/Fehler-/`conditionCall`-Parität, Paket-Fallback, JIT kurzfristig aus und wiederhergestellt), Erreichbarkeit über `M3.R`/`Simulation.R` in den Skriptpfaden, Gleichheits-/Can-fail-Tests und Vorher-/Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`methode/M3.R`](methode/M3.R), [`tests/methode/test-Series.R`](tests/methode/test-Series.R), [`methode/README.md`](methode/README.md) |
 
 ### Owner-Entscheidungen und offene Punkte
 
