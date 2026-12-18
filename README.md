@@ -271,7 +271,7 @@ illustrieren den Mechanismus.
   prüft – wo vorhanden – zusätzlich die Korrektur. Die Both-ways-Prüfung hat alle 30 Fehler gegen
   Original, Korrektur und Mutant geprüft (30/30), die Nachprüfung wiederholte das mit eigenen
   Mutanten für 10 der 30 Fehler (10/10) und prüfte alle 12 Verbesserungen mit einem falschen
-  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 246 `test_that`-Blöcke mit 3299
+  `_v()`-Mutanten (12/12 erkannt). Die Testsuite umfasst 255 `test_that`-Blöcke mit 3420
   Erwartungen, alle grün; die GitHub-Action
   [`r-tests.yml`](.github/workflows/r-tests.yml) führt Tests, Wächterprüfungen, das
   Rendern und die Node-Tests der Methodenseite bei jedem Push aus.
@@ -553,6 +553,108 @@ und Tests stehen im jeweiligen PR).
 | [#76](https://github.com/56eli/aktuar2/pull/76) | Issue #63, Schritt 13: Szenario-/Backtest-Kontext-Architektur (Backtest-Ansichten auf Ist-Jahre beschränkt und `detailed_export = FALSE`, `distribution_coverage()` ohne Zell-`data.frame` mit exakter `rowsum()`-Aggregation, `sicr_generate_pools()`-Zellkonstruktion mit Attribut-Guard/Paket-Fallback und exakten Zeilennamen, AST-basierte Batch-Hüllenmuster statt `deparse()`/`gsub()`), Gleichheits-/Can-fail-Tests, Vorher-/Nachher-Messung | [`methode/M3.R`](methode/M3.R), [`methode/M5.R`](methode/M5.R), [`methode/Simulation.R`](methode/Simulation.R), [`tests/methode/test-Kontext-Architektur.R`](tests/methode/test-Kontext-Architektur.R), [`methode/README.md`](methode/README.md) |
 | [#77](https://github.com/56eli/aktuar2/pull/77) | Issue #63, Schritt 14: profilgetriebene Setup- und `prepare_data()`-Restpfade (identitätsbasierter Case-Key-Cache mit exakten `serialize()`-Bytes, schneller exakter `claims_data_ok()`-Pfad mit Paket-Fallback, gruppierte Cumsummen/Zerobehandlung/Identitäts-Reihenfolge in `prepare_data()`), Gleichheits-/Randfall-/Can-fail-Tests, Vorher-/Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`methode/M2.R`](methode/M2.R), [`tests/methode/test-M14-Restpfade.R`](tests/methode/test-M14-Restpfade.R), [`methode/README.md`](methode/README.md) |
 | [#78](https://github.com/56eli/aktuar2/pull/78) | Issue #63, Schritt 15: vollständiger gemeinsamer `sicr()`-Setup-Kontext für Szenario-/Stichtags-/Backtest-Schleifen (Validierung, Pools, IBNR, Annuitäten, XL und wirksame Flags als gemeinsames Kontextobjekt mit exakten Feld-Schlüsseln, Wiederbenutzung unveränderter Bausteine und Paket-/Warnungs-/Fehler-Fallback), strikte effektive Case-Cache-Schlüssel ohne erneute Serialisierung sowie schneller `sicr_generate_pools()`-Pfad für nichtlineare Tail-Formen per `tail_factor`, Bitgleichheits-/RNG-/Can-fail-Tests, Vorher-/Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`methode/M2.R`](methode/M2.R), [`methode/M5.R`](methode/M5.R), [`tests/methode/test-Setup-Kontext.R`](tests/methode/test-Setup-Kontext.R), [`methode/README.md`](methode/README.md) |
+
+#### Gesamtbilanz der Geschwindigkeits-PRs (Issue #55/#63)
+
+Diese Bilanz fasst den Endstand `8e50392` nach PR #78 zusammen; die deutschen
+Einzelzusammenfassungen aller PRs stehen auf [Issue #58](https://github.com/56eli/aktuar2/issues/58),
+die Mess- und Gleichheitsbelege auf [Issue #63](https://github.com/56eli/aktuar2/issues/63).
+
+**Messaufbau.** R 4.6.2, `sicr` 1.1.1, Linux aarch64, Seed 12345, Standardbericht
+`sicr_benchmark_lauf()` für `minimal` (n = 5, B = 5×5, Szenarien = 2, Backtest = TRUE) und
+`full` (n = 2, B = 3×2, Szenarien = 2). Getrennte R-Prozesse je Messung, Aufwärmlauf, vor
+jedem gemessenen Lauf geleerte Memo-, Template- und Case-Key-Caches; alternierende
+Paar-Runden (ABBA-Reihenfolge). Vergleichsbasen sind `a6908f6` (Merge PR #56,
+Ausgangsbasis vor den Speed-up-PRs; 3 Paare à 1 Messlauf je Seite) und `66c84d3` (Merge
+PR #62, Ausgangspunkt Issue #63; 5 Paare à 2 Messläufe je Seite). Absolute Zeiten sind
+host- und laufzeitabhängig; maßgeblich sind die paarweisen Prozente innerhalb derselben
+Messreihe. Die ursprüngliche PR-#56-Messung nannte `minimal` 13,70 s / `full` 52,83 s; die
+tagesaktuelle Neumessung derselben Basis auf diesem Host ergab 15,76 s / 58,20 s.
+
+**Gesamtergebnis (gepaarte Standardläufe).**
+
+| Vergleich | Datensatz | Basis-Median | Endstand-Median | Änderung Median | Paar-Median | Faktor | Paare |
+|---|---|---:|---:|---:|---:|---:|---|
+| gegen PR #56 (`a6908f6`) | `minimal` | 15,7597 s | 2,2296 s | **−85,9 %** | −85,9 % | **7,1×** | −85,4 / −86,5 / −85,9 % |
+| gegen PR #56 (`a6908f6`) | `full` | 58,2039 s | 8,5252 s | **−85,4 %** | −85,4 % | **6,8×** | −85,7 / −85,0 / −85,4 % |
+| gegen Issue #63 (`66c84d3`) | `minimal` | 6,4371 s | 2,0527 s | **−68,1 %** | −68,3 % | **3,1×** | −68,3 / −66,5 / −72,6 / −71,1 / −65,6 % |
+| gegen Issue #63 (`66c84d3`) | `full` | 30,8902 s | 7,9424 s | **−74,3 %** | −73,7 % | **3,9×** | −74,7 / −73,8 / −73,7 / −72,9 / −74,2 % |
+
+**Komponenten-Median (Sekunden).**
+
+| Komponente | `minimal` PR #56 → Endstand | Δ | `full` PR #56 → Endstand | Δ |
+|---|---:|---:|---:|---:|
+| Prozess | 0,4894 → 0,1323 s | −73,0 % | 1,1665 → 0,2339 s | −80,0 % |
+| Bootstrap | 2,1895 → 0,2708 s | −87,6 % | 4,9847 → 0,9038 s | −81,9 % |
+| Szenarien | 4,2500 → 0,4515 s | −89,4 % | 23,6282 → 3,2103 s | −86,4 % |
+| Diagnose | 0,5139 → 0,3855 s | −25,0 % | 1,0250 → 0,4133 s | −59,7 % |
+| Backtest | 8,0688 → 0,9360 s | −88,4 % | 28,4603 → 3,7463 s | −86,8 % |
+
+| Komponente | `minimal` Issue #63 → Endstand | Δ | `full` Issue #63 → Endstand | Δ |
+|---|---:|---:|---:|---:|
+| Prozess | 0,1689 → 0,1126 s | −33,3 % | 0,5357 → 0,2404 s | −55,1 % |
+| Bootstrap | 1,2159 → 0,2656 s | −78,2 % | 3,7096 → 0,8046 s | −78,3 % |
+| Szenarien | 1,9373 → 0,3791 s | −80,4 % | 12,9532 → 3,0758 s | −76,3 % |
+| Diagnose | 0,4593 → 0,3391 s | −26,2 % | 1,2378 → 0,4348 s | −64,9 % |
+| Backtest | 2,3940 → 0,8964 s | −62,6 % | 11,8144 → 3,3701 s | −71,5 % |
+
+**Vergleich mit Legacy-`sicr` 1.1.1.** Direkte Gegenüberstellung der unveränderten
+Paketfunktionen (`sicr::…`) mit den lokalen Endstand-Funktionen bei gleichen Eingaben und
+Seeds; alle Vergleiche `identical = TRUE` und `serialize(..., version = 2L)` TRUE:
+
+| Funktion | `minimal` Legacy → Endstand | Δ | `full` Legacy → Endstand | Δ |
+|---|---:|---:|---:|---:|
+| `prepare_data()` | 0,1312 → 0,0060 s | −95,4 % | 0,4248 → 0,0888 s | −79,1 % |
+| `generate_pools()` | 0,0243 → 0,0053 s | −78,2 % | 0,1434 → 0,0110 s | −92,3 % |
+| `sicr()` n = 5/2 | 0,1530 → 0,0400 s | −73,9 % | 0,4610 → 0,1190 s | −74,2 % |
+| `sicr_series()` n = 5/2 | 0,2500 → 0,0320 s | −87,2 % | 0,6580 → 0,3500 s | −46,8 % |
+
+**Regressionsfreiheit und Tests.** Standardbericht `minimal`/`full` ohne Zeiten sind per
+`identical()` und `serialize(..., version = 2L)` sowie im `.Random.seed` bitgleich gegen
+beide Basen (`66c84d3`, `a6908f6`). Die zusätzliche Mehrseed-Prüfung besteht 24/24 Fälle
+(`minimal`/`full` × Seeds 12345, 5151, 20261223 × voll / `detailed_export = FALSE` / ohne
+Renten / ohne IBNR; `identical`, `serialize` und RNG TRUE gegen `sicr::sicr(n = 1)`). Die
+volle Suite meldet **255/255** Tests bestanden (0 fehlgeschlagen, 0 Abbruch, 0 übersprungen),
+die Wächterprüfungen „Wächterprüfungen ok“ und die Node-Tests **11/11**. `sicr` 1.1.1 samt
+Namespace, paperkonforme Defaults/Methodenregeln und versionierte Ergebnis-CSVs bleiben
+unverändert. `Rprof()` (10 ms, Aufwärmlauf, geleerte Caches) sinkt gegenüber `66c84d3` auf
+`full` von 33,00 s auf 8,38 s (−74,6 %) und auf `minimal` von 7,29 s auf 2,59 s (−64,5 %).
+
+**Wirkung je Speed-up-PR.** Wo der Standardlauf im Hostrauschen lag, sind die belastbareren
+direkten Kernschleifen-, `Rprof()`- oder Mikromessungen genannt.
+
+| PR | Gemessene Wirkung | Ehrliche Einordnung / Rauschen |
+|---|---|---|
+| [#56](https://github.com/56eli/aktuar2/pull/56) | Ausgangsmessung; keine Laufzeitänderung | Basis ursprünglich 13,70 s / 52,83 s (`minimal`/`full`), Neumessung 15,76 s / 58,20 s |
+| [#57](https://github.com/56eli/aktuar2/pull/57) | `minimal` 13,70 → 10,74 s (−22 %, 1,28×); `full` 52,83 → 49,55 s (−6 %, 1,07×) | Setup nur noch einmal je `sicr_batch()`-Aufruf |
+| [#59](https://github.com/56eli/aktuar2/pull/59) | `minimal` 14,66 → 9,21 s (−37 %); `full` 56,99 → 37,74 s (−34 %) | Backtest −48 % / −32 % |
+| [#60](https://github.com/56eli/aktuar2/pull/60) | `minimal` 8,44 → 7,87 s (−7 %); `full` 39,07 → 32,40 s (−17 %) | Backtest −19 % / −35 %; direkt 3,7× / 7,2× |
+| [#61](https://github.com/56eli/aktuar2/pull/61) | Kernschleife `full` n = 20 4,373 → 3,427 s (−21,6 %) | Standardlauf im Rauschen (`minimal` 6,52 → 6,38 s; `full` 29,08 → 29,33 s) |
+| [#62](https://github.com/56eli/aktuar2/pull/62) | `ibnr_transform2dataframe()` 9,83 → 0,29 ms, `prepare_ibnr()` 15,50 → 5,57 ms; gesamt gegenüber PR #56 `minimal` −55 % (2,2×), `full` −47 % (1,9×) | Standard gegen Vorgänger im Rauschen (6,97 → 6,12 s / 28,12 → 28,05 s) |
+| [#64](https://github.com/56eli/aktuar2/pull/64) | `minimal` 5,911 → 5,673 s (−4,0 %); `full` 27,957 → 22,456 s (−19,7 %) | Case-Key, Validierungs- und Setup-Memo; isolierte Beiträge nicht addierbar |
+| [#65](https://github.com/56eli/aktuar2/pull/65) | `minimal` 5,519 → 5,017 s (−9,1 %); `full` 23,301 → 21,980 s (−5,7 %) | Bootstrap-Komponente −37,6 % / −31,3 % |
+| [#66](https://github.com/56eli/aktuar2/pull/66) | `full` 21,518 → 18,973 s (−11,8 %); `add_missing_years()` −65 %, `generate_pools()` −87 % je Aufruf | `minimal` im Rauschen (paarweise ca. −1,9 %) |
+| [#67](https://github.com/56eli/aktuar2/pull/67) | Kernschleife `full` n = 20 4,220 → 3,819 s (−9,5 %); `xl_cashflow()` −36,0 %, `sample_next_year()` −8,9 %, `sample_ibnr()` −3,7 % | Standardlauf-Wanduhr auf geteiltem Host stark verrauscht |
+| [#68](https://github.com/56eli/aktuar2/pull/68) | `minimal` 5,458 → 4,956 s (−9,2 %); `full` 22,512 → 16,889 s (−25,0 %) | Hostrauschen; `Rprof` −2,6 %; `generate_history_per_claim()` −80,1 %, `generate_annuity_probabilities()` −72,3 % `full` / −32,5 % `minimal` |
+| [#69](https://github.com/56eli/aktuar2/pull/69) | `full` 16,769 → 12,661 s (−24,5 %); Kernschleife `full` n = 20 −31,6 %; `Rprof` `full` −17,1 % | `minimal` im Rauschen (4,742 → 4,881 s); gegenüber PR #56 ca. 2,8× / 4,2× |
+| [#70](https://github.com/56eli/aktuar2/pull/70) | Kernschleife `full` n = 40 2,6125 → 2,4815 s (−5,0 %); XL `history` −79,2 %, `total` −44,4 % | `minimal` n = 200 −1,6 %; `future` mit geteiltem Zustand −4,9 % (direkt +0,2 % im Rauschen) |
+| [#71](https://github.com/56eli/aktuar2/pull/71) | `prepare_data()` direkt `minimal` −94,5 % (119,85 → 6,65 ms), `full` −65,4 % (367,8 → 127,3 ms); Standard `minimal`/`full` je −18,2 % | Base-R-Neufassung der übrigen `prepare_data()`-Schritte |
+| [#72](https://github.com/56eli/aktuar2/pull/72) | `generate_xl_indices_per_claim()` 2,58 → 0,82 / 8,17 → 3,45 ms; `pools2matrix()` 11,23 → 2,68 / 25,26 → 7,49 ms; Standard `minimal` Median −10,0 % | `full` Standardlauf +1,7 % im Rauschen |
+| [#73](https://github.com/56eli/aktuar2/pull/73) | `Rprof`: `.sicr_batch_build()` 0,510 → 0 s `full` / 0,400 → 0 s `minimal`; Standard `minimal` Median −4,9 % (Paar-Median −10,5 %) | `full` Standardlauf +2,3 % im Rauschen; entfernte Build-Zeit per `Rprof` belegt |
+| [#74](https://github.com/56eli/aktuar2/pull/74) | `methode_m3.R minimal 10` −27,9 %, Serienblock −70,3 %; `full 2` gesamt −20,5 %; isoliert `sicr_series()` n = 5 `full` 1,499 → 0,495 s | Standardbericht 0 % (nutzt `sicr_batch()`, nicht `sicr_series()`) |
+| [#75](https://github.com/56eli/aktuar2/pull/75) | Standard `minimal` 3,676 → 3,187 s (−13,3 %), `full` 10,692 → 10,193 s (−4,7 %); Kernschleife `minimal` n = 200 −49,0 % | `full` n = 20 nur −3,6 % im Rauschen; `Rprof` −9,8 % / −5,1 % |
+| [#76](https://github.com/56eli/aktuar2/pull/76) | Standard `minimal` 3,455 → 2,440 s (−29,4 %), `full` 10,302 → 9,294 s (−9,8 %); Backtest −31,1 % / −22,3 % | `Rprof` −36,5 % / −18,7 % |
+| [#77](https://github.com/56eli/aktuar2/pull/77) | Standard `full` 9,126 → 8,622 s (−5,5 %), Benutzer-CPU −6,4 %; `prepare_data()` `full` 129,8 → 100,8 ms, `claims_data_ok()` −90,4 % | `minimal` Benutzer-CPU −1,9 %, Wanduhr unter Hostlast stark schwankend |
+| [#78](https://github.com/56eli/aktuar2/pull/78) | `full` Benutzer-CPU 7,941 → 7,572 s (−4,6 %, **knapp unter 5-%-Ziel**); Wanduhr-Paar-Median −5,9 %; `minimal` CPU −2,7 %; nichtlineare Pool-Tails `full` 18,1× / 24,4× schneller | Hostlast-Rauschen (ca. 2,4–3,6); nichtlineare Tails `minimal` 4,8× / 3,4× |
+
+**Einordnung.** Der Gesamtgewinn ist die Summe vieler kleiner, bitgleicher Schritte: Die
+größten Anteile kommen aus Case-Caching und Setup-Sharing, den Kernschleifen- und
+Base-R-`prepare_data()`-Umbauten sowie der Szenario-/Backtest-Kontext-Architektur. Mehrere
+Standardlauf-Messungen lagen im Hostrauschen; die Tabelle nennt deshalb jeweils die
+belastbareren direkten oder Profil-Belege. PR #78 verfehlte sein eigenes 5-%-Ziel auf `full`
+mit −4,6 % Benutzer-CPU knapp, lieferte aber den gemeinsamen `sicr()`-Setup-Kontext und
+18,1×/24,4× schnellere nichtlineare Pool-Tails. Alle Änderungen sind regressionslos; es gibt
+keine Änderung an Defaults, Methodenregeln, `sicr` 1.1.1 oder versionierten Ergebnis-CSVs.
 
 ### Owner-Entscheidungen und offene Punkte
 
