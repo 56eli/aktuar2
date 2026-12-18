@@ -32,7 +32,7 @@ und Grenzen.
 | M2 Pool- und Parameterdiagnostik | **umgesetzt:** Poolbesetzung und -zusammensetzung, Parameterstand, Szenario-/Tornado-Hülle mit gekoppelten Seeds | `M2.R` |
 | Standardausgabe (Punkt 1) | **umgesetzt:** `sicr_standard_report()` führt Verteilung/Risikomaße, getrennte Unsicherheitskomponenten und Pool-/Parameterdiagnostik maschinenlesbar zusammen; optionaler `backtest`-Block für M3/M5; `sicr_standard_write()` schreibt CSVs; Defaults unverändert, keine Gesamtzahl | `Standard.R` |
 | Geschwindigkeitsmessung (Issue #55) | **Schritte 1–6 umgesetzt:** reproduzierbare Komponentenzeiten und Rprof-Profil (Vorher-Werte), gebatchte `sicr_batch()`-Simulation (Setup einmal, gekoppelte Seeds `seed - 1 + i` exakt) in M1/M1b/M2/M4-EB/M5/M6/E2E, Case-Caching für `prepare_data()`/`generate_pools()` in M2/M5/M1b/Standard, vektorisierte `distribution_coverage()` in M3 mit Gleichheitstest gegen die skalare Schleife, profilgesteuerte Kernschleifen in der lokalen `sicr_batch()`-Kopie (`xl_cashflow()`, `sample_next_year()`/`get_matrix_info()`, `sample_ibnr()`) und Effizienzpfade `C-V02`/`D-V01` als Methoden-Layer-Nachbauten für `ibnr_transform2dataframe()`/`prepare_ibnr()`/`generate_annuity_payments()`; Nachher-Werte dokumentiert | `Geschwindigkeit.R`, `Simulation.R`, `M2.R`, `M5.R`, `M1b.R`, `Standard.R`, `M3.R`, `M4.R`, `M6.R` |
-| Geschwindigkeitsmessung (Issue #63) | **Schritte 1–6 umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`), optimierte Bootstrap-Vorbereitung (invariante Basis einmal, Replikat-Setup aus wiederverwendeten Claim-Blöcken, konservativer Fallback), gezielte `prepare_data()`/`generate_pools()`-Hotspots (`add_missing_years()` und `generate_pools()` über Integer-Schlüssel/vektorierte Masken mit Paket-Fallback), weiter geschärfte Kernschleifen (`xl_cashflow()`, `sample_next_year()`, `sample_ibnr()` mit Nichtnull-Indexzugriff, gecachtem Tailfaktor und direkter Faktortabelle ohne RNG-/Rechenreihenfolge-Änderung), Setup-Sharing über Szenario-/Backtest-Aufrufe (`generate_annuity_probabilities()` und `generate_history_per_claim()` lokal nachgebaut, Annuitätenzahlungs-/XL-Indizes-Memo über wirksame Felder, wiederverwendete Standard-`sicr_batch()`-Hülle) sowie 2D-Matrizen statt 12-/15-Ebenen-Arrays in der lokalen `sicr_batch()`-Kopie (Metadaten nur bei `detailed_export`, geblockte Future-Renten-Indizes, linearer `sample_ibnr()`-Scan mit gecachter Leading-Maske) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; übrige hohe Punkte aus Issue #63 bleiben nächste Schritte | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R`, `M1b.R` |
+| Geschwindigkeitsmessung (Issue #63) | **Schritte 1–7 umgesetzt:** unkomprimierte `serialize()`-Case-Cache-Schlüssel, exakte Memoisierung erfolgreicher Validierungen und reiner Setup-Helfer (`prepare_ibnr()`, `pools2matrix()`, `generate_annuity_probabilities()`), optimierte Bootstrap-Vorbereitung (invariante Basis einmal, Replikat-Setup aus wiederverwendeten Claim-Blöcken, konservativer Fallback), gezielte `prepare_data()`/`generate_pools()`-Hotspots (`add_missing_years()` und `generate_pools()` über Integer-Schlüssel/vektorierte Masken mit Paket-Fallback), weiter geschärfte Kernschleifen (`xl_cashflow()`, `sample_next_year()`, `sample_ibnr()` mit Nichtnull-Indexzugriff, gecachtem Tailfaktor und direkter Faktortabelle ohne RNG-/Rechenreihenfolge-Änderung), Setup-Sharing über Szenario-/Backtest-Aufrufe (`generate_annuity_probabilities()` und `generate_history_per_claim()` lokal nachgebaut, Annuitätenzahlungs-/XL-Indizes-Memo über wirksame Felder, wiederverwendete Standard-`sicr_batch()`-Hülle), 2D-Matrizen statt 12-/15-Ebenen-Arrays in der lokalen `sicr_batch()`-Kopie (Metadaten nur bei `detailed_export`, geblockte Future-Renten-Indizes, linearer `sample_ibnr()`-Scan mit gecachter Leading-Maske) sowie der größere XL-Umbau (`.xl_prepare_state()` einmal je `sicr_batch()`-Aufruf, getrennte `.xl_cashflow_internal()`-Pfade für `future`/`history`/`total` mit Trim der trailing-zero-Zukunftsspalten, exakten Dimnames inklusive NULL-Spaltennamen und einzeiligem `cum2inc()`-Zeilennamen, Referenz-/Paket-Fallback für Randfälle und eigene Hooks) ohne Änderung an `sicr` 1.1.1, Defaults oder Ergebnis-CSVs; Nachher-Werte dokumentiert; übrige hohe Punkte aus Issue #63 (Base-R-`prepare_data()`/`generate_pools()`-Neufassung, Szenario-/Backtest-Kontextarchitektur) bleiben nächste Schritte | `Simulation.R`, `Validierung.R`, `M2.R`, `M4.R`, `M5.R`, `M1b.R` |
 | Eingabe- und Annahme-Prüfung (Punkt 4) | **umgesetzt:** `sicr_validate()` prüft Jahreszuordnung, Exposure, G gegen RV-Priorität, M/T-Konsistenz und bestehende Eingabeprüfungen; Reconciliation Brutto = Zediert + Netto; keine stillen Korrekturen oder Default-Änderungen | `Validierung.R` |
 | End-to-End-Validierung (Punkt 2) | **umgesetzt:** synthetischer DGP mit bekannter Wahrheit, kanonische Normalisierung, Permutations- und Failure-Injection-Prüfung, Kalibrierungslauf (Bias, Intervallüberdeckung, SBC-Mittelrang); Grenzen dokumentiert | `E2E.R` |
 | M3 Backtesting, Ultimate, Verteilungsabdeckung | **umgesetzt:** Ultimate-Kennzahl, Benchmark aus eigener Historie (`ultimate_history_benchmark()`), Intervallüberdeckung/PIT/CRPS (`sicr_series()`), Zeitreihe mit Drift-Hinweis (`sicr_tail_scenario_timeseries()`); **FR/Proxy-only-Kalibrierung** auf CASdatasets ([`Realdaten.md`](Realdaten.md)); deutsche Realdaten zurückgestellt; offen: Festlegung von Statistik/Fenster | `M3.R` |
@@ -909,10 +909,9 @@ umgesetzt:
 - **`sample_ibnr()`-Scan:** Die Faktor-Korrektur verwendet lineare Nichtnull-Indizes statt
   `which(..., arr.ind = TRUE)` (gleiche Zellreihenfolge, gleiche Fehlermeldungen), und
   `future_contig`/`leading_zeros_ok`/die Leading-Zero-Maske werden in den Metadaten-Cache
-  vorbereitet; die `sample_1()`-Ziehungen und die Rückgabe bleiben unverändert. Ein größerer
-  XL-Umbau (`.xl_prepare_state()`/getrennte Historie/Zukunft mit Tail-Trim wie in aktuar3
-  PR #6) bleibt als nächster Schritt offen; die bestehende `xl_cashflow()`-Optimierung aus
-  Schritt 4 bleibt unverändert.
+  vorbereitet; die `sample_1()`-Ziehungen und die Rückgabe bleiben unverändert. Der in
+  Schritt 6 noch offene größere XL-Umbau ist mit Schritt 7 umgesetzt (siehe unten); die
+  bestehende `xl_cashflow()`-Optimierung aus Schritt 4 bleibt erhalten.
 
 `tests/methode/test-Kernschleifen.R` prüft in acht Blöcken (49 Erwartungen im Quelltext) die
 bisherigen Kernschleifen-Pfade und zusätzlich, dass die gebaute Hülle keine 12-Ebenen-Arrays
@@ -946,6 +945,66 @@ nicht im Repo; absolute Zeiten sind maschinen- und laufzeitabhängig):
   0,39 s auf 0,55 s, bleibt aber deutlich unter dem eingesparten Array-/Scan-Aufwand.
   Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert die
   Schritt-1-Basismessung.
+
+### XL-Umbau mit geteiltem Zustand und Referenz-Fallback (Issue #63, Schritt 7)
+
+Der größere XL-Umbau aus aktuar3 PR #6 (P1.3/P1.6) ist als lokale Methoden-Layer-Implementierung
+in `methode/Simulation.R` umgesetzt, ohne `sicr` 1.1.1, Namespace, Defaults oder Ergebnis-CSVs
+zu ändern:
+
+- **Geteilter Zustand (`sicr_batch()`):** `.sicr_batch_patch_prefix_xl()` bereitet den
+  konstanten XL-Zustand (Historienindexierung, Priorität/Limit/Quotenfaktor) einmal je
+  `sicr_batch()`-Aufruf über `.xl_prepare_state()` vor und injiziert ihn als `.xl_state` in den
+  `xl_cashflow()`-Aufruf der Realisationsschleife. Die Realisationen teilen den Zustand, die
+  Zukunftsrechnung bleibt je Seed und Zufallsziehung exakt; ein nicht zu den aktuellen Eingaben
+  passender Zustand wird verworfen und neu vorbereitet. IBNR-Teilhistorien, die sich je
+  Realisation ändern, bereiten ihren eigenen Zustand einmal je Aufruf vor.
+- **Getrennte Historie/Zukunft:** `.xl_cashflow_internal()` verarbeitet nur Zeilen mit
+  nichtverschwindenden Zukunftszahlungen und schneidet abschließende Nullspalten ab; die
+  Historie steuert den Anschluss am Historienende, die Zukunft wird auf der aktiven
+  Teilmatrix kumuliert und als Spaltendifferenz ausgegeben. `.xl_prepare_state()` prüft
+  endliche Historien/Indizes, positive Indizes, Origin-Jahres-Zuordnung und die
+  `0 * Inf`-Fälle aus Priorität/Limit einmalig; `.xl_cashflow_reference()` bleibt die
+  unveränderte Paket-Referenzrechnung.
+- **Exakte Ausgabe und Randfälle:** `future`, `history` und `total` liefern bitgleiche Werte
+  und Dimnames wie `sicr::xl_cashflow()`, inklusive NULL-Spaltennamen (wie in aktuar3-Fix
+  `3d87daf`: NULL bleibt NULL, sonst werden fehlende Namen mit `""` gefüllt) und des
+  einzeiligen `cum2inc()`-Verhaltens, das ohne Zeilennamen den ersten Spaltennamen als
+  Zeilennamen setzt. Einzeilige Historien sind im Schnellpfad enthalten, weil
+  `sample_ibnr()` die XL-Rechnung mit einer Teilhistorie je Realisation aufruft. `NA`/`NaN`/
+  `Inf`, nicht-positive Indizes, fehlende Origin-Jahres-Zuordnung, ungültiges `output`,
+  abweichende Formen und eigene `inc2cum`/`cum2inc`-Hooks im Elternscope fallen exakt auf die
+  Referenz-/Paketlogik zurück; `.sicr_kern_make_xl_cashflow()` behält den
+  `xl_indices_per_claim`-Cache und die Paket-Fallback-Pfade bei.
+
+`tests/methode/test-XL-Umbau.R` prüft in drei Blöcken (28 Erwartungen im Quelltext) die
+bitgleiche `prepare_state()`/`.xl_cashflow_internal()`-Ausgabe für `future`/`history`/`total`
+auf synthetischen Dimnamen-/Formfällen (inklusive NULL-Spaltennamen, Zeilen nur, `n = 1`,
+`h = 1`, `f = 1`, Nullzahlungen, eine aktive Zeile und trailing-zero-Spalten) sowie
+`minimal`/`full` (auch mit `indices` ohne `xl_indices_per_claim`), die einmalige
+Zustandsvorbereitung und `.xl_state`-Injektion in der gebauten `sicr_batch()`-Hülle samt
+Bitgleichheit/RNG-Zustand zu `sicr(n = 1)`, und die Referenz-Fallbacks, Sonderwerte, eigenen
+Hooks, unpassenden Zustand und `NA`/`NaN`/`Inf`-Fälle. Die Can-fail-Mutanten (Scratch-Kopie)
+führen zu Fehlern: NULL-Spaltennamen-Fix deaktiviert → FAIL 14; `n = 1`-Zeilennamen-Fix
+deaktiviert → FAIL 7; Zustandsprüfung deaktiviert → FAIL 1; `.xl_state`-Injektion deaktiviert
+→ FAIL 1.
+
+**Messung vorher/nachher** (2026-12-17 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
+`origin/main` `c86f32c` gegen Branch; Aufwärmlauf, fünf alternierende Paar-Runden für direkte
+XL-Aufrufe, vier für `sicr_batch()`; absolute Zeiten sind maschinen- und laufzeitabhängig):
+
+- **Direkter XL-Aufruf** auf `full` (`n = 788`, `h = 35`, `f = 250`, Median über fünf
+  alternierende Runden mit je 30/15/15 Wiederholungen): `future` 15,600 ms → 15,633 ms
+  (+0,2 %, im Rauschen; PR #67 hatte den Zukunftspfad bereits auf aktive Zeilen/Spalten
+  getrimmt); `history` 51,800 ms → 10,800 ms (**−79,2 %**); `total` 50,733 ms → 28,200 ms
+  (**−44,4 %**). Mit geteiltem Zustand sinkt die `future`-Rechnung in der Kernschleife von
+  13,700 ms auf 13,033 ms (**−4,9 %**).
+- **Direkte Kernschleife** (`sicr_batch()` mit festen Seeds): `full` (`n = 40`, Seeds
+  12345..12384) Median 2,6125 s → 2,4815 s (**−5,0 %**; der erste Basis-Lauf war ein
+  Ausreißer, die drei übrigen Paare lagen bei −4,2 %/−1,1 %/−2,3 %); `minimal` (`n = 200`,
+  Seeds 12345..12544) Median 1,5340 s → 1,5095 s (−1,6 %, im Laufzeitrauschen des geteilten
+  Hosts). Die versionierten CSVs `ergebnisse/methode_geschwindigkeit_*` bleiben unverändert
+  die Schritt-1-Basismessung.
 
 ## Eingabe- und Annahme-Prüfung sowie Reconciliation (Punkt 4)
 
@@ -2755,6 +2814,14 @@ zusätzlich, dass die gebaute `sicr_batch()`-Hülle keine 12-Ebenen-Arrays mehr 
 Schritt 6, per `identical()` und exaktem RNG-Zustand für `minimal`/`full`,
 `detailed_export = TRUE/FALSE` sowie mit/ohne IBNR und mit/ohne Renten (inklusive
 Ebenenzahl 7/15) und die RNG-exakte Leading-Zero-Maske des `sample_ibnr()`-Scans.
+`tests/methode/test-XL-Umbau.R` prüft den XL-Umbau aus Issue #63, Schritt 7, in drei Blöcken
+(28 Erwartungen im Quelltext): `.xl_prepare_state()`/`.xl_cashflow_internal()` bitgleich für
+`future`/`history`/`total` auf synthetischen Dimnamen-/Formfällen (NULL-Spaltennamen,
+`n = 1`, `h = 1`, `f = 1`, Nullzahlungen, eine aktive Zeile, trailing-zero-Spalten) und
+`minimal`/`full` inklusive `indices`-Pfad, die einmalige Zustandsvorbereitung und
+`.xl_state`-Injektion der gebauten `sicr_batch()`-Hülle samt Bitgleichheit/RNG-Zustand zu
+`sicr(n = 1)`, sowie Referenz-Fallback, Sonderwerte, eigene `inc2cum`/`cum2inc`-Hooks und
+einen unpassenden geteilten Zustand.
 `tests/methode/test-Effizienz.R` prüft die Methoden-Layer-Nachbauten für
 `ibnr_transform2dataframe()`/`prepare_ibnr()` und `generate_annuity_payments()` per
 `expect_identical` gegen die Paketfunktionen auf `minimal`/`full`, synthetischen Randfällen

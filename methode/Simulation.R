@@ -900,6 +900,406 @@ sicr_generate_annuity_payments <- function(annuities,
    out
 }
 
+# XL-Umbau (Issue #63, Schritt 7, nach aktuar3 PR #6): Die XL-Rechnung trennt
+# die ueber die Realisationen eines Aufrufs konstante Historie von den
+# Zukunftszahlungen. .xl_prepare_state() bereitet Index-/XL-Historie,
+# Prioritaet/Limit/Quotenfaktor und den Anschluss am Historienende einmal je
+# Aufruf vor; .xl_cashflow_internal() laesst Zeilen mit verschwindenden
+# Zukunftszahlungen und abschliessende Nullspalten aus, kuerzt die Zukunft auf
+# die letzte nichtverschwindende Spalte und reproduziert fuer "future",
+# "history" und "total" exakt Werte und Dimnames (inklusive NULL-Spaltennamen)
+# der Paketimplementierung. Randfaelle (NA/nicht-finite Werte, ungueltige oder
+# nicht-positive Indizes, fehlender Origin-Jahres-Match, leere History,
+# ungueltiges output, abweichende Formen) laufen ueber
+# .xl_cashflow_reference() mit unveraenderter Paket-Semantik. .xl_cashflow_reference() ist die unveraenderte
+# Referenzrechnung; sie bleibt auch der Rueckfall fuer eigene inc2cum/cum2inc-
+# Hooks. Paket-Namespace und Quelltext von sicr 1.1.1 bleiben unberuehrt.
+
+.xl_cashflow_reference <- function(future_payments,
+                                   claims_list,
+                                   history,
+                                   reinsurance,
+                                   xl_indices_per_claim,
+                                   output,
+                                   inc2cum_fun = NULL,
+                                   cum2inc_fun = NULL) {
+   if (is.null(inc2cum_fun)) {
+      inc2cum_fun <- get("inc2cum", envir = asNamespace("sicr"),
+                         inherits = FALSE)
+   }
+   if (is.null(cum2inc_fun)) {
+      cum2inc_fun <- get("cum2inc", envir = asNamespace("sicr"),
+                         inherits = FALSE)
+   }
+   # Expand history by sampled future payments
+   expanded_history <- cbind(history, future_payments)
+
+   # cumulate expanded_history and minimize to 0, because a negative sum would lead to an error
+   cum_gross_cashflow <- pmax(inc2cum_fun(expanded_history), 0)
+
+   # same operation on indexed expanded history
+   indexed_cum_gross_cashflow <- pmax(
+      inc2cum_fun(expanded_history / xl_indices_per_claim), 0
+   )
+
+   # further operations are only applied to elements > 0
+   idx <- which(cum_gross_cashflow > 0)
+
+   # Calculate adjustment factor for priority and retention
+   adj_factor <- rep(1, nrow(expanded_history) * ncol(expanded_history))
+   adj_factor[idx] <- cum_gross_cashflow[idx] / indexed_cum_gross_cashflow[idx]
+
+   # look up row index of the origin years in dataframe reinsurance
+   origin_years <- match(claims_list$Origin_year, reinsurance$Origin_year)
+
+   # Calculate indexed priority and limit
+   ind_prio <- reinsurance$Priority[origin_years] * adj_factor
+   ind_limit <- reinsurance$Limit[origin_years] * adj_factor
+
+   # apply quota share to get basis for xl
+   cum_gross_cashflow_after_quota <- cum_gross_cashflow *
+      (1 - reinsurance$Quota_share[origin_years])
+
+   # Calculate xl
+   xl <- cum2inc_fun(pmax(pmin(cum_gross_cashflow_after_quota - ind_prio,
+                               ind_limit),
+                          0))
+
+   if (!output %in% c("future", "history", "total")) {
+      output == "future"
+      warning("Parameter 'output' not valid and set to 'future'")
+   }
+
+   if (output == "future") {
+      # Reduce output to future calendar years
+      return(xl[, (ncol(history) + 1):ncol(expanded_history), drop = FALSE])
+   }
+
+   if (output == "history") {
+      # Reduce output to expired calendar years
+      return(xl[, 1:ncol(history), drop = FALSE])
+   } else {
+      return(xl)
+   }
+}
+
+
+.xl_prepare_state <- function(history,
+                              claims_list,
+                              reinsurance,
+                              xl_indices_per_claim,
+                              need_history = TRUE) {
+   if (!is.matrix(history) || !is.double(history) ||
+       nrow(history) < 1L || ncol(history) < 1L) {
+      return(NULL)
+   }
+   if (!is.matrix(xl_indices_per_claim) || !is.double(xl_indices_per_claim) ||
+       ncol(xl_indices_per_claim) < ncol(history) ||
+       nrow(xl_indices_per_claim) != nrow(history)) {
+      return(NULL)
+   }
+   hist_lo <- min(history)
+   hist_hi <- max(history)
+   if (!is.finite(hist_lo) || !is.finite(hist_hi)) {
+      return(NULL)
+   }
+   if (!is.list(claims_list) || is.null(claims_list$Origin_year) ||
+       length(claims_list$Origin_year) != nrow(history)) {
+      return(NULL)
+   }
+   if (is.null(reinsurance) || !is.list(reinsurance) ||
+       is.null(reinsurance$Origin_year) || is.null(reinsurance$Priority) ||
+       is.null(reinsurance$Limit) || is.null(reinsurance$Quota_share)) {
+      return(NULL)
+   }
+   idx_lo <- min(xl_indices_per_claim)
+   idx_hi <- max(xl_indices_per_claim)
+   if (!is.finite(idx_lo) || !is.finite(idx_hi) || idx_lo <= 0) {
+      return(NULL)
+   }
+
+   origin_years <- match(claims_list$Origin_year, reinsurance$Origin_year)
+   if (anyNA(origin_years)) {
+      return(NULL)
+   }
+   priority <- reinsurance$Priority[origin_years]
+   limit <- reinsurance$Limit[origin_years]
+   quota_share <- reinsurance$Quota_share[origin_years]
+   if (!is.numeric(priority) || !is.numeric(limit) ||
+       !is.numeric(quota_share) ||
+       !all(is.finite(priority)) || !all(is.finite(limit)) ||
+       !all(is.finite(quota_share))) {
+      return(NULL)
+   }
+
+   xl_indices_history <- xl_indices_per_claim[, seq_len(ncol(history)),
+                                              drop = FALSE]
+   indexed_history <- history / xl_indices_history
+   quota_factor <- 1 - quota_share
+   state <- list(indexed_history = indexed_history,
+                 priority = priority,
+                 limit = limit,
+                 quota_factor = quota_factor,
+                 history = history,
+                 claims_list = claims_list,
+                 reinsurance = reinsurance,
+                 xl_indices_per_claim = xl_indices_per_claim)
+   if (!isTRUE(need_history)) {
+      # Konservativer Schnellpfad-Schutz gegen Ueberlauf/0*Inf in der
+      # Historienrechnung; extreme Eingaben fallen auf die Referenz zurueck.
+      if (max(hist_hi, -hist_lo) > 1e100 || idx_hi > 1e100 ||
+          idx_lo < 1e-100 || max(abs(priority)) > 1e100 ||
+          max(abs(limit)) > 1e100 || max(abs(quota_share)) > 1e100) {
+         return(NULL)
+      }
+      # Bei nichtpositiver Prioritaet oder Limit kann die Historienrechnung
+      # ueber 0 * Inf ein NaN liefern, das auch inaktive Zeilen (Nullzukunft)
+      # im Referenzpfad als NaN fortsetzt. Diese Zeilen nicht vektoriell
+      # pruefen, sondern nur die betroffene Teilmenge exakt nachrechnen.
+      check_rows <- which(priority <= 0 | limit <= 0)
+      if (length(check_rows) > 0L) {
+         check_history <- history[check_rows, , drop = FALSE]
+         check_indexed <- indexed_history[check_rows, , drop = FALSE]
+         cum_gross_check <- pmax(.sicr_kern_inc2cum_fast(check_history), 0)
+         cum_indexed_check <- pmax(.sicr_kern_inc2cum_fast(check_indexed), 0)
+         idx_check <- which(cum_gross_check > 0)
+         adj_check <- rep(1, length(cum_gross_check))
+         adj_check[idx_check] <-
+            cum_gross_check[idx_check] / cum_indexed_check[idx_check]
+         y_check <- pmax(pmin(
+            cum_gross_check * quota_factor[check_rows] -
+               priority[check_rows] * adj_check,
+            limit[check_rows] * adj_check
+         ), 0)
+         if (!all(is.finite(y_check))) {
+            return(NULL)
+         }
+      }
+      state$xl_history <- NULL
+      state$y_history_end <- NULL
+      return(state)
+   }
+
+   cum_gross_history <- pmax(.sicr_kern_inc2cum_fast(history), 0)
+   cum_indexed_history <- pmax(.sicr_kern_inc2cum_fast(indexed_history), 0)
+   idx_history <- which(cum_gross_history > 0)
+   adj_history <- rep(1, nrow(history) * ncol(history))
+   adj_history[idx_history] <-
+      cum_gross_history[idx_history] / cum_indexed_history[idx_history]
+   ind_prio <- priority * adj_history
+   ind_limit <- limit * adj_history
+   cum_after_quota <- cum_gross_history * quota_factor
+   y_history <- pmax(pmin(cum_after_quota - ind_prio, ind_limit), 0)
+   if (!all(is.finite(y_history))) {
+      return(NULL)
+   }
+   state$xl_history <- sicr::cum2inc(y_history)
+   state$y_history_end <- y_history[, ncol(history)]
+   state
+}
+
+.xl_set_dimnames <- function(x, row_names, col_names) {
+   if (is.null(row_names) && is.null(col_names)) {
+      dimnames(x) <- NULL
+   } else {
+      dimnames(x) <- list(row_names, col_names)
+   }
+   x
+}
+
+
+.xl_cashflow_internal <- function(future_payments,
+                                  claims_list,
+                                  history,
+                                  reinsurance,
+                                  xl_indices_per_claim,
+                                  output,
+                                  xl_state = NULL) {
+   if (!output %in% c("future", "history", "total")) {
+      return(.xl_cashflow_reference(
+         future_payments = future_payments,
+         claims_list = claims_list,
+         history = history,
+         reinsurance = reinsurance,
+         xl_indices_per_claim = xl_indices_per_claim,
+         output = output
+      ))
+   }
+
+   if (!is.null(xl_state) &&
+       !(identical(xl_state$history, history) &&
+         identical(xl_state$claims_list, claims_list) &&
+         identical(xl_state$reinsurance, reinsurance) &&
+         identical(xl_state$xl_indices_per_claim, xl_indices_per_claim))) {
+      # Geteilter Zustand passt nicht zu den aktuellen Eingaben (z. B. eigener
+      # sim_fun-Loop); dann konservativ nicht verwenden.
+      xl_state <- NULL
+   }
+   need_history <- !identical(output, "future")
+   if (is.null(xl_state)) {
+      xl_state <- .xl_prepare_state(
+         history = history,
+         claims_list = claims_list,
+         reinsurance = reinsurance,
+         xl_indices_per_claim = xl_indices_per_claim,
+         need_history = need_history
+      )
+   } else if (need_history && is.null(xl_state$xl_history)) {
+      xl_state <- .xl_prepare_state(
+         history = history,
+         claims_list = claims_list,
+         reinsurance = reinsurance,
+         xl_indices_per_claim = xl_indices_per_claim,
+         need_history = TRUE
+      )
+   }
+
+   n <- nrow(history)
+   historical_columns <- ncol(history)
+   future_columns <- NCOL(future_payments)
+   fast_path <- !is.null(xl_state) &&
+      is.matrix(future_payments) &&
+      is.double(future_payments) &&
+      nrow(future_payments) == n &&
+      future_columns >= 1L &&
+      is.matrix(xl_indices_per_claim) &&
+      is.double(xl_indices_per_claim) &&
+      ncol(xl_indices_per_claim) == historical_columns + future_columns &&
+      !anyNA(future_payments)
+
+   if (!fast_path) {
+      return(.xl_cashflow_reference(
+         future_payments = future_payments,
+         claims_list = claims_list,
+         history = history,
+         reinsurance = reinsurance,
+         xl_indices_per_claim = xl_indices_per_claim,
+         output = output
+      ))
+   }
+
+   history_colnames <- colnames(history)
+   future_colnames <- colnames(future_payments)
+   if (is.null(history_colnames) && is.null(future_colnames)) {
+      output_colnames <- NULL
+   } else {
+      if (is.null(history_colnames)) {
+         history_colnames <- rep("", historical_columns)
+      }
+      if (is.null(future_colnames)) {
+         future_colnames <- rep("", future_columns)
+      }
+      output_colnames <- c(history_colnames, future_colnames)
+   }
+   output_rownames <- rownames(history)
+   if (is.null(output_rownames)) {
+      output_rownames <- rownames(future_payments)
+   }
+   if (n == 1L && is.null(output_rownames) && !is.null(output_colnames)) {
+      # cum2inc() legt bei einer einzeiligen Matrix ohne Zeilennamen den
+      # ersten Spaltennamen als Zeilennamen an; fuer exakte Gleichheit mit
+      # der Paketausgabe hier nachbilden.
+      output_rownames <- output_colnames[[1L]]
+   }
+
+   if (output == "history") {
+      result <- xl_state$xl_history
+      history_output_colnames <-
+         if (is.null(output_colnames)) NULL else
+            output_colnames[seq_len(historical_columns)]
+      return(.xl_set_dimnames(result, output_rownames,
+                              history_output_colnames))
+   }
+
+   nonzero_cells <- which(future_payments != 0)
+   if (length(nonzero_cells) == 0L) {
+      active_rows <- integer(0)
+      last_used_column <- 0L
+   } else {
+      last_used_column <- ((max(nonzero_cells) - 1L) %/% n) + 1L
+      active_rows <- sort(unique(((nonzero_cells - 1L) %% n) + 1L))
+   }
+
+   xl_future <- matrix(0, nrow = n, ncol = future_columns)
+   if (length(active_rows) == 0L) {
+      # All rows have zero future payments, so the future part is zero.
+   } else {
+      active_count <- length(active_rows)
+      used_future <- seq_len(last_used_column)
+      active_history <- history[active_rows, , drop = FALSE]
+      active_future <- future_payments[active_rows, used_future, drop = FALSE]
+      active_indices_future <-
+         xl_indices_per_claim[active_rows,
+                              historical_columns + used_future,
+                              drop = FALSE]
+      active_indexed_history <-
+         xl_state$indexed_history[active_rows, , drop = FALSE]
+
+      expanded_active <- cbind(active_history, active_future)
+      indexed_active <- cbind(active_indexed_history,
+                              active_future / active_indices_future)
+      need_columns <- historical_columns + seq.int(0L, last_used_column)
+      cum_gross <- pmax(
+         .sicr_kern_inc2cum_fast(expanded_active)[
+            , need_columns, drop = FALSE
+         ],
+         0
+      )
+      cum_indexed <- pmax(
+         .sicr_kern_inc2cum_fast(indexed_active)[
+            , need_columns, drop = FALSE
+         ],
+         0
+      )
+
+      idx <- which(cum_gross > 0)
+      adj_factor <- rep(1, active_count * (last_used_column + 1L))
+      adj_factor[idx] <-
+         cum_gross[idx] / cum_indexed[idx]
+      active_priority <- xl_state$priority[active_rows]
+      active_limit <- xl_state$limit[active_rows]
+      active_quota_factor <- xl_state$quota_factor[active_rows]
+      ind_prio <- active_priority * adj_factor
+      ind_limit <- active_limit * adj_factor
+      cum_after_quota <- cum_gross * active_quota_factor
+      y_cum <- pmax(pmin(cum_after_quota - ind_prio, ind_limit), 0)
+
+      if (!all(is.finite(y_cum))) {
+         return(.xl_cashflow_reference(
+            future_payments = future_payments,
+            claims_list = claims_list,
+            history = history,
+            reinsurance = reinsurance,
+            xl_indices_per_claim = xl_indices_per_claim,
+            output = output
+         ))
+      }
+
+      xl_future_active <- y_cum[, -1L, drop = FALSE] -
+         y_cum[, -ncol(y_cum), drop = FALSE]
+      if (active_count == 1L) {
+         xl_future[active_rows, used_future] <-
+            as.numeric(xl_future_active)
+      } else {
+         xl_future[active_rows, used_future] <- xl_future_active
+      }
+   }
+
+   if (output == "future") {
+      future_output_colnames <-
+         if (is.null(output_colnames)) NULL else
+            output_colnames[historical_columns + seq_len(future_columns)]
+      return(.xl_set_dimnames(xl_future, output_rownames,
+                              future_output_colnames))
+   }
+
+   total <- matrix(0, nrow = n,
+                   ncol = historical_columns + future_columns)
+   total[, seq_len(historical_columns)] <- xl_state$xl_history
+   total[, historical_columns + seq_len(future_columns)] <- xl_future
+   return(.xl_set_dimnames(total, output_rownames, output_colnames))
+}
+
 .sicr_kern_make_xl_cashflow <- function(orig_xl, parent) {
    inc2cum <- get("inc2cum", envir = parent, inherits = TRUE)
    cum2inc <- get("cum2inc", envir = parent, inherits = TRUE)
@@ -912,166 +1312,81 @@ sicr_generate_annuity_payments <- function(annuities,
    gen_xl_idx <- get("generate_xl_indices_per_claim", envir = parent,
                      inherits = TRUE)
    state <- new.env(parent = emptyenv())
+
+   resolve_indices <- function(claims_list, history, reinsurance, indices,
+                               xl_indices_per_claim) {
+      if (!is.null(xl_indices_per_claim)) {
+         return(xl_indices_per_claim)
+      }
+      if (is.null(indices) || is.null(colnames(history))) {
+         return(NULL)
+      }
+      first_orig_year <- min(as.integer(colnames(history)))
+      last_orig_year <- max(as.integer(colnames(history)))
+      if (is.na(first_orig_year) || is.na(last_orig_year)) {
+         return(NULL)
+      }
+      if (!exists("xl_base", envir = state, inherits = FALSE) ||
+          !identical(state$first_orig_year, first_orig_year) ||
+          !identical(state$last_orig_year, last_orig_year) ||
+          !identical(state$reinsurance, reinsurance) ||
+          !identical(state$indices, indices)) {
+         synthetisch <- data.frame(
+            Origin_year = first_orig_year:last_orig_year,
+            Claim_id = as.character(first_orig_year:last_orig_year)
+         )
+         state$xl_base <- gen_xl_idx(
+            claims_list = synthetisch, reinsurance = reinsurance,
+            indices = indices, first_orig_year = first_orig_year,
+            last_orig_year = last_orig_year
+         )
+         state$first_orig_year <- first_orig_year
+         state$last_orig_year <- last_orig_year
+         state$reinsurance <- reinsurance
+         state$indices <- indices
+      }
+      row_idx <- match(as.character(claims_list$Origin_year),
+                       rownames(state$xl_base))
+      if (anyNA(row_idx)) {
+         return(NULL)
+      }
+      xl_idx <- state$xl_base[row_idx, , drop = FALSE]
+      rownames(xl_idx) <- claims_list$Claim_id
+      xl_idx
+   }
+
    function(future_payments, claims_list, history, reinsurance,
             indices = NULL, xl_indices_per_claim = NULL,
-            output = "future") {
-      if (!identical(output, "future") ||
-          !is.matrix(future_payments) || !is.matrix(history) ||
-          !is.numeric(future_payments) || !is.numeric(history) ||
-          is.data.frame(future_payments) || is.data.frame(history)) {
-         return(orig_xl(future_payments = future_payments,
-                        claims_list = claims_list, history = history,
-                        reinsurance = reinsurance, indices = indices,
-                        xl_indices_per_claim = xl_indices_per_claim,
-                        output = output))
+            output = "future", .xl_state = NULL) {
+      xl_idx <- resolve_indices(claims_list, history, reinsurance, indices,
+                                xl_indices_per_claim)
+      if (is.null(xl_idx)) {
+         return(orig_xl(
+            future_payments = future_payments,
+            claims_list = claims_list, history = history,
+            reinsurance = reinsurance, indices = indices,
+            xl_indices_per_claim = xl_indices_per_claim,
+            output = output
+         ))
       }
-      n <- nrow(future_payments)
-      h_count <- ncol(history)
-      f_count <- ncol(future_payments)
-      if (n < 1L || h_count < 1L || f_count < 1L ||
-          n != nrow(history) || anyNA(future_payments) ||
-          anyNA(history) || length(claims_list$Origin_year) != n) {
-         return(orig_xl(future_payments = future_payments,
-                        claims_list = claims_list, history = history,
-                        reinsurance = reinsurance, indices = indices,
-                        xl_indices_per_claim = xl_indices_per_claim,
-                        output = output))
-      }
-      if (is.null(xl_indices_per_claim)) {
-         if (is.null(indices) || is.null(colnames(history))) {
-            return(orig_xl(future_payments = future_payments,
-                           claims_list = claims_list, history = history,
-                           reinsurance = reinsurance, indices = indices,
-                           xl_indices_per_claim = xl_indices_per_claim,
-                           output = output))
-         }
-         first_orig_year <- min(as.integer(colnames(history)))
-         last_orig_year <- max(as.integer(colnames(history)))
-         if (is.na(first_orig_year) || is.na(last_orig_year)) {
-            return(orig_xl(future_payments = future_payments,
-                           claims_list = claims_list, history = history,
-                           reinsurance = reinsurance, indices = indices,
-                           xl_indices_per_claim = xl_indices_per_claim,
-                           output = output))
-         }
-         if (!exists("xl_base", envir = state, inherits = FALSE) ||
-             !identical(state$first_orig_year, first_orig_year) ||
-             !identical(state$last_orig_year, last_orig_year) ||
-             !identical(state$reinsurance, reinsurance) ||
-             !identical(state$indices, indices)) {
-            synthetisch <- data.frame(
-               Origin_year = first_orig_year:last_orig_year,
-               Claim_id = as.character(first_orig_year:last_orig_year)
-            )
-            state$xl_base <- gen_xl_idx(
-               claims_list = synthetisch, reinsurance = reinsurance,
-               indices = indices, first_orig_year = first_orig_year,
-               last_orig_year = last_orig_year
-            )
-            state$first_orig_year <- first_orig_year
-            state$last_orig_year <- last_orig_year
-            state$reinsurance <- reinsurance
-            state$indices <- indices
-         }
-         row_idx <- match(as.character(claims_list$Origin_year),
-                          rownames(state$xl_base))
-         if (anyNA(row_idx)) {
-            return(orig_xl(future_payments = future_payments,
-                           claims_list = claims_list, history = history,
-                           reinsurance = reinsurance, indices = indices,
-                           xl_indices_per_claim = NULL,
-                           output = output))
-         }
-         xl_indices_per_claim <- state$xl_base[row_idx, , drop = FALSE]
-         rownames(xl_indices_per_claim) <- claims_list$Claim_id
-      }
-      if (!is.matrix(xl_indices_per_claim) ||
-          nrow(xl_indices_per_claim) != n ||
-          ncol(xl_indices_per_claim) < h_count + f_count) {
-         return(orig_xl(future_payments = future_payments,
-                        claims_list = claims_list, history = history,
-                        reinsurance = reinsurance, indices = indices,
-                        xl_indices_per_claim = xl_indices_per_claim,
-                        output = output))
-      }
-      origin_years_all <- match(claims_list$Origin_year,
-                                reinsurance$Origin_year)
-      if (anyNA(origin_years_all)) {
-         return(orig_xl(future_payments = future_payments,
-                        claims_list = claims_list, history = history,
-                        reinsurance = reinsurance, indices = indices,
-                        xl_indices_per_claim = xl_indices_per_claim,
-                        output = output))
-      }
-      nz <- future_payments != 0
-      lin <- which(nz)
-      out <- matrix(0, nrow = n, ncol = f_count)
-      rn <- rownames(history)
-      if (is.null(rn)) rn <- rownames(future_payments)
-      if (!is.null(rn)) rownames(out) <- rn
-      cn <- colnames(future_payments)
-      if (!is.null(cn)) {
-         colnames(out) <- cn
-      } else if (!is.null(colnames(history))) {
-         colnames(out) <- rep("", f_count)
-      }
-      if (!length(lin)) return(out)
-      # which() liefert aufsteigende lineare Indizes (spaltenweise): die
-      # groesste Spalte mit Nichtnull ist damit direkt das letzte Element.
-      k <- (lin[length(lin)] - 1L) %/% n + 1L
-      active <- sort(unique((lin - 1L) %% n + 1L))
-      hist_a <- history[active, , drop = FALSE]
-      fut_a <- future_payments[active, seq_len(k), drop = FALSE]
-      idx_a <- xl_indices_per_claim[active, seq_len(h_count + k),
-                                    drop = FALSE]
-      expanded_a <- cbind(hist_a, fut_a)
       if (!use_fast_inc2cum) {
-         # Custom inc2cum/cum2inc-Hooks im Elternscope (wie vor Schritt 4)
-         # bleiben wirksam; der Schnellpfad gilt nur fuer unveraenderte
-         # Paketfunktionen.
-         cum_gross <- pmax(inc2cum(expanded_a), 0)
-         indexed_cum <- pmax(inc2cum(expanded_a / idx_a), 0)
-         ix <- which(cum_gross > 0)
-         adj <- rep(1, nrow(expanded_a) * ncol(expanded_a))
-         adj[ix] <- cum_gross[ix] / indexed_cum[ix]
-         origin_years <- origin_years_all[active]
-         ind_prio <- reinsurance$Priority[origin_years] * adj
-         ind_limit <- reinsurance$Limit[origin_years] * adj
-         after_quota <- cum_gross *
-            (1 - reinsurance$Quota_share[origin_years])
-         xl <- cum2inc(pmax(pmin(after_quota - ind_prio, ind_limit), 0))
-         xl_future <- xl[, h_count + seq_len(k), drop = FALSE]
-         if (length(active) == 1L) {
-            out[active, seq_len(k)] <- as.numeric(xl_future)
-         } else {
-            out[active, seq_len(k)] <- xl_future
-         }
-         return(out)
+         # Eigene inc2cum/cum2inc-Hooks im Elternscope bleiben wirksam; die
+         # Referenzrechnung ruft sie in der bisherigen Reihenfolge auf.
+         return(.xl_cashflow_reference(
+            future_payments = future_payments,
+            claims_list = claims_list, history = history,
+            reinsurance = reinsurance,
+            xl_indices_per_claim = xl_idx, output = output,
+            inc2cum_fun = inc2cum, cum2inc_fun = cum2inc
+         ))
       }
-      cum_gross_full <- .sicr_kern_inc2cum_fast(expanded_a)
-      indexed_cum_full <- .sicr_kern_inc2cum_fast(expanded_a / idx_a)
-      # Nur Spalten h_count..h_count+k werden fuer die Differenzen der
-      # Zukunftsspalten h_count+1..h_count+k benoetigt.
-      need <- h_count:(h_count + k)
-      cum_gross <- pmax(cum_gross_full[, need, drop = FALSE], 0)
-      indexed_cum <- pmax(indexed_cum_full[, need, drop = FALSE], 0)
-      ix <- which(cum_gross > 0)
-      adj <- rep(1, length(cum_gross))
-      adj[ix] <- cum_gross[ix] / indexed_cum[ix]
-      origin_years <- origin_years_all[active]
-      ind_prio <- reinsurance$Priority[origin_years] * adj
-      ind_limit <- reinsurance$Limit[origin_years] * adj
-      after_quota <- cum_gross *
-         (1 - reinsurance$Quota_share[origin_years])
-      xl_cum <- pmax(pmin(after_quota - ind_prio, ind_limit), 0)
-      xl_future <- xl_cum[, seq.int(2L, k + 1L), drop = FALSE] -
-         xl_cum[, seq_len(k), drop = FALSE]
-      if (length(active) == 1L) {
-         out[active, seq_len(k)] <- as.numeric(xl_future)
-      } else {
-         out[active, seq_len(k)] <- xl_future
-      }
-      out
+      .xl_cashflow_internal(
+         future_payments = future_payments,
+         claims_list = claims_list, history = history,
+         reinsurance = reinsurance,
+         xl_indices_per_claim = xl_idx, output = output,
+         xl_state = .xl_state
+      )
    }
 }
 
@@ -1454,6 +1769,7 @@ sicr_generate_annuity_payments <- function(annuities,
    env <- new.env(parent = parent)
    orig_xl <- get("xl_cashflow", envir = parent, inherits = TRUE)
    env$xl_cashflow <- .sicr_kern_make_xl_cashflow(orig_xl, parent)
+   env$.xl_prepare_state <- .xl_prepare_state
    env$.sicr_kern_make_sample_ibnr <- .sicr_kern_make_sample_ibnr
    env$.sicr_kern_make_sample_next_year <-
       .sicr_kern_make_sample_next_year
@@ -1638,6 +1954,27 @@ sicr_generate_annuity_payments <- function(annuities,
       aus[[length(aus) + 1L]] <- e
    }
    aus
+}
+
+.sicr_batch_patch_prefix_xl <- function(prefix) {
+   # Issue #63, Schritt 7: den konstanten XL-Zustand (Historie, Indizes,
+   # Prioritaet/Limit/Quote) einmal je sicr_batch()-Aufruf vorbereiten; die
+   # Realisationen teilen ihn, die Zukunftsrechnung bleibt je Seed exakt.
+   c(prefix, list(quote({
+      .sicr_kern_xl_state <- NULL
+      if (exists("include_reinsurance", inherits = FALSE) &&
+          isTRUE(include_reinsurance) &&
+          exists("xl_indices_per_claim", inherits = FALSE) &&
+          exists("large_claims_list", inherits = FALSE) &&
+          exists("history", inherits = FALSE) &&
+          exists("reinsurance", inherits = FALSE) &&
+          exists(".xl_prepare_state", inherits = TRUE)) {
+         .sicr_kern_xl_state <- .xl_prepare_state(
+            history, large_claims_list, reinsurance, xl_indices_per_claim,
+            need_history = FALSE
+         )
+      }
+   })))
 }
 
 .sicr_batch_patch_suffix <- function(suffix) {
@@ -1954,6 +2291,25 @@ sicr_generate_annuity_payments <- function(annuities,
                   as.name("known_claims_gross"))
    aus <- ersetze(aus, "known_claims_realisation[,,12]",
                   as.name("known_claims_gross"))
+   setze_xl_state <- function(e) {
+      if (!is.call(e)) return(e)
+      if (identical(e[[1L]], as.name("xl_cashflow"))) {
+         args <- as.list(e)
+         nms <- names(args)
+         if (is.null(nms)) nms <- rep("", length(args))
+         if (!(".xl_state" %in% nms)) {
+            args[[length(args) + 1L]] <- quote(.sicr_kern_xl_state)
+            names(args) <- c(nms, ".xl_state")
+            return(as.call(args))
+         }
+         return(e)
+      }
+      for (j in seq_along(e)[-1L]) {
+         if (is.call(e[[j]])) e[[j]] <- setze_xl_state(e[[j]])
+      }
+      e
+   }
+   aus <- setze_xl_state(aus)
    text <- paste(deparse(aus), collapse = "")
    if (grepl("known_claims_realisation", text, fixed = TRUE) ||
        grepl("known_claims_array", text, fixed = TRUE) ||
@@ -1988,6 +2344,7 @@ sicr_generate_annuity_payments <- function(annuities,
    prefix <- exprs[seq_len(loop_idx - 1L)]
    prefix <- .sicr_kern_patch_prefix(prefix)
    prefix <- .sicr_batch_patch_prefix_arrays(prefix)
+   prefix <- .sicr_batch_patch_prefix_xl(prefix)
    suffix <- exprs[loop_idx:length(exprs)]
    letzte <- suffix[[length(suffix)]]
    if (!is.call(letzte) || !identical(letzte[[1L]], as.name("return")) ||
