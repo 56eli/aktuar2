@@ -81,6 +81,11 @@
 "tests/verbesserungen/test-kombiniert.R","Kombiniert: E-F04, E-F05 und E-V01 wirken gemeinsam",TRUE,FALSE,FALSE,FALSE
 "tests/verbesserungen/test-kombiniert.R","Validierung: Positionskorrekturen weisen fehlende oder doppelte Jahre ab",TRUE,FALSE,FALSE,FALSE
 "tests/verbesserungen/test-kombiniert.R","Validierung: reinsurance_ok_v weist AAD/AAL-Spalten ab",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Base-R-Prepare.R","Base-R prepare_data: Wrapper entsprechen Paket auf minimal/full",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Base-R-Prepare.R","Base-R prepare_data: Attributreihenfolge, Permutation und Randfaelle",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Base-R-Prepare.R","Base-R prepare_data: attach_future_annuities Warnung und Rueckfaelle",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Base-R-Prepare.R","Base-R prepare_data: Einbindung in prepare_data, Szenario und Bootstrap",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Base-R-Prepare.R","Base-R prepare_data: Bootstrap-Fast-Pfad nutzt lokalen attach-Wrapper",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Batch.R","Batch: sicr_batch() entspricht sicr(n = 1) je Realisation auf minimal und full",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Batch.R","Batch: Standardlauf entspricht ungebatchter Referenz auf minimal und full",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Batch.R","Batch: M4-EB, M6-Zaehlschicht und E2E entsprechen ungebatchter Referenz",TRUE,FALSE,FALSE,FALSE
