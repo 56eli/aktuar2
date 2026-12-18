@@ -20,6 +20,25 @@
 # bleiben unverändert.
 
 .sicr_batch_cache <- new.env(parent = emptyenv())
+.sicr_batch_cache$templates <- list()
+.sicr_batch_cache$template_stats <- c(hits = 0L, misses = 0L, entries = 0L)
+.sicr_batch_template_limit <- 32L
+
+.sicr_batch_cache_stats <- function() {
+   stats <- .sicr_batch_cache$template_stats
+   if (is.null(stats)) stats <- c(hits = 0L, misses = 0L, entries = 0L)
+   stats
+}
+
+.sicr_batch_cache_reset <- function() {
+   .sicr_batch_cache$templates <- list()
+   .sicr_batch_cache$template_stats <- c(hits = 0L, misses = 0L, entries = 0L)
+   if (exists("standard_function", envir = .sicr_batch_cache,
+              inherits = FALSE)) {
+      rm("standard_function", envir = .sicr_batch_cache)
+   }
+   invisible(NULL)
+}
 
 # Klasse der Historie-Matrix aus sicr::generate_history_per_claim(): das Paket
 # subsettet ein xtabs/table-Objekt mit drop = FALSE; welche Klasse [.table
@@ -3569,24 +3588,55 @@ sicr_generate_annuity_payments <- function(annuities,
 }
 
 .sicr_batch_template <- function(sim_fun) {
-   if (!exists("default", envir = .sicr_batch_cache, inherits = FALSE)) {
-      standard <- sicr::sicr
-      assign("default", list(body = body(standard),
-                             template = .sicr_batch_build(standard)),
-             envir = .sicr_batch_cache)
+   # Issue #63, Schritt 10: die gepatchte Huelle haengt nur von exaktem Body
+   # und exakten Formals ab (nicht von der Umgebung; Tail-/Hook-Closures
+   # werden erst per .sicr_kern_env(environment(sim_fun)) je Aufruf gebunden).
+   # Der Cache ist auf .sicr_batch_template_limit Eintraege begrenzt und ueber
+   # .sicr_batch_cache_reset() leerbar; Fehler aus .sicr_batch_build werden
+   # nicht gespeichert.
+   if (!is.function(sim_fun)) {
+      stop("sim_fun muss eine Funktion sein.", call. = FALSE)
    }
-   standard <- get("default", envir = .sicr_batch_cache, inherits = FALSE)
-   if (identical(body(sim_fun), standard$body)) {
-      return(standard$template)
+   key_body <- body(sim_fun)
+   key_formals <- formals(sim_fun)
+   entries <- .sicr_batch_cache$templates
+   stats <- .sicr_batch_cache$template_stats
+   if (is.null(entries)) entries <- list()
+   if (is.null(stats)) stats <- c(hits = 0L, misses = 0L, entries = 0L)
+   if (length(entries)) {
+      for (i in seq_along(entries)) {
+         if (identical(entries[[i]]$body, key_body) &&
+             identical(entries[[i]]$formals, key_formals)) {
+            stats[["hits"]] <- stats[["hits"]] + 1L
+            .sicr_batch_cache$template_stats <- stats
+            return(entries[[i]]$template)
+         }
+      }
    }
-   .sicr_batch_build(sim_fun)
+   stats[["misses"]] <- stats[["misses"]] + 1L
+   .sicr_batch_cache$template_stats <- stats
+   template <- .sicr_batch_build(sim_fun)
+   if (length(entries) >= .sicr_batch_template_limit) {
+      entries <- entries[-1L]
+   }
+   entries[[length(entries) + 1L]] <- list(
+      body = key_body, formals = key_formals, template = template
+   )
+   .sicr_batch_cache$templates <- entries
+   stats[["entries"]] <- length(entries)
+   .sicr_batch_cache$template_stats <- stats
+   template
 }
 
 .sicr_batch_function <- function(sim_fun) {
-   # Setup-Sharing (Issue #63, Schritt 5): die unveraenderte Standardfunktion
+   # Setup-Sharing (Issue #63, Schritt 5/10): die unveraenderte Standardfunktion
    # sicr::sicr wird ueber Szenario-/Backtest-Aufrufe hinweg einmal als
    # gebatchte Funktion aufgebaut und wiederverwendet; jede Ausfuehrung haelt
-   # ihren eigenen Rahmen, nur die unveraenderliche Huelle wird geteilt.
+   # ihren eigenen Rahmen, nur die unveraenderliche Huelle wird geteilt. Fuer
+   # eigene sim_fun/Hooks werden nur Body/Formals-Template gecacht; die
+   # zusammengesetzte Funktion und ihre Kern-Umgebung entstehen je Aufruf neu,
+   # damit unterschiedliche tail_factor-/annuity_tail_factor-Closures oder
+   # Custom-Hooks mit gleichem Body sich nicht vermischen.
    if (identical(sim_fun, sicr::sicr)) {
       if (!exists("standard_function", envir = .sicr_batch_cache,
                  inherits = FALSE)) {
