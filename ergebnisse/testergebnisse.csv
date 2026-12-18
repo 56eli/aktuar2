@@ -132,6 +132,10 @@
 "tests/methode/test-Kernschleifen.R","Kernschleifen: sample_next_year Fast-Pfad und Tailfaktor-Cache halten Overrides",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Kernschleifen.R","Kernschleifen: sample_ibnr Cache-Invalidierung und Faktortabelle bleiben bitgleich",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Kernschleifen.R","Kernschleifen: Future-Renten-Scan bleibt auf den Tail begrenzt und Export bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Kontext-Architektur.R","Kontext-Architektur: Variantenreihe beschraenkt Ansichten auf Ist-Jahre",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Kontext-Architektur.R","Kontext-Architektur: Variantenreihe nutzt detailed_export = FALSE",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Kontext-Architektur.R","Kontext-Architektur: generate_pools-Fast-Pfad und Rueckfaelle sind bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-Kontext-Architektur.R","Kontext-Architektur: Batch-Huellenmuster werden per AST erkannt",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Leichte-Helfer.R","Leichte Helfer: IBNR-Funktionen entsprechen sicr auf minimal/full",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Leichte-Helfer.R","Leichte Helfer: IBNR-Randfaelle und Paket-Fallbacks bleiben bitgleich",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Leichte-Helfer.R","Leichte Helfer: generate_xl_indices_per_claim entspricht sicr inklusive Randfaelle",TRUE,FALSE,FALSE,FALSE
