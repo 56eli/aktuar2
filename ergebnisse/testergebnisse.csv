@@ -211,3 +211,6 @@
 "tests/methode/test-Validierung.R","Validierung: M/T-Konsistenz und Annahme-Horizont",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Validierung.R","Validierung: bestehende Eingabepruefungen und Zusatzstrukturen",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-Validierung.R","Validierung: Standardlauf, Reconciliation und Writer",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-XL-Umbau.R","XL-Umbau: prepare_state und interner Pfad sind bitgleich inklusive Dimnames",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-XL-Umbau.R","XL-Umbau: sicr_batch teilt den XL-Zustand einmal und bleibt bitgleich",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-XL-Umbau.R","XL-Umbau: Referenz-Fallback, Hooks und Sonderwerte bleiben bitgleich",TRUE,FALSE,FALSE,FALSE
