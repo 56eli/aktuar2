@@ -37,6 +37,10 @@
               inherits = FALSE)) {
       rm("standard_function", envir = .sicr_batch_cache)
    }
+   if (exists("series_function", envir = .sicr_batch_cache,
+              inherits = FALSE)) {
+      rm("series_function", envir = .sicr_batch_cache)
+   }
    invisible(NULL)
 }
 
@@ -3691,4 +3695,286 @@ sicr_batch <- function(seeds,
    argumente$ibnr_prepared_list <- ibnr_prepared_list
    fun <- .sicr_batch_function(sim_fun)
    do.call(fun, argumente)
+}
+
+# Setup-Sharing fuer sicr_series() (Issue #63, Schritt 11).
+#
+# Das Paket-sicr_series() ruft sicr(n = 1, seed = seed - 1 + realisation)
+# je Realisation auf und wiederholt damit das komplette sicr()-Setup. Der
+# lokale Wrapper nutzt dieselbe AST-gepatchte sicr()-Huelle wie sicr_batch()
+# und fuehrt das Setup einmal aus; je Realisation setzt der innere Lauf
+# weiterhin exakt set.seed(seed - 1 + realisation). Reduktion auf columns,
+# drop_ibnr_claims, rowSums(dims = 2), simplify2array, Attribute und Dimnames
+# entsprechen Zeile fuer Zeile dem Paket. Setup-Warnungen werden je Aufruf
+# gesammelt und vor jeder Realisation mit unveraenderter Bedingung und
+# unveraendertem conditionCall wiederholt; Fehler in der Validierung tragen
+# wie im Paket den conditionCall des sicr(n = 1, ...)-Aufrufs. Bei
+# progress != FALSE, ungewoehnlichen n/seed-Werten, fehlenden Argumenten oder
+# wenn die erwartete sicr()-Struktur nicht gebaut werden kann, ruft der
+# Wrapper unveraendert sicr::sicr_series() auf. Paket-Namespace, Defaults und
+# Ergebnis-CSVs bleiben unberuehrt.
+
+.sicr_series_condition_call <- quote(
+   sicr(n = 1,
+        large_claims_list = large_claims_list,
+        first_orig_year = first_orig_year,
+        last_orig_year = last_orig_year,
+        pools = pools,
+        indices = indices,
+        history = history,
+        exposure = exposure,
+        years_for_ibnr_pools = years_for_ibnr_pools,
+        active_annuities = active_annuities,
+        age_shift = age_shift,
+        mortality = mortality,
+        reinsurance = reinsurance,
+        seed = seed - 1 + realisation,
+        progress = FALSE,
+        summary = FALSE,
+        detailed_export = TRUE)
+)
+
+.sicr_series_patch_prefix <- function(prefix) {
+   patch <- function(e) {
+      if (!is.call(e)) return(e)
+      if (identical(e[[1L]], as.name("<-")) && length(e) >= 3L &&
+          is.call(e[[3L]]) && identical(e[[3L]][[1L]], as.name("function"))) {
+         return(e)
+      }
+      if (identical(e[[1L]], as.name("stop")) && length(e) == 2L &&
+          is.character(e[[2L]])) {
+         return(call("stop", call("simpleError", e[[2L]],
+                                  call = as.name("series_condition_call"))))
+      }
+      if (identical(e[[1L]], as.name("warning")) && length(e) == 2L &&
+          is.character(e[[2L]])) {
+         return(call("warning", call("simpleWarning", e[[2L]],
+                                     call = as.name("series_condition_call"))))
+      }
+      if (length(e) > 1L) {
+         for (j in seq.int(2L, length(e))) {
+            if (!is.null(e[[j]]) && is.call(e[[j]])) {
+               e[[j]] <- patch(e[[j]])
+            }
+         }
+      }
+      e
+   }
+   lapply(prefix, patch)
+}
+
+.sicr_series_function <- function() {
+   if (exists("series_function", envir = .sicr_batch_cache,
+              inherits = FALSE)) {
+      return(get("series_function", envir = .sicr_batch_cache,
+                 inherits = FALSE))
+   }
+   if (!identical(as.character(utils::packageVersion("sicr")), "1.1.1")) {
+      stop("sicr-Version ist nicht 1.1.1; Paket-Fallback verwenden.",
+           call. = FALSE)
+   }
+   tpl <- .sicr_batch_template(sicr::sicr)
+   b <- tpl$body
+   if (!is.call(b) || !identical(b[[1L]], as.name("{"))) {
+      stop("sicr_batch()-Huelle hat keinen nachvollziehbaren Koerper.",
+           call. = FALSE)
+   }
+   teile <- as.list(b)[-1L]
+   ist_marker <- function(e) {
+      is.call(e) && identical(e[[1L]], as.name("<-")) &&
+         identical(e[[2L]], as.name(".sicr_batch_progress"))
+   }
+   marker <- vapply(teile, ist_marker, logical(1L))
+   if (sum(marker) != 1L) {
+      stop("sicr_batch()-Huelle enthaelt keinen eindeutigen Setup-Marker.",
+           call. = FALSE)
+   }
+   mi <- which(marker)
+   if (mi < 2L) {
+      stop("sicr_batch()-Huelle enthaelt kein Setup vor dem Marker.",
+           call. = FALSE)
+   }
+   prefix <- .sicr_series_patch_prefix(teile[seq_len(mi - 1L)])
+   rest <- teile[mi:length(teile)]
+   condition_assignment <- call(
+      "<-", as.name("series_condition_call"),
+      call("quote", .sicr_series_condition_call)
+   )
+   setup_init <- quote(.sicr_series_setup_warnings <- list())
+   handler <- quote(function(w) {
+      .sicr_series_setup_warnings[[length(.sicr_series_setup_warnings) + 1L]] <<- w
+      invokeRestart("muffleWarning")
+   })
+   prefix_call <- as.call(c(as.name("{"), prefix, list(quote(NULL))))
+   capture_inner <- as.call(list(
+      as.name("withCallingHandlers"), prefix_call, handler
+   ))
+   names(capture_inner) <- c("", "", "warning")
+   error_handler <- quote(function(e) {
+      for (.sicr_series_w in .sicr_series_setup_warnings) {
+         warning(.sicr_series_w)
+      }
+      stop(e)
+   })
+   capture_expr <- as.call(list(
+      as.name("tryCatch"), capture_inner,
+      error = error_handler
+   ))
+   loop_idx <- which(vapply(rest, function(e) {
+      is.call(e) && identical(e[[1L]], as.name("for"))
+   }, logical(1L)))
+   if (length(loop_idx) != 1L) {
+      stop("sicr_batch()-Huelle enthaelt keine eindeutige Realisationsschleife.",
+           call. = FALSE)
+   }
+   li <- loop_idx
+   loop <- rest[[li]]
+   loop_body <- loop[[4L]]
+   if (!is.call(loop_body) || !identical(loop_body[[1L]], as.name("{"))) {
+      stop("sicr_batch()-Schleife hat keinen nachvollziehbaren Koerper.",
+           call. = FALSE)
+   }
+   replay <- quote(for (.sicr_series_w in .sicr_series_setup_warnings) {
+      warning(.sicr_series_w)
+   })
+   loop[[4L]] <- as.call(c(
+      as.name("{"), list(replay), as.list(loop_body)[-1L]
+   ))
+   rest[[li]] <- loop
+   neuer_koerper <- as.call(c(
+      as.name("{"),
+      list(condition_assignment, setup_init, capture_expr),
+      rest
+   ))
+   fun <- sicr::sicr
+   formals(fun) <- tpl$formals
+   body(fun) <- neuer_koerper
+   kern <- .sicr_kern_env(environment(sicr::sicr))
+   # Warnungsbedingungen aus generate_annuity_probabilities() behalten den
+   # exakten Paket-conditionCall (inklusive Vectorize-Closure und
+   # aufrufender Annuitätenvariable); deshalb im Serien-Setup die
+   # Paketfunktion statt des warnungsfreien Schnellpfads verwenden.
+   kern$generate_annuity_probabilities <- get(
+      "generate_annuity_probabilities", envir = asNamespace("sicr"),
+      inherits = FALSE
+   )
+   environment(fun) <- kern
+   assign("series_function", fun, envir = .sicr_batch_cache)
+   fun
+}
+
+.sicr_series_package_call <- function(original_call, caller) {
+   if (is.symbol(original_call[[1L]])) {
+      fallback_env <- new.env(parent = caller)
+      assign(as.character(original_call[[1L]]), sicr::sicr_series,
+             envir = fallback_env)
+      return(eval(original_call, fallback_env))
+   }
+   original_call[[1L]] <- sicr::sicr_series
+   eval(original_call, caller)
+}
+
+sicr_series <- function(n,
+                        columns = c("Claim_payments"),
+                        drop_ibnr_claims = TRUE,
+                        large_claims_list,
+                        first_orig_year,
+                        last_orig_year,
+                        pools,
+                        indices,
+                        history,
+                        exposure = NULL,
+                        years_for_ibnr_pools = NULL,
+                        active_annuities = NULL,
+                        age_shift = NULL,
+                        mortality = NULL,
+                        reinsurance = NULL,
+                        seed = 12345,
+                        progress = TRUE) {
+   original_call <- sys.call()
+   caller <- parent.frame()
+   valid_column_names <- c("Gross_sum", "Reinsurance_sum",
+                           "Claim_payments",
+                           "Active_annuities_payments",
+                           "Future_annuities_payments",
+                           "Reinsurance_xl", "Reinsurance_quota_share",
+                           "Reserve_class", "Dev_year",
+                           "Future_annuities_index1",
+                           "Future_annuities_index2",
+                           "Future_annuities_index3",
+                           "Future_annuities_index4",
+                           "Future_annuities_index5",
+                           "Random_sampling_index")
+   columns_ok <- tryCatch(
+      all(columns %in% valid_column_names),
+      error = function(e) NA
+   )
+   if (is.na(columns_ok) || !columns_ok) {
+      return(.sicr_series_package_call(original_call, caller))
+   }
+   if (missing(n) || missing(large_claims_list) ||
+       missing(first_orig_year) || missing(last_orig_year) ||
+       missing(pools) || missing(indices) || missing(history)) {
+      return(.sicr_series_package_call(original_call, caller))
+   }
+   supported <- tryCatch(
+      identical(progress, FALSE) &&
+         is.numeric(n) && length(n) == 1L && !is.na(n) &&
+         is.finite(n) && n == floor(n) && n >= 1L &&
+         is.numeric(seed) && length(seed) == 1L && !is.na(seed) &&
+         is.finite(seed) && seed == floor(seed) && seed >= 0 &&
+         seed <= .Machine$integer.max - (n - 1),
+      error = function(e) FALSE
+   )
+   if (!supported) {
+      return(.sicr_series_package_call(original_call, caller))
+   }
+   # Die lokalen, aus R-Quelltext geladenen Helfer wuerden in einer frischen
+   # R-Sitzung beim ersten Aufruf von JIT (Stufe 3) byte-compiliert; das
+   # kostet rund 1,5 s und uebertrifft den Setup-Gewinn. JIT wird daher nur
+   # fuer den lokalen Lauf kurz abgeschaltet und anschliessend exakt
+   # wiederhergestellt; Paketfunktionen sind bereits byte-compiliert.
+   alte_jit <- compiler::enableJIT(0L)
+   on.exit(compiler::enableJIT(alte_jit), add = TRUE)
+   fun <- tryCatch(.sicr_series_function(), error = function(e) NULL)
+   if (is.null(fun)) {
+      return(.sicr_series_package_call(original_call, caller))
+   }
+   seeds <- seed:(seed + n - 1)
+   argumente <- list(
+      n = length(seeds),
+      large_claims_list = large_claims_list,
+      first_orig_year = first_orig_year,
+      last_orig_year = last_orig_year,
+      pools = pools,
+      indices = indices,
+      history = history,
+      exposure = exposure,
+      years_for_ibnr_pools = years_for_ibnr_pools,
+      active_annuities = active_annuities,
+      age_shift = age_shift,
+      mortality = mortality,
+      reinsurance = reinsurance,
+      seed = seeds[[1L]],
+      progress = FALSE,
+      summary = FALSE,
+      detailed_export = TRUE,
+      seeds = seeds
+   )
+   sim_results <- do.call(fun, argumente)
+   A_list <- list()
+   for (realisation in seq_len(n)) {
+      sim_result <- sim_results[[realisation]]
+      max_index <- ifelse(drop_ibnr_claims, NROW(large_claims_list),
+                          NROW(sim_result))
+      sim_result <- sim_result[1:max_index, , columns, drop = FALSE]
+      sim_result <- rowSums(sim_result, dims = 2)
+      A_list[[realisation]] <- sim_result
+   }
+   result <- simplify2array(A_list)
+   attr(result, "last_orig_year") <- last_orig_year
+   attr(result, "columns") <- columns
+   attr(result, "large_claims_list") <- large_claims_list
+   dimnames(result)[[3]] <- seed:(seed + n - 1)
+   result
 }

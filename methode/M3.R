@@ -13,6 +13,13 @@
 # actual_payments_matrix() baut die tatsaechlichen Zahlungen je Schaden und
 # Kalenderjahr auf derselben nominalen Preisbasis aus den Schadendaten.
 
+# Issue #63, Schritt 11: lokaler sicr_series()-Wrapper mit Setup-Sharing aus
+# Simulation.R bereitstellen (maskiert sicr::sicr_series nur im Methoden-Layer,
+# Paket-Fallback bleibt erhalten).
+if (!exists(".sicr_series_function", mode = "function")) {
+   source(file.path(Sys.getenv("AKTUAR_ROOT", "."), "methode", "Simulation.R"))
+}
+
 .m3_benchmark_origin <- paste(
    "Benchmark 9 % (KH-Bestände) bzw. 10 % (Feuer, Sach) nach DAV-Ergebnisbericht",
    "S. 22, 43, 49; dokumentiert in analyse/F_plots_backtesting.md (F-H01)."
