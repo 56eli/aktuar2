@@ -486,6 +486,9 @@ sicr_add_missing_years <- function(claims_data, last_orig_year) {
       identical(names(claims_data), erwartet) &&
       identical(sort(names(attributes(claims_data))),
                 c("class", "names", "row.names")) &&
+      !is.null(.sicr_prep_order(
+         "add_missing_years", .sicr_prep_core_order(claims_data)
+      )) &&
       is.character(claims_data$Claim_id) &&
       !anyNA(claims_data$Claim_id) &&
       is.integer(claims_data$Origin_year) &&
@@ -562,7 +565,10 @@ sicr_add_missing_years <- function(claims_data, last_orig_year) {
       v[is.na(v)] <- 0
       out[[nm]] <- v
    }
-   .sicr_prep_finish(out, verb = "add_missing_years")
+   .sicr_prep_finish(
+      out, verb = "add_missing_years",
+      input_ord = .sicr_prep_core_order(claims_data)
+   )
 }
 
 sicr_generate_pools <- function(extended_claims_data, reserve_classes,
@@ -715,66 +721,134 @@ sicr_generate_pools <- function(extended_claims_data, reserve_classes,
 }
 
 # Die Reihenfolge von names/row.names/class in dplyr-Ergebnissen haengt von
-# dplyr/vctrs ab (vctrs 0.7.3: ueberall names,row.names,class; 0.7.4: einfache
-# data.frame-Ergebnisse row.names,names,class, mutate/select auf Tibbles
-# weiterhin names,row.names,class). Deshalb wird sie einmal an drei leichten
-# Proben (vctrs::new_data_frame, mutate/select auf new_tibble) gemessen und
-# gecacht, statt eine Version fest zu verdrahten.
+# dplyr/vctrs ab und ist nicht bei allen Paketverben gleich: vctrs 0.7.3
+# liefert ueberall names,row.names,class; 0.7.4 liefert bei einfachen
+# data.frame-Ergebnissen row.names,names,class, bei mutate/select auf Tibbles
+# weiterhin names,row.names,class; dplyr 1.1.4/vctrs 0.6.5 erhaelt bei
+# reduce_data/filter_large_claims/add_classes/attach_future_annuities die
+# Eingabereihenfolge, waehrend add_missing_years names,class,row.names und
+# add_columns/add_indexed_columns names,row.names,class normalisieren.
+# Deshalb wird die Reihenfolge einmal je Paketverb und Eingabereihenfolge an
+# einer leichten, gueltigen 1-Zeilen-Probe des tatsaechlichen Paketverbs
+# gemessen und gecacht; bei fehlgeschlagener Probe greifen die Wrapper auf die
+# Paketfunktion zurueck.
 .sicr_prep_orders <- new.env(parent = emptyenv())
 
-.sicr_prep_probe_core_order <- function(kind) {
-   out <- switch(
-      kind,
-      plain = vctrs::new_data_frame(list(a = 1L, b = 2L)),
-      grouped_mutate = dplyr::mutate(
-         tibble::new_tibble(list(a = 1L), nrow = 1L), z = 1L
-      ),
-      grouped_select = dplyr::select(
-         tibble::new_tibble(list(a = 1L, b = 2L), nrow = 1L), b
-      ),
-      stop("Unbekannte prepare_data-Probe: ", kind, call. = FALSE)
-   )
-   at <- names(attributes(out))
+.sicr_prep_core_order <- function(x) {
+   at <- names(attributes(x))
    at[at %in% c("names", "row.names", "class")]
 }
 
-.sicr_prep_order <- function(verb) {
-   if (exists(verb, envir = .sicr_prep_orders, inherits = FALSE)) {
-      return(get(verb, envir = .sicr_prep_orders, inherits = FALSE))
+.sicr_prep_reorder_core <- function(x, ord) {
+   at <- attributes(x)
+   ex <- at[!names(at) %in% c("names", "row.names", "class")]
+   attributes(x) <- c(at[ord], ex)
+   x
+}
+
+.sicr_prep_probe_frame <- function(cols) {
+   x <- as.data.frame(cols, stringsAsFactors = FALSE)
+   attributes(x)$row.names <- c(NA_integer_, -as.integer(NROW(x)))
+   x
+}
+
+.sicr_prep_probe_inputs <- function(in_ord) {
+   claims <- .sicr_prep_probe_frame(list(
+      Claim_id = "c1",
+      Origin_year = 2000L,
+      Calendar_year = 2000L,
+      Cl_payment_cal = 1,
+      Cl_reserve = 1,
+      An_payment_cal = 0,
+      An_reserve = 0
+   ))
+   extended <- claims
+   extended$Ind_incurred <- 10
+   extended$Ind_entry_cl_reserve <- 2
+   extended$Ind_cl_reserve <- 3
+   indices <- .sicr_prep_probe_frame(list(
+      Calendar_year = 2000L,
+      Transition_factor = 1
+   ))
+   attr(indices, "index_year") <- 2000L
+   pool <- .sicr_prep_probe_frame(list(
+      Claim_id = "c1",
+      Entering_year = 2000L
+   ))
+   list(
+      claims = .sicr_prep_reorder_core(claims, in_ord),
+      extended = .sicr_prep_reorder_core(extended, in_ord),
+      indices = indices,
+      pool = pool
+   )
+}
+
+.sicr_prep_probe_core_order <- function(verb, in_ord) {
+   if (identical(verb, "attach_pool_of_annuities")) {
+      inp <- .sicr_prep_probe_inputs(c("names", "row.names", "class"))
+      inp$pool <- .sicr_prep_reorder_core(inp$pool, in_ord)
+      out <- sicr::attach_future_annuities(inp$extended, inp$pool)
+      return(.sicr_prep_core_order(
+         attr(out, "pool_of_annuities", exact = TRUE)
+      ))
    }
-   kind <- switch(
+   inp <- .sicr_prep_probe_inputs(in_ord)
+   out <- switch(
       verb,
-      reduce_data = "plain",
-      add_missing_years = "plain",
-      add_columns = "grouped_mutate",
-      add_indexed_columns = "grouped_select",
-      filter_large_claims = "plain",
-      add_classes = "plain",
-      attach_future_annuities = "plain",
-      attach_pool_of_annuities = "plain",
+      reduce_data = sicr::reduce_data(inp$claims, inp$indices, 0),
+      add_missing_years = sicr::add_missing_years(inp$claims, 2000L),
+      add_columns = sicr::add_columns(inp$claims),
+      add_indexed_columns = sicr::add_indexed_columns(
+         inp$claims, inp$indices
+      ),
+      filter_large_claims = sicr::filter_large_claims(
+         inp$extended, 0, 2000L, 1
+      ),
+      add_classes = sicr::add_classes(inp$extended, c(0)),
+      attach_future_annuities = sicr::attach_future_annuities(
+         inp$extended, inp$pool
+      ),
       stop("Unbekannte prepare_data-Operation: ", verb, call. = FALSE)
    )
-   key <- paste0("kind:", kind)
-   ord <- if (exists(key, envir = .sicr_prep_orders, inherits = FALSE)) {
-      get(key, envir = .sicr_prep_orders, inherits = FALSE)
-   } else {
-      probe <- .sicr_prep_probe_core_order(kind)
-      if (length(probe) != 3L) {
-         probe <- c("names", "row.names", "class")
-      }
-      assign(key, probe, envir = .sicr_prep_orders)
-      probe
+   .sicr_prep_core_order(out)
+}
+
+.sicr_prep_order <- function(verb, input_ord = NULL) {
+   if (is.null(input_ord)) input_ord <- c("names", "row.names", "class")
+   if (!is.character(input_ord) || length(input_ord) != 3L ||
+       anyDuplicated(input_ord) ||
+       !setequal(input_ord, c("names", "row.names", "class"))) {
+      return(NULL)
    }
-   assign(verb, ord, envir = .sicr_prep_orders)
+   key <- paste0(verb, "|", paste(input_ord, collapse = ","))
+   if (exists(key, envir = .sicr_prep_orders, inherits = FALSE)) {
+      return(get(key, envir = .sicr_prep_orders, inherits = FALSE))
+   }
+   ord <- tryCatch(
+      .sicr_prep_probe_core_order(verb, input_ord),
+      error = function(e) NULL
+   )
+   if (!is.character(ord) || length(ord) != 3L ||
+       anyDuplicated(ord) ||
+       !setequal(ord, c("names", "row.names", "class"))) {
+      return(NULL)
+   }
+   assign(key, ord, envir = .sicr_prep_orders)
    ord
 }
 
-.sicr_prep_finish <- function(x, extras = list(), verb = NULL) {
+.sicr_prep_finish <- function(x, extras = list(), verb = NULL,
+                              input_ord = NULL) {
    n <- NROW(x)
    ord <- if (is.null(verb)) {
       c("names", "row.names", "class")
    } else {
-      .sicr_prep_order(verb)
+      o <- .sicr_prep_order(verb, input_ord)
+      if (is.null(o)) {
+         stop("Attribute-Reihenfolge fuer ", verb,
+              " konnte nicht bestimmt werden", call. = FALSE)
+      }
+      o
    }
    # c() kopiert den names-Vektor in eine frische STRSXP ohne Growable-Flags,
    # die nach mehreren Spaltenzuweisungen sonst die Serialisierung veraendern.
@@ -824,6 +898,9 @@ sicr_reduce_data <- function(claims_data, indices, threshold) {
       identical(class(claims_data), "data.frame") &&
       .sicr_prep_attrs_ok(claims_data) &&
       .sicr_prep_auto_rownames(claims_data) &&
+      !is.null(.sicr_prep_order(
+         "reduce_data", .sicr_prep_core_order(claims_data)
+      )) &&
       identical(names(claims_data), erwartet) &&
       is.character(claims_data$Claim_id) &&
       !anyNA(claims_data$Claim_id) &&
@@ -875,7 +952,10 @@ sicr_reduce_data <- function(claims_data, indices, threshold) {
    large_ids <- unique(ids[qualifies])
    keep <- !is.na(match(claims_data$Claim_id, large_ids))
    out <- claims_data[keep, , drop = FALSE]
-   .sicr_prep_finish(out, verb = "reduce_data")
+   .sicr_prep_finish(
+      out, verb = "reduce_data",
+      input_ord = .sicr_prep_core_order(claims_data)
+   )
 }
 
 sicr_add_columns <- function(extended_claims_data) {
@@ -891,6 +971,9 @@ sicr_add_columns <- function(extended_claims_data) {
       identical(class(extended_claims_data), "data.frame") &&
       .sicr_prep_attrs_ok(extended_claims_data) &&
       .sicr_prep_auto_rownames(extended_claims_data) &&
+      !is.null(.sicr_prep_order(
+         "add_columns", .sicr_prep_core_order(extended_claims_data)
+      )) &&
       !anyDuplicated(names(extended_claims_data)) &&
       all(erwartet %in% names(extended_claims_data)) &&
       !any(neue %in% names(extended_claims_data)) &&
@@ -940,7 +1023,10 @@ sicr_add_columns <- function(extended_claims_data) {
       d$Calendar_year == d$Origin_year, 0, lag_an_reserve
    )
    d$Entry_reserve <- d$Entry_cl_reserve + d$Entry_an_reserve
-   .sicr_prep_finish(d, verb = "add_columns")
+   .sicr_prep_finish(
+      d, verb = "add_columns",
+      input_ord = .sicr_prep_core_order(extended_claims_data)
+   )
 }
 
 sicr_add_indexed_columns <- function(extended_claims_data, indices) {
@@ -958,6 +1044,10 @@ sicr_add_indexed_columns <- function(extended_claims_data, indices) {
       identical(class(extended_claims_data), "data.frame") &&
       .sicr_prep_attrs_ok(extended_claims_data) &&
       .sicr_prep_auto_rownames(extended_claims_data) &&
+      !is.null(.sicr_prep_order(
+         "add_indexed_columns",
+         .sicr_prep_core_order(extended_claims_data)
+      )) &&
       !anyDuplicated(names(extended_claims_data)) &&
       all(erwartet %in% names(extended_claims_data)) &&
       !any(neue %in% names(extended_claims_data)) &&
@@ -1026,7 +1116,10 @@ sicr_add_indexed_columns <- function(extended_claims_data, indices) {
    extras <- list()
    index_year <- attr(indices, "index_year", exact = TRUE)
    if (!is.null(index_year)) extras$index_year <- index_year
-   .sicr_prep_finish(d, extras, verb = "add_indexed_columns")
+   .sicr_prep_finish(
+      d, extras, verb = "add_indexed_columns",
+      input_ord = .sicr_prep_core_order(extended_claims_data)
+   )
 }
 
 sicr_filter_large_claims <- function(extended_claims_data, threshold,
@@ -1038,6 +1131,10 @@ sicr_filter_large_claims <- function(extended_claims_data, threshold,
       .sicr_prep_attrs_ok(extended_claims_data,
                           allowed_extra = "index_year") &&
       .sicr_prep_auto_rownames(extended_claims_data) &&
+      !is.null(.sicr_prep_order(
+         "filter_large_claims",
+         .sicr_prep_core_order(extended_claims_data)
+      )) &&
       !anyDuplicated(names(extended_claims_data)) &&
       all(c("Claim_id", "Origin_year", "Calendar_year",
             "Ind_incurred") %in% names(extended_claims_data)) &&
@@ -1099,7 +1196,10 @@ sicr_filter_large_claims <- function(extended_claims_data, threshold,
    d <- d[ord, , drop = FALSE]
    extras <- .sicr_prep_preserve_extras(extended_claims_data)
    extras$threshold <- threshold
-   .sicr_prep_finish(d, extras, verb = "filter_large_claims")
+   .sicr_prep_finish(
+      d, extras, verb = "filter_large_claims",
+      input_ord = .sicr_prep_core_order(extended_claims_data)
+   )
 }
 
 sicr_add_classes <- function(extended_claims_data, reserve_classes) {
@@ -1109,6 +1209,9 @@ sicr_add_classes <- function(extended_claims_data, reserve_classes) {
       .sicr_prep_attrs_ok(extended_claims_data,
                           allowed_extra = c("index_year", "threshold")) &&
       .sicr_prep_auto_rownames(extended_claims_data) &&
+      !is.null(.sicr_prep_order(
+         "add_classes", .sicr_prep_core_order(extended_claims_data)
+      )) &&
       !anyDuplicated(names(extended_claims_data)) &&
       all(c("Ind_entry_cl_reserve", "Ind_cl_reserve") %in%
           names(extended_claims_data)) &&
@@ -1128,7 +1231,10 @@ sicr_add_classes <- function(extended_claims_data, reserve_classes) {
    d$Exit_reserve_class <- findInterval(d$Ind_cl_reserve, reserve_classes)
    extras <- .sicr_prep_preserve_extras(extended_claims_data)
    extras$reserve_classes <- reserve_classes
-   .sicr_prep_finish(d, extras, verb = "add_classes")
+   .sicr_prep_finish(
+      d, extras, verb = "add_classes",
+      input_ord = .sicr_prep_core_order(extended_claims_data)
+   )
 }
 
 sicr_attach_future_annuities <- function(extended_claims_data,
@@ -1150,6 +1256,10 @@ sicr_attach_future_annuities <- function(extended_claims_data,
          allowed_extra = c("index_year", "threshold", "reserve_classes")
       ) &&
       .sicr_prep_auto_rownames(extended_claims_data) &&
+      !is.null(.sicr_prep_order(
+         "attach_future_annuities",
+         .sicr_prep_core_order(extended_claims_data)
+      )) &&
       !anyDuplicated(names(extended_claims_data)) &&
       all(c("Claim_id", "Calendar_year") %in%
           names(extended_claims_data)) &&
@@ -1162,6 +1272,10 @@ sicr_attach_future_annuities <- function(extended_claims_data,
       identical(class(pool_of_annuities), "data.frame") &&
       .sicr_prep_attrs_ok(pool_of_annuities) &&
       .sicr_prep_auto_rownames(pool_of_annuities) &&
+      !is.null(.sicr_prep_order(
+         "attach_pool_of_annuities",
+         .sicr_prep_core_order(pool_of_annuities)
+      )) &&
       !anyDuplicated(names(pool_of_annuities)) &&
       all(c("Claim_id", "Entering_year") %in%
           names(pool_of_annuities)) &&
@@ -1234,8 +1348,10 @@ sicr_attach_future_annuities <- function(extended_claims_data,
       stringsAsFactors = FALSE,
       check.names = FALSE
    )
-   pool_out <- .sicr_prep_finish(pool_out,
-                                 verb = "attach_pool_of_annuities")
+   pool_out <- .sicr_prep_finish(
+      pool_out, verb = "attach_pool_of_annuities",
+      input_ord = .sicr_prep_core_order(pool_of_annuities)
+   )
    ext <- extended_claims_data
    out_claims <- unique(out_ids)
    out_year_levels <- unique(out_years)
@@ -1257,7 +1373,10 @@ sicr_attach_future_annuities <- function(extended_claims_data,
    }
    extras <- .sicr_prep_preserve_extras(extended_claims_data)
    extras$pool_of_annuities <- pool_out
-   .sicr_prep_finish(ext, extras, verb = "attach_future_annuities")
+   .sicr_prep_finish(
+      ext, extras, verb = "attach_future_annuities",
+      input_ord = .sicr_prep_core_order(extended_claims_data)
+   )
 }
 
 # Lokale prepare_data()-Kopie mit memoisierten Eingabepruefungen,

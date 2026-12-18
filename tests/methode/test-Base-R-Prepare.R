@@ -21,9 +21,9 @@ brp_indices <- function(base) {
    )
 }
 
-# dplyr liefert Attribute in der Reihenfolge names,row.names,class und
-# zusaetzliche Attribute danach; base data.frame() nutzt names,class,row.names.
-# Beide Reihenfolgen muessen von den Schnellpfaden akzeptiert werden.
+# Je nach dplyr/vctrs-Version koennen die Kernattribute names,row.names,class in
+# jeder der sechs Reihenfolgen auftreten, Zusatzattribute stehen dahinter. Alle
+# Reihenfolgen muessen von den Schnellpfaden akzeptiert werden.
 brp_attrs <- function(x, order = c("names", "row.names", "class")) {
    n <- NROW(x)
    at <- attributes(x)
@@ -152,18 +152,28 @@ test_that("Base-R prepare_data: Wrapper entsprechen Paket auf minimal/full", {
 test_that("Base-R prepare_data: Attributreihenfolge, Permutation und Randfaelle", {
    base <- sicr_benchmark_base("minimal")
    st <- brp_stages(base)
-   # Alle drei Kern-Attributreihenfolgen und gemischte Zeilenreihenfolge.
+   # Permutierte Eingaben: dplyr/vctrs kann die Kern-Attributreihenfolge je
+   # nach Version normalisieren oder aus der Eingabe uebernehmen. Wrapper und
+   # Paket muessen daher auf derselben Eingabe bitgleich serialisieren;
+   # explizite Festordnungen bleiben nur fuer normalisierende Verben
+   # (add_columns/add_indexed_columns).
    red_alt <- brp_attrs(base$claims_data, c("names", "class", "row.names"))
+   ref_red_alt <- sicr::reduce_data(red_alt, st$indices, base$threshold)
+   expect_identical(sicr_reduce_data(red_alt, st$indices, base$threshold),
+                    ref_red_alt)
    expect_identical(
       brp_serialize(sicr_reduce_data(red_alt, st$indices, base$threshold)),
-      brp_serialize(st$red)
+      brp_serialize(ref_red_alt)
    )
    red_dplyr <- brp_attrs(base$claims_data,
                           c("row.names", "names", "class"))
+   ref_red_dplyr <- sicr::reduce_data(red_dplyr, st$indices, base$threshold)
+   expect_identical(sicr_reduce_data(red_dplyr, st$indices, base$threshold),
+                    ref_red_dplyr)
    expect_identical(
       brp_serialize(sicr_reduce_data(red_dplyr, st$indices,
                                      base$threshold)),
-      brp_serialize(st$red)
+      brp_serialize(ref_red_dplyr)
    )
    amy_alt <- st$amy[sample(nrow(st$amy)), , drop = FALSE]
    rownames(amy_alt) <- NULL
@@ -180,32 +190,51 @@ test_that("Base-R prepare_data: Attributreihenfolge, Permutation und Randfaelle"
    aic_alt <- st$aic[sample(nrow(st$aic)), , drop = FALSE]
    rownames(aic_alt) <- NULL
    aic_alt <- brp_attrs(aic_alt, c("names", "class", "row.names"))
+   ref_flc_alt <- sicr::filter_large_claims(
+      aic_alt, base$threshold, base$first_orig_year,
+      base$expected_year_of_growing_large
+   )
    flc_alt <- sicr_filter_large_claims(
       aic_alt, base$threshold, base$first_orig_year,
       base$expected_year_of_growing_large
    )
-   expect_identical(flc_alt, st$flc)
-   expect_identical(brp_serialize(flc_alt), brp_serialize(st$flc))
+   expect_identical(flc_alt, ref_flc_alt)
+   expect_identical(brp_serialize(flc_alt), brp_serialize(ref_flc_alt))
    aic_dplyr <- brp_attrs(st$aic, c("row.names", "names", "class"))
+   ref_flc_dplyr <- sicr::filter_large_claims(
+      aic_dplyr, base$threshold, base$first_orig_year,
+      base$expected_year_of_growing_large
+   )
    expect_identical(
       brp_serialize(sicr_filter_large_claims(
          aic_dplyr, base$threshold, base$first_orig_year,
          base$expected_year_of_growing_large
       )),
-      brp_serialize(st$flc)
+      brp_serialize(ref_flc_dplyr)
    )
    acl_alt <- brp_attrs(st$flc, c("names", "class", "row.names"))
-   expect_identical(sicr_add_classes(acl_alt, base$reserve_classes), st$acl)
+   ref_acl_alt <- sicr::add_classes(acl_alt, base$reserve_classes)
+   expect_identical(sicr_add_classes(acl_alt, base$reserve_classes),
+                    ref_acl_alt)
    expect_identical(
       brp_serialize(sicr_add_classes(acl_alt, base$reserve_classes)),
-      brp_serialize(st$acl)
+      brp_serialize(ref_acl_alt)
    )
    acl_alt2 <- st$acl[sample(nrow(st$acl)), , drop = FALSE]
    rownames(acl_alt2) <- NULL
    acl_alt2 <- brp_attrs(acl_alt2, c("names", "class", "row.names"))
+   ref_afa_alt2 <- sicr::attach_future_annuities(
+      acl_alt2, base$pool_of_annuities
+   )
    expect_identical(
       sicr_attach_future_annuities(acl_alt2, base$pool_of_annuities),
-      sicr::attach_future_annuities(acl_alt2, base$pool_of_annuities)
+      ref_afa_alt2
+   )
+   expect_identical(
+      brp_serialize(sicr_attach_future_annuities(
+         acl_alt2, base$pool_of_annuities
+      )),
+      brp_serialize(ref_afa_alt2)
    )
 
    # Mehrere Origin_years je Claim_id: Gruppierung nach Claim_id exakt wie
@@ -245,12 +274,32 @@ test_that("Base-R prepare_data: Attributreihenfolge, Permutation und Randfaelle"
                          base$threshold)
    )
    expect_identical(
+      sicr_add_missing_years(st$red[0, , drop = FALSE],
+                             base$last_orig_year),
+      sicr::add_missing_years(st$red[0, , drop = FALSE],
+                              base$last_orig_year)
+   )
+   expect_identical(
       sicr_add_columns(st$amy[0, , drop = FALSE]),
       sicr::add_columns(st$amy[0, , drop = FALSE])
    )
    expect_identical(
       sicr_add_indexed_columns(st$ac[0, , drop = FALSE], st$indices),
       sicr::add_indexed_columns(st$ac[0, , drop = FALSE], st$indices)
+   )
+   expect_identical(
+      sicr_filter_large_claims(
+         st$aic[0, , drop = FALSE], base$threshold, base$first_orig_year,
+         base$expected_year_of_growing_large
+      ),
+      sicr::filter_large_claims(
+         st$aic[0, , drop = FALSE], base$threshold, base$first_orig_year,
+         base$expected_year_of_growing_large
+      )
+   )
+   expect_identical(
+      sicr_add_classes(st$flc[0, , drop = FALSE], base$reserve_classes),
+      sicr::add_classes(st$flc[0, , drop = FALSE], base$reserve_classes)
    )
    x_extra <- st$aic
    x_extra$Zusatz <- seq_len(nrow(x_extra))
@@ -309,6 +358,175 @@ test_that("Base-R prepare_data: Attributreihenfolge, Permutation und Randfaelle"
    )
    expect_identical(msg_new, msg_ref)
    expect_true(is.character(msg_new) && nzchar(msg_new))
+
+   # Alle sechs Kern-Attributreihenfolgen mit Zusatzattributen dahinter:
+   # Wrapper und Paket muessen je Verb bitgleich serialisieren.
+   perms <- list(
+      c("names", "row.names", "class"),
+      c("names", "class", "row.names"),
+      c("row.names", "names", "class"),
+      c("row.names", "class", "names"),
+      c("class", "names", "row.names"),
+      c("class", "row.names", "names")
+   )
+   extra_ok <- vapply(perms, function(ord) {
+      .sicr_prep_attrs_ok(brp_attrs(st$aic, ord), "index_year") &&
+         .sicr_prep_attrs_ok(brp_attrs(st$flc, ord),
+                             c("index_year", "threshold")) &&
+         .sicr_prep_attrs_ok(brp_attrs(st$acl, ord),
+                             c("index_year", "threshold",
+                               "reserve_classes"))
+   }, logical(1))
+   expect_true(all(extra_ok))
+   for (ord in perms) {
+      label <- paste(ord, collapse = ",")
+      red_o <- brp_attrs(base$claims_data, ord)
+      expect_identical(
+         brp_serialize(sicr_reduce_data(red_o, st$indices, base$threshold)),
+         brp_serialize(sicr::reduce_data(red_o, st$indices,
+                                         base$threshold)),
+         info = paste("reduce_data", label)
+      )
+      amy_o <- brp_attrs(st$red, ord)
+      expect_identical(
+         brp_serialize(sicr_add_missing_years(amy_o, base$last_orig_year)),
+         brp_serialize(sicr::add_missing_years(amy_o,
+                                               base$last_orig_year)),
+         info = paste("add_missing_years", label)
+      )
+      ac_o <- brp_attrs(st$amy, ord)
+      expect_identical(
+         brp_serialize(sicr_add_columns(ac_o)),
+         brp_serialize(sicr::add_columns(ac_o)),
+         info = paste("add_columns", label)
+      )
+      aic_o <- brp_attrs(st$ac, ord)
+      expect_identical(
+         brp_serialize(sicr_add_indexed_columns(aic_o, st$indices)),
+         brp_serialize(sicr::add_indexed_columns(aic_o, st$indices)),
+         info = paste("add_indexed_columns", label)
+      )
+      flc_o <- brp_attrs(st$aic, ord)
+      expect_identical(
+         brp_serialize(sicr_filter_large_claims(
+            flc_o, base$threshold, base$first_orig_year,
+            base$expected_year_of_growing_large
+         )),
+         brp_serialize(sicr::filter_large_claims(
+            flc_o, base$threshold, base$first_orig_year,
+            base$expected_year_of_growing_large
+         )),
+         info = paste("filter_large_claims", label)
+      )
+      acl_o <- brp_attrs(st$flc, ord)
+      expect_identical(
+         brp_serialize(sicr_add_classes(acl_o, base$reserve_classes)),
+         brp_serialize(sicr::add_classes(acl_o, base$reserve_classes)),
+         info = paste("add_classes", label)
+      )
+      afa_o <- brp_attrs(st$acl, ord)
+      expect_identical(
+         brp_serialize(sicr_attach_future_annuities(
+            afa_o, base$pool_of_annuities
+         )),
+         brp_serialize(sicr::attach_future_annuities(
+            afa_o, base$pool_of_annuities
+         )),
+         info = paste("attach_future_annuities", label)
+      )
+      pool_o <- brp_attrs(base$pool_of_annuities, ord)
+      expect_identical(
+         brp_serialize(sicr_attach_future_annuities(afa_o, pool_o)),
+         brp_serialize(sicr::attach_future_annuities(afa_o, pool_o)),
+         info = paste("attach_future_annuities Pool", label)
+      )
+   }
+
+   # Tatsaechliche Paket-Probe je Verb/Eingabereihenfolge und sicherer
+   # Paket-Fallback, wenn die Probe nicht verfuegbar ist.
+   probe_env <- environment(sicr_reduce_data)
+   orders_env <- get(".sicr_prep_orders", envir = probe_env)
+   old_keys <- ls(orders_env)
+   old_vals <- mget(old_keys, envir = orders_env)
+   old_probe <- get(".sicr_prep_probe_core_order", envir = probe_env)
+   on.exit({
+      assign(".sicr_prep_probe_core_order", old_probe, envir = probe_env)
+      rm(list = ls(orders_env), envir = orders_env)
+      for (k in old_keys) assign(k, old_vals[[k]], envir = orders_env)
+   }, add = TRUE)
+   rm(list = ls(orders_env), envir = orders_env)
+   probe_ok <- vapply(perms, function(ord) {
+      identical(
+         .sicr_prep_order("reduce_data", ord),
+         .sicr_prep_core_order(sicr::reduce_data(
+            brp_attrs(base$claims_data, ord), st$indices, base$threshold
+         ))
+      ) &&
+         identical(
+            .sicr_prep_order("add_missing_years", ord),
+            .sicr_prep_core_order(sicr::add_missing_years(
+               brp_attrs(st$red, ord), base$last_orig_year
+            ))
+         ) &&
+         identical(
+            .sicr_prep_order("add_columns", ord),
+            .sicr_prep_core_order(sicr::add_columns(
+               brp_attrs(st$amy, ord)
+            ))
+         ) &&
+         identical(
+            .sicr_prep_order("add_indexed_columns", ord),
+            .sicr_prep_core_order(sicr::add_indexed_columns(
+               brp_attrs(st$ac, ord), st$indices
+            ))
+         ) &&
+         identical(
+            .sicr_prep_order("filter_large_claims", ord),
+            .sicr_prep_core_order(sicr::filter_large_claims(
+               brp_attrs(st$aic, ord), base$threshold, base$first_orig_year,
+               base$expected_year_of_growing_large
+            ))
+         ) &&
+         identical(
+            .sicr_prep_order("add_classes", ord),
+            .sicr_prep_core_order(sicr::add_classes(
+               brp_attrs(st$flc, ord), base$reserve_classes
+            ))
+         ) &&
+         identical(
+            .sicr_prep_order("attach_future_annuities", ord),
+            .sicr_prep_core_order(sicr::attach_future_annuities(
+               brp_attrs(st$acl, ord), base$pool_of_annuities
+            ))
+         ) &&
+         identical(
+            .sicr_prep_order("attach_pool_of_annuities", ord),
+            .sicr_prep_core_order(attr(
+               sicr::attach_future_annuities(
+                  st$acl, brp_attrs(base$pool_of_annuities, ord)
+               ),
+               "pool_of_annuities", exact = TRUE
+            ))
+         )
+   }, logical(1))
+   expect_true(all(probe_ok))
+   assign(".sicr_prep_probe_core_order",
+          function(verb, in_ord) stop("Probe absichtlich fehlgeschlagen"),
+          envir = probe_env)
+   rm(list = ls(orders_env), envir = orders_env)
+   expect_identical(
+      sicr_reduce_data(base$claims_data, st$indices, base$threshold),
+      sicr::reduce_data(base$claims_data, st$indices, base$threshold)
+   )
+   expect_identical(
+      sicr_add_classes(st$flc, base$reserve_classes),
+      sicr::add_classes(st$flc, base$reserve_classes)
+   )
+   expect_identical(
+      sicr_attach_future_annuities(st$acl, base$pool_of_annuities),
+      sicr::attach_future_annuities(st$acl, base$pool_of_annuities)
+   )
+   expect_length(ls(orders_env), 0L)
 })
 
 test_that("Base-R prepare_data: attach_future_annuities Warnung und Rueckfaelle", {
