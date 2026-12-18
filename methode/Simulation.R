@@ -1519,6 +1519,33 @@ sicr_prepare_data <- function(claims_data, indices, threshold,
 # Spalten, NA/Werte ausserhalb des gueltigen Bereichs, negative cut_first)
 # greifen die Nachbauten auf die Paketfunktion zurueck.
 
+.sicr_ibnr_orders <- new.env(parent = emptyenv())
+
+# Die Attributreihenfolge von sicr::ibnr_transform2dataframe() haengt von der
+# Laufzeit (R/vctrs) ab: R 4.6/vctrs 0.7.3 und vctrs 0.6.5 liefern
+# names,row.names,class, vctrs 0.7.4 auf R 4.3 dagegen row.names,names,class.
+# Sie wird einmal an einer gueltigen 1-Zeilen-Probe des Paketverbs gemessen
+# und gecacht; schlaegt die Probe fehl, greift der Paket-Fallback.
+.sicr_ibnr_df_attr_order <- function() {
+   key <- "transform2dataframe"
+   if (exists(key, envir = .sicr_ibnr_orders, inherits = FALSE)) {
+      return(get(key, envir = .sicr_ibnr_orders, inherits = FALSE))
+   }
+   probe <- matrix(1, nrow = 1L, ncol = 1L,
+                   dimnames = list("2000", "1"))
+   out <- tryCatch(
+      sicr::ibnr_transform2dataframe(probe),
+      error = function(e) NULL
+   )
+   ord <- if (is.data.frame(out)) names(attributes(out)) else NULL
+   if (is.null(ord) || length(ord) != 3L || anyDuplicated(ord) ||
+       !setequal(ord, c("names", "row.names", "class"))) {
+      return(NULL)
+   }
+   assign(key, ord, envir = .sicr_ibnr_orders)
+   ord
+}
+
 sicr_ibnr_transform2dataframe <- function(expected_rounded_ibnr_numbers) {
    if (!is.matrix(expected_rounded_ibnr_numbers) ||
        !is.numeric(expected_rounded_ibnr_numbers) ||
@@ -1557,6 +1584,12 @@ sicr_ibnr_transform2dataframe <- function(expected_rounded_ibnr_numbers) {
       grid$Dev_year_of_growing_large + 2
    grid <- grid[order(-grid$Origin_year,
                       grid$Dev_year_of_growing_large), , drop = FALSE]
+   rownames(grid) <- NULL
+   ord <- .sicr_ibnr_df_attr_order()
+   if (is.null(ord)) {
+      return(sicr::ibnr_transform2dataframe(expected_rounded_ibnr_numbers))
+   }
+   grid <- .sicr_prep_reorder_core(grid, ord)
    rownames(grid) <- NULL
    grid
 }
@@ -1679,7 +1712,7 @@ sicr_generate_ibnr_pools <- function(large_claims_list,
    )
    groups <- factor(dev_values[selected], levels = target_levels)
    grouped_pools <- unname(split(selected, groups))
-   ibnr_pools <- vector("list", number_of_dev_years)
+   ibnr_pools <- list()
    for (dev_year in seq_len(number_of_dev_years)) {
       ibnr_pools[[dev_year]] <- grouped_pools[[dev_year]]
    }
@@ -1803,7 +1836,7 @@ sicr_generate_xl_indices_per_claim <- function(claims_list,
       )
       is_new <- !duplicated(combo_key)
       combo_starts <- which(is_new)
-      combo_id <- cumsum(is_new)
+      combo_id <- match(combo_key, combo_key[combo_starts])
       for (k in seq_along(combo_starts)) {
          probe_row <- nonflat_rows[combo_starts[k]]
          current_year <- base_year[probe_row]

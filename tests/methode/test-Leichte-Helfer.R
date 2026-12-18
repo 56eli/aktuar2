@@ -417,12 +417,31 @@ test_that("Leichte Helfer: generate_xl_indices_per_claim entspricht sicr inklusi
    re_tiny <- re
    re_tiny$Base_year[1:2] <- idx$Calendar_year[2]
    re_tiny$Margin_type[1:2] <- "SIC"
-   re_tiny$Margin[1] <- 0.1
-   re_tiny$Margin[2] <- 0.1 + 1e-16
+   cal_start <- which(idx$Calendar_year == idx$Calendar_year[2])
+   threshold <- cumprod(
+      (1 + idx$Index_re)[cal_start:nrow(idx)]
+   )[6L]
+   re_tiny$Margin[1] <- threshold - 1
+   re_tiny$Margin[2] <- threshold - 1 + 1e-16
+   # Die beiden Margins unterscheiden sich nur im letzten Bit und liegen
+   # beiderseits der cumprod-Schwelle; ein verlustbehafteter Key (%.15g)
+   # wuerde sie zusammenfallen lassen.
+   expect_true((1 + re_tiny$Margin[1]) <= threshold &&
+                  (1 + re_tiny$Margin[2]) > threshold)
+   expect_identical(sprintf("%.15g", re_tiny$Margin[1]),
+                    sprintf("%.15g", re_tiny$Margin[2]))
    lh_gleich(
       sicr_generate_xl_indices_per_claim(cl, re_tiny, idx, first, last),
       sicr::generate_xl_indices_per_claim(cl, re_tiny, idx, first, last),
       "near equal margins"
+   )
+   re_noncontig <- re
+   re_noncontig$Margin_type[23L] <- "APK"
+   lh_gleich(
+      sicr_generate_xl_indices_per_claim(cl, re_noncontig, idx, first, last),
+      sicr::generate_xl_indices_per_claim(
+         cl, re_noncontig, idx, first, last),
+      "non-contiguous combo key"
    )
    erwartet <- sicr::generate_xl_indices_per_claim(cl, re, idx, first, last)
    expect_identical(dimnames(erwartet),
