@@ -827,7 +827,8 @@ if (!exists("distribution_coverage", mode = "function")) {
 }
 
 .m5_variant_series <- function(case, config, tail_opts, annuity_tail,
-                               n, seed, views, progress = FALSE) {
+                               n, seed, views, progress = FALSE,
+                               years = NULL) {
    lauf <- .m5_make_sicr(tail_opts, annuity_tail)
    n_known <- NROW(case$large_claims_list)
    if (n_known < 1L) {
@@ -836,6 +837,23 @@ if (!exists("distribution_coverage", mode = "function")) {
    listen <- stats::setNames(
       lapply(views, function(v) vector("list", n)), views
    )
+   # Issue #63, Schritt 13: im Backtest wertet distribution_coverage() nur die
+   # Ist-Jahre aus; die Ansichten werden daher direkt auf diese Kalenderjahre
+   # beschraenkt statt fuer alle 250 Jahre aggregiert. Ohne years bleibt das
+   # Ergebnis unveraendert vollstaendig (interne Aufrufer/Tests).
+   col_keep <- NULL
+   if (!is.null(years)) {
+      if (!is.numeric(years) || length(years) < 1L || anyNA(years) ||
+          any(!is.finite(years)) || any(years != floor(years))) {
+         stop("years muss eindeutige gueltige Kalenderjahre enthalten.",
+              call. = FALSE)
+      }
+      jahre <- as.character(years)
+      if (any(!nzchar(jahre)) || anyDuplicated(jahre)) {
+         stop("years muss eindeutige gueltige Kalenderjahre enthalten.",
+              call. = FALSE)
+      }
+   }
    sims <- sicr_batch(
       seeds = seed - 1L + seq_len(n),
       large_claims_list = case$large_claims_list,
@@ -853,8 +871,14 @@ if (!exists("distribution_coverage", mode = "function")) {
       sim_fun = lauf,
       progress = FALSE,
       summary = FALSE,
-      detailed_export = TRUE
+      # Issue #63, Schritt 13: die Sichten nutzen nur Ebenen aus 1:5;
+      # detailed_export = FALSE laesst die ungenutzten Ebenen 8:15 weg.
+      detailed_export = FALSE
    )
+   if (!is.null(years) && length(sims)) {
+      col_keep <- match(jahre, as.character(dimnames(sims[[1L]])[[2L]]))
+      if (anyNA(col_keep)) col_keep <- NULL
+   }
    for (i in seq_len(n)) {
       if (progress) {
          cat(sprintf("\r%d of %d (%d%%)", i, n, as.integer(100 * i / n)))
@@ -865,7 +889,12 @@ if (!exists("distribution_coverage", mode = "function")) {
       sim <- sims[[i]]
       max_index <- min(n_known, dim(sim)[1L])
       hole <- function(cols) {
-         rowSums(sim[seq_len(max_index), , cols, drop = FALSE], dims = 2)
+         teil <- if (is.null(col_keep)) {
+            sim[seq_len(max_index), , cols, drop = FALSE]
+         } else {
+            sim[seq_len(max_index), col_keep, cols, drop = FALSE]
+         }
+         rowSums(teil, dims = 2)
       }
       claims <- hole("Claim_payments")
       annuities <- hole(c("Active_annuities_payments",
@@ -1111,7 +1140,8 @@ sicr_tail_scenario_calibration <- function(base,
                              tail_opts$rate, cache = cache)
       serien <- .m5_variant_series(case, merged, tail_opts, annuity_tail,
                                    n = n, seed = seed, views = views,
-                                   progress = progress)
+                                   progress = progress,
+                                   years = backtest_years)
       detail[[nm]] <- list()
       for (view in views) {
          cov <- distribution_coverage(

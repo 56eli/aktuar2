@@ -683,12 +683,14 @@ sicr_generate_pools <- function(extended_claims_data, reserve_classes,
                                 pool_of_annuities) {
    cols_pre <- c("Ind_cl_payment_cal", "Exit_reserve_class",
                  paste0("New_annuity_", 1:5), "Ind_entry_cl_reserve")
-   cols_tail <- c(cols_pre[1:7], "Dev_year_since_large", cols_pre[8])
    need <- c("Dev_year_since_large", "Entry_reserve_class",
              "Calendar_year", cols_pre)
    fast <- is.data.frame(extended_claims_data) &&
       identical(class(extended_claims_data), "data.frame") &&
       all(need %in% names(extended_claims_data)) &&
+      all(vapply(extended_claims_data[need], function(col) {
+         is.atomic(col) && is.null(dim(col)) && is.null(attributes(col))
+      }, logical(1L))) &&
       is.numeric(extended_claims_data$Dev_year_since_large) &&
       is.numeric(extended_claims_data$Entry_reserve_class) &&
       is.atomic(extended_claims_data$Calendar_year) &&
@@ -720,7 +722,10 @@ sicr_generate_pools <- function(extended_claims_data, reserve_classes,
    year_ok <- extended_claims_data$Calendar_year %in% years_for_pools
    entry <- extended_claims_data$Entry_reserve_class
    dev <- extended_claims_data$Dev_year_since_large
-   # Pretail-Zellen ueber praezise Integer-Schluessel statt `%in%` je Zelle
+   # Pretail-Zellen ueber praezise Integer-Schluessel statt `%in%` je Zelle.
+   # Spalten werden einmal als Vektoren extrahiert und je Zelle ohne
+   # data.frame-Subsetting zusammengesetzt; leere Zellen teilen eine je
+   # Reserveklasse vorgebaute Vorlage.
    rc_pos <- match(entry, rc_vals)
    dev_pos <- match(dev, pre_devs)
    ok_pre <- !is.na(rc_pos) & !is.na(dev_pos) & year_ok
@@ -728,7 +733,29 @@ sicr_generate_pools <- function(extended_claims_data, reserve_classes,
    gid <- ifelse(ok_pre, (rc_pos - 1L) * n_pre_dev + dev_pos, NA_integer_)
    groups <- split(seq_len(nrow(extended_claims_data))[!is.na(gid)],
                    gid[!is.na(gid)])
-   ext_pre <- extended_claims_data[, cols_pre, drop = FALSE]
+   pre_vec <- lapply(cols_pre, function(nm) extended_claims_data[[nm]])
+   names(pre_vec) <- cols_pre
+   compact_rn <- .row_names_info(extended_claims_data) < 0L
+   rn_all <- if (compact_rn) NULL else
+      attr(extended_claims_data, "row.names")
+   rn_empty <- if (compact_rn) integer(0L) else rn_all[0L]
+   zell_rn <- function(idx) if (compact_rn) idx else rn_all[idx]
+   clamp <- function(x) {
+      pmax(lower_outlier_limit, pmin(upper_outlier_limit, x))
+   }
+   make_cell <- function(vals, rn) {
+      structure(vals, names = cols_pre, row.names = rn,
+                class = "data.frame")
+   }
+   empty_pre <- lapply(rc_vals, function(reserve_class) {
+      cell <- structure(lapply(pre_vec, function(v) v[0]),
+                        names = cols_pre, row.names = rn_empty,
+                        class = "data.frame")
+      cell[1, ] <- c(0, reserve_class, 0, 0, 0, 0, 0, 0)
+      cell$Ind_cl_payment_cal <- clamp(cell$Ind_cl_payment_cal)
+      cell
+   })
+   names(empty_pre) <- as.character(rc_vals)
    pretail_pools <- vector("list", length(rc_vals))
    for (ri in seq_along(rc_vals)) {
       reserve_class <- rc_vals[[ri]]
@@ -736,41 +763,46 @@ sicr_generate_pools <- function(extended_claims_data, reserve_classes,
       for (di in seq_len(n_pre_dev)) {
          key <- as.character((ri - 1L) * n_pre_dev + di)
          idx <- groups[[key]]
-         if (is.null(idx)) idx <- integer(0)
-         cell <- ext_pre[idx, , drop = FALSE]
-         if (NROW(cell) == 0) {
-            cell[1, ] <- c(0, reserve_class, 0, 0, 0, 0, 0, 0)
+         if (is.null(idx) || length(idx) == 0L) {
+            class_pool[[di]] <- empty_pre[[as.character(reserve_class)]]
+         } else {
+            vals <- lapply(pre_vec, function(v) v[idx])
+            vals$Ind_cl_payment_cal <- clamp(vals$Ind_cl_payment_cal)
+            class_pool[[di]] <- make_cell(vals, zell_rn(idx))
          }
-         cell$Ind_cl_payment_cal <- pmax(
-            lower_outlier_limit,
-            pmin(upper_outlier_limit, cell$Ind_cl_payment_cal)
-         )
-         class_pool[[di]] <- cell
       }
       pretail_pools[[ri]] <- class_pool
    }
-   # Tail-Zellen: einmalige Maske je Reserveklasse, danach wie bisher
-   ext_tail <- extended_claims_data[, cols_tail, drop = FALSE]
+   # Tail-Zellen: einmalige Maske je Reserveklasse, dieselben Spaltenvektoren
+   # wie Pretail; die Dev-Spalte wird nur zur Faktorberechnung gefuehrt.
    tail_base <- year_ok &
       dev >= start_of_tail & dev <= end_of_tail
-   tail_pools <- vector("list", length(rc_vals))
    tail_fun <- get("tail_factor", envir = asNamespace("sicr"),
                    inherits = FALSE)
+   empty_tail <- lapply(rc_vals, function(reserve_class) {
+      cell <- structure(lapply(pre_vec, function(v) v[0]),
+                        names = cols_pre, row.names = rn_empty,
+                        class = "data.frame")
+      cell[1, ] <- c(0, reserve_class, 0, 0, 0, 0, 0, 0)
+      tf <- tail_fun(0, start_of_tail, end_of_tail)
+      cell$Ind_cl_payment_cal <- clamp(cell$Ind_cl_payment_cal / tf)
+      cell
+   })
+   names(empty_tail) <- as.character(rc_vals)
+   tail_pools <- vector("list", length(rc_vals))
    for (ri in seq_along(rc_vals)) {
       reserve_class <- rc_vals[[ri]]
       idx <- which(tail_base & entry == reserve_class)
-      cell <- ext_tail[idx, , drop = FALSE]
-      if (nrow(cell) == 0) {
-         cell[1, ] <- c(0, reserve_class, 0, 0, 0, 0, 0, 0, 0)
+      if (!length(idx)) {
+         tail_pools[[ri]] <- empty_tail[[as.character(reserve_class)]]
+      } else {
+         vals <- lapply(pre_vec, function(v) v[idx])
+         vals$Ind_cl_payment_cal <- clamp(
+            vals$Ind_cl_payment_cal /
+               tail_fun(dev[idx], start_of_tail, end_of_tail)
+         )
+         tail_pools[[ri]] <- make_cell(vals, zell_rn(idx))
       }
-      cell$Ind_cl_payment_cal <- cell$Ind_cl_payment_cal /
-         tail_fun(cell$Dev_year_since_large, start_of_tail, end_of_tail)
-      cell <- cell[, !names(cell) == "Dev_year_since_large"]
-      cell$Ind_cl_payment_cal <- pmax(
-         lower_outlier_limit,
-         pmin(upper_outlier_limit, cell$Ind_cl_payment_cal)
-      )
-      tail_pools[[ri]] <- cell
    }
    pools <- list(pretail_pools, tail_pools, pool_of_annuities)
    attr(pools, "reserve_classes") <- reserve_classes
@@ -3394,6 +3426,14 @@ sicr_generate_annuity_payments <- function(annuities,
    # detailed_export) statt ueber 12-/15-Ebenen-Arrays und bildet die
    # Bruttosumme einmal direkt als 2D-Matrix.
    norm <- function(x) gsub("[[:space:]]", "", paste(deparse(x), collapse = ""))
+   ast_has_name <- function(e, nm) {
+      if (is.name(e)) return(identical(as.character(e), nm))
+      if (!is.call(e)) return(FALSE)
+      for (j in seq_along(e)) {
+         if (!is.null(e[[j]]) && ast_has_name(e[[j]], nm)) return(TRUE)
+      }
+      FALSE
+   }
    besuche <- function(e) {
       if (!is.call(e)) return(e)
       op <- e[[1L]]
@@ -3407,16 +3447,16 @@ sicr_generate_annuity_payments <- function(annuities,
          return(as.call(neu))
       }
       if (identical(op, as.name("if"))) {
-         if (identical(norm(e),
-                       "if(!detailed_export)output<-output[,,1:7,drop=FALSE]")) {
+         if (identical(
+            e,
+            quote(if (!detailed_export) output <- output[, , 1:7, drop = FALSE])
+         )) {
             return(NULL)
          }
          if (length(e) >= 3L &&
-             identical(norm(e[[2L]]), "include_future_annuities") &&
-             grepl("future_annuities_indices", norm(e[[3L]]),
-                   fixed = TRUE)) {
-            tail_sym <- if (grepl("annuity_tail_factor", norm(e[[3L]]),
-                                  fixed = TRUE)) {
+             identical(e[[2L]], as.name("include_future_annuities")) &&
+             ast_has_name(e[[3L]], "future_annuities_indices")) {
+            tail_sym <- if (ast_has_name(e[[3L]], "annuity_tail_factor")) {
                as.name("annuity_tail_factor")
             } else {
                as.name("tail_factor")
@@ -3442,12 +3482,13 @@ sicr_generate_annuity_payments <- function(annuities,
          return(res)
       }
       if (identical(op, as.name("for"))) {
+         ne <- norm(e)
          if (identical(e[[2L]], as.name("year")) &&
-             identical(deparse(e[[3L]]), "seq(end_of_tail)") &&
+             identical(e[[3L]], quote(seq(end_of_tail))) &&
              grepl("known_claims_one_year<-sample_next_year(",
-                   norm(e), fixed = TRUE) &&
+                   ne, fixed = TRUE) &&
              grepl("known_claims_realisation[,year,3:9]<-known_claims_one_year[,c(1,3:8)]",
-                   norm(e), fixed = TRUE)) {
+                   ne, fixed = TRUE)) {
             return(.sicr_batch_year_loop_code())
          }
          res <- e
@@ -3729,19 +3770,20 @@ sicr_generate_annuity_payments <- function(annuities,
       }
       e
    }
-   ersetze <- function(e, alt, neu) {
+   rbind_pattern <- quote(rbind(known_claims_realisation[, , 12]))
+   array_pattern <- quote(known_claims_realisation[, , 12])
+   ersetze <- function(e) {
       if (!is.call(e)) return(e)
-      if (identical(norm(e), alt)) return(neu)
+      if (identical(e, rbind_pattern) || identical(e, array_pattern)) {
+         return(as.name("known_claims_gross"))
+      }
       for (j in seq_along(e)[-1L]) {
-         if (is.call(e[[j]])) e[[j]] <- ersetze(e[[j]], alt, neu)
+         if (is.call(e[[j]])) e[[j]] <- ersetze(e[[j]])
       }
       e
    }
    aus <- besuche(suffix)
-   aus <- ersetze(aus, "rbind(known_claims_realisation[,,12])",
-                  as.name("known_claims_gross"))
-   aus <- ersetze(aus, "known_claims_realisation[,,12]",
-                  as.name("known_claims_gross"))
+   aus <- ersetze(aus)
    setze_xl_state <- function(e) {
       if (!is.call(e)) return(e)
       if (identical(e[[1L]], as.name("xl_cashflow"))) {

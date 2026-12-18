@@ -604,39 +604,38 @@ distribution_coverage <- function(sim,
    term2 <- rowSums(xs * rep(gewichte, each = n_cells)) / (n_sim^2)
    crps <- term1 - term2
 
-   cell_df <- data.frame(
-      claim_id = claim_ids[claim_idx],
-      calendar_year = calendar_years_use[year_idx],
-      pit = pit,
-      crps = crps,
-      stringsAsFactors = FALSE
-   )
-   for (l in seq_along(levels)) {
-      cell_df[[cov_labels[l]]] <- cov_mat[, l]
-   }
+   # Issue #63, Schritt 13: Gruppenspalten direkt als Vektoren statt ueber
+   # einen data.frame; die Intervall-Abdeckung ist 0/1 und wird je Gruppe per
+   # rowsum exakt summiert, waehrend PIT/CRPS weiterhin die bitgleichen
+   # mean()/sd()-Aufrufe je Gruppe verwenden.
+   calendar_year_cell <- calendar_years_use[year_idx]
+   werte_gruppen <- list()
    if ("reserve_class" %in% groups) {
-      cell_df$reserve_class <- meta$Exit_reserve_class[claim_idx]
+      werte_gruppen$reserve_class <- meta$Exit_reserve_class[claim_idx]
    }
    if ("origin_year" %in% groups) {
-      cell_df$origin_year <- meta$Origin_year[claim_idx]
+      werte_gruppen$origin_year <- meta$Origin_year[claim_idx]
    }
    if ("dev_year" %in% groups) {
-      cell_df$dev_year <- cell_df$calendar_year -
+      werte_gruppen$dev_year <- calendar_year_cell -
          as.integer(meta$Large_since[claim_idx]) + 1L
    }
 
-   zeilen_fuer_gruppe <- function(group_name, level_werte, indizes) {
+   zeilen_fuer_gruppe <- function(group_name, level_werte, indizes, gid) {
+      nlev <- length(indizes)
+      counts <- lengths(indizes)
+      summen <- rowsum(cov_mat * 1, gid, reorder = TRUE)
       coverage_spalten <- lapply(seq_along(cov_labels), function(l) {
-         vapply(indizes, function(idx) mean(cov_mat[idx, l]), numeric(1))
+         as.numeric(summen[, l] / counts)
       })
       names(coverage_spalten) <- cov_labels
       spalten <- c(
          list(
-            group = rep(group_name, length(indizes)),
+            group = rep(group_name, nlev),
             level = as.character(level_werte),
-            n_cells = as.integer(lengths(indizes)),
+            n_cells = as.integer(counts),
             n_claims = vapply(indizes, function(idx) {
-               length(unique(cell_df$claim_id[idx]))
+               length(unique(claim_idx[idx]))
             }, integer(1))
          ),
          coverage_spalten,
@@ -650,19 +649,24 @@ distribution_coverage <- function(sim,
                                numeric(1))
          )
       )
-      as.data.frame(spalten, stringsAsFactors = FALSE, optional = TRUE)
+      structure(spalten, class = "data.frame",
+                row.names = .set_row_names(nlev))
    }
 
    rows <- list()
    for (g in groups) {
-      werte <- cell_df[[g]]
+      werte <- werte_gruppen[[g]]
       stufen <- sort(unique(werte))
-      indizes <- lapply(stufen, function(lvl) which(werte == lvl))
-      rows[[length(rows) + 1L]] <- zeilen_fuer_gruppe(g, stufen, indizes)
+      gid <- match(werte, stufen)
+      indizes <- split(seq_len(n_cells), gid)
+      names(indizes) <- NULL
+      rows[[length(rows) + 1L]] <- zeilen_fuer_gruppe(
+         g, stufen, indizes, gid
+      )
    }
    if (include_overall) {
       rows[[length(rows) + 1L]] <- zeilen_fuer_gruppe(
-         "overall", "all", list(seq_len(n_cells))
+         "overall", "all", list(seq_len(n_cells)), rep(1L, n_cells)
       )
    }
    out <- do.call(rbind, rows)
