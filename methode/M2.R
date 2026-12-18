@@ -120,8 +120,36 @@ sicr_case_cache_stats <- function(cache) {
      pools_entries = length(cache$pools))
 }
 
+# Die Schluessel sind unkomprimierte serialize()-Bytes. In Szenario-/Backtest-
+# Schleifen werden dieselben grossen Eingabeblocks (v. a. claims_data) fuer
+# jede Variante erneut serialisiert; ein kleiner identitaetsbasierter Cache
+# (exakt per identical(), hoechstens 8 Eintraege) liefert dieselben Bytes
+# ohne erneute Serialisierung. Geaenderte Eingaben erzeugen weiterhin einen
+# neuen Schluessel; die Bytes selbst bleiben unveraendert.
+.m2_case_key_cache <- new.env(parent = emptyenv())
+.m2_case_key_cache$entries <- list()
+.m2_case_key_limit <- 8L
+
+.m2_case_key_reset <- function() {
+   .m2_case_key_cache$entries <- list()
+   invisible(NULL)
+}
+
 .m2_case_key <- function(x) {
-   serialize(x, connection = NULL, version = 2L)
+   eintraege <- .m2_case_key_cache$entries
+   if (is.null(eintraege)) eintraege <- list()
+   for (i in seq_along(eintraege)) {
+      if (identical(eintraege[[i]]$input, x)) {
+         return(eintraege[[i]]$key)
+      }
+   }
+   key <- serialize(x, connection = NULL, version = 2L)
+   if (length(eintraege) >= .m2_case_key_limit) {
+      eintraege <- eintraege[-1L]
+   }
+   eintraege[[length(eintraege) + 1L]] <- list(input = x, key = key)
+   .m2_case_key_cache$entries <- eintraege
+   key
 }
 
 .m2_case_tail_key <- function(tail_form, tail_shape, tail_rate) {

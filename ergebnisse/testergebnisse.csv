@@ -145,6 +145,9 @@
 "tests/methode/test-M1.R","M1: sicr_realisations() entspricht sicr(n = 1) je Realisation",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: risk_measures() berechnet Quantile, TVaR und Unterdeckung",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1.R","M1: sicr_risk_report() weist brutto, zediert und netto aus",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M14-Restpfade.R","M14: claims_data_ok-Schnellpfad entspricht Paket inklusive Meldungen",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M14-Restpfade.R","M14: prepare_data-Schnellpfade behandeln Nullwerte und Faktoren exakt",TRUE,FALSE,FALSE,FALSE
+"tests/methode/test-M14-Restpfade.R","M14: Case-Cache-Schluessel cachet exakt per identical()",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1b.R","M1b: bootstrap_claims() resampelt Schaeden und ihre Renten",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1b.R","M1b: bootstrap_claims() resampelt Kalenderjahreskohorten",TRUE,FALSE,FALSE,FALSE
 "tests/methode/test-M1b.R","M1b: sicr_bootstrap() baut Pools/Anzahlen neu und koppelt Seeds",TRUE,FALSE,FALSE,FALSE

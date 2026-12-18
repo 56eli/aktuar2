@@ -52,7 +52,7 @@ Reproduktionsbefehle, Kennungen und Lizenzhinweise.
 | Befunde | 30 belegt: 0 kritisch · 8 hoch · 17 mittel · 5 niedrig |
 | Wirkung (Beispieldaten) | A-F01 −2,9 bis −5,0 % Poolmasse · D-F01 +1,86 % Rentenzahlungen · D-F07 −10,6 % künftige Basisrenten · E-F01 −7,04 % zediertes XL / +2,91 % netto (Priorität 500 Tsd., n = 1) · F-F01 +5,95 % Ist-Wert im Vignettenfall |
 | Verbesserungen | 12 Vorschläge: 6 messbar schneller (1,7–2,0× bis 8,2–11,4×), 2 langsamer (nur Lesbarkeit), 4 ohne Benchmark |
-| Absicherung | 246 `test_that`-Blöcke mit 3299 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render-, Wächter- und Seitenprüfungen |
+| Absicherung | 249 `test_that`-Blöcke mit 3329 Erwartungen, alle grün; 30/30 Befunde both-ways geprüft (Original, Korrektur, Mutant), davon 10/10 unabhängig gestichprobt; 12/12 Verbesserungsmutanten erkannt; CI mit Render-, Wächter- und Seitenprüfungen |
 | Methode | M1–M6, M8-Evidenzprüfung und Validierung als optionale Hülle um sicr 1.1.1; paperkonforme Defaults, bestätigte Owner-Entscheidungen; M3–M6 auf dem öffentlichen CASdatasets-Feuerbestand als FR/Proxy-only kalibriert, deutsche Realdaten weiterhin zurückgestellt |
 
 **→ [Vollständiger Prüfbericht](bericht/bericht.md)** ·
@@ -424,7 +424,7 @@ Both-ways-Auswertung erfolgt seit PR [#46](https://github.com/56eli/aktuar2/pull
 kanonisch in R (`gegenpruefung/skripte/both_ways_auswerten.R`) und reproduziert
 `gegenpruefung/both_ways.csv` byte-identisch.
 
-Die Testsuite wuchs von 76 Blöcken/200 Erwartungen am Anfang auf 246 Blöcke/3299 Erwartungen.
+Die Testsuite wuchs von 76 Blöcken/200 Erwartungen am Anfang auf 249 Blöcke/3329 Erwartungen.
 PR [#47](https://github.com/56eli/aktuar2/pull/47) gliederte dieses README in die drei Stufen
 und ergänzte die vollständige Änderungsliste; PR
 [#48](https://github.com/56eli/aktuar2/pull/48) ergänzte die statische, selbstenthaltene
@@ -528,7 +528,7 @@ und Tests stehen im jeweiligen PR).
 | [#53](https://github.com/56eli/aktuar2/pull/53) | README-Entwicklungsstand und PR-Trail durch #49, #50 und #52 aktualisiert: FR/Proxy-only-Kalibrierstatus statt zurückgestellter Kalibrierung, Testzahlen, Links und Testwächter | [`README.md`](README.md), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`docs/README.md`](docs/README.md) |
 | [#54](https://github.com/56eli/aktuar2/pull/54) | Doku: aktuellen `/sicr`-Deploy-Stand beschrieben (CSV-Uploads mit trennzeichengebundenem Dezimalzeichen, CSV-Exporte inklusive R-Hinweisen, optionale browser-adaptierte Methodendiagnose M1/M1b und Backtest/Zählschicht M3/M5/M6, HTTP-Basic-Auth-Login-Bremse, Realdaten-Empfänger mit 1-GiB-Volumen und Aufbewahrung bis Löschung) | [`README.md`](README.md), [`docs/README.md`](docs/README.md), [`docs/index.html`](docs/index.html), [`methode/README.md`](methode/README.md), [`methode/Realdaten.md`](methode/Realdaten.md), [`tests/methode/test-README.R`](tests/methode/test-README.R), [`tests/methode/test-Seite.R`](tests/methode/test-Seite.R) |
 
-#### Geschwindigkeitsmessung (Issue #55/63, PR #56–#57, #59–#62, #64–#76)
+#### Geschwindigkeitsmessung (Issue #55/63, PR #56–#57, #59–#62, #64–#77)
 
 | PR | Was geändert wurde | Belege im Repository |
 |---|---|---|
@@ -551,6 +551,7 @@ und Tests stehen im jeweiligen PR).
 | [#74](https://github.com/56eli/aktuar2/pull/74) | Issue #63, Schritt 11: lokaler `sicr_series()`-Wrapper mit Setup-Sharing über Realisationen (einmaliges `sicr()`-Setup, exakte Seeds `seed - 1 + i`, RNG-/Ausgabe-/Warnungs-/Fehler-/`conditionCall`-Parität, Paket-Fallback, JIT kurzfristig aus und wiederhergestellt), Erreichbarkeit über `M3.R`/`Simulation.R` in den Skriptpfaden, Gleichheits-/Can-fail-Tests und Vorher-/Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`methode/M3.R`](methode/M3.R), [`tests/methode/test-Series.R`](tests/methode/test-Series.R), [`methode/README.md`](methode/README.md) |
 | [#75](https://github.com/56eli/aktuar2/pull/75) | Issue #63, Schritt 12: Kernschleife `sample_next_year()`/Profilrest geschärft (gemeinsame Cache-Vorbereitung mit exakten Lookup-/Tailfaktor-Tabellen und Paket-Fallback, inline Jahresschleife der lokalen `sicr_batch()`-Kopie ohne 8-Spalten-Allokation je Jahr, `known_claims_reserve`/`known_claims_dev` und XL-/IBNR-Arrays nur bei Bedarf bzw. ohne Nullinitialisierung, unveränderte `runif()`-Reihenfolge), Gleichheits-/Randfall-/Can-fail-Tests, Vorher-/Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`tests/methode/test-Kernschleife-Feinschliff.R`](tests/methode/test-Kernschleife-Feinschliff.R), [`methode/README.md`](methode/README.md) |
 | [#76](https://github.com/56eli/aktuar2/pull/76) | Issue #63, Schritt 13: Szenario-/Backtest-Kontext-Architektur (Backtest-Ansichten auf Ist-Jahre beschränkt und `detailed_export = FALSE`, `distribution_coverage()` ohne Zell-`data.frame` mit exakter `rowsum()`-Aggregation, `sicr_generate_pools()`-Zellkonstruktion mit Attribut-Guard/Paket-Fallback und exakten Zeilennamen, AST-basierte Batch-Hüllenmuster statt `deparse()`/`gsub()`), Gleichheits-/Can-fail-Tests, Vorher-/Nachher-Messung | [`methode/M3.R`](methode/M3.R), [`methode/M5.R`](methode/M5.R), [`methode/Simulation.R`](methode/Simulation.R), [`tests/methode/test-Kontext-Architektur.R`](tests/methode/test-Kontext-Architektur.R), [`methode/README.md`](methode/README.md) |
+| [#77](https://github.com/56eli/aktuar2/pull/77) | Issue #63, Schritt 14: profilgetriebene Setup- und `prepare_data()`-Restpfade (identitätsbasierter Case-Key-Cache mit exakten `serialize()`-Bytes, schneller exakter `claims_data_ok()`-Pfad mit Paket-Fallback, gruppierte Cumsummen/Zerobehandlung/Identitäts-Reihenfolge in `prepare_data()`), Gleichheits-/Randfall-/Can-fail-Tests, Vorher-/Nachher-Messung | [`methode/Simulation.R`](methode/Simulation.R), [`methode/M2.R`](methode/M2.R), [`tests/methode/test-M14-Restpfade.R`](tests/methode/test-M14-Restpfade.R), [`methode/README.md`](methode/README.md) |
 
 ### Owner-Entscheidungen und offene Punkte
 
