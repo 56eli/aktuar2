@@ -1236,7 +1236,7 @@ Seeds/RNG und Ergebnis-CSVs bleiben unverändert:
   `minimal`/`full`, Cache-Schlüssel (Body/Formals), Begrenzung/Reset, getrennten
   Tail-Umgebungen, `annuity_tail`, `detailed_export`, `n = 1`/`n > 1`, `.m5_variant_series()`,
   `sicr_tail_scenario_run()`, Fehler-/Warnungsverhalten und Can-fail-Nachweis; `README.md`
-  (232 Blöcke/3156 Erwartungen, PR #73), `tests/methode/test-README.R`,
+  (Testzahlen/PR-Einträge), `tests/methode/test-README.R`,
   `ergebnisse/testergebnisse.csv`.
 
 **Messung vorher/nachher** (2026-12-18 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
@@ -1308,7 +1308,7 @@ unverändert:
   Lauf auf 0 und stellt den vorherigen Stand per `on.exit()` wieder her, auch bei Warnungen
   und Fehlern. Paketfunktionen sind bereits byte-compiliert; `sicr` 1.1.1 bleibt unberührt.
 
-`tests/methode/test-Series.R` prüft in sieben Blöcken (73 Erwartungen im Quelltext) die
+`tests/methode/test-Series.R` prüft in sieben Blöcken (74 Erwartungen im Quelltext) die
 Bitgleichheit zu `sicr::sicr_series()` per `identical()` und `serialize(..., version = 2L)`
 auf `minimal`/`full` mit `n = 1`, `n > 1`, Spaltenkombinationen, allen 15 Ebenen,
 `drop_ibnr_claims = TRUE/FALSE`, Dimnames/Attributen und RNG-Zustand; außerdem
@@ -1316,12 +1316,15 @@ Setup-Sharing-Aktivierung, Cache/Reset und wiederholte Aufrufe, Attribut- und
 Annuitätenwarnungen (`conditionCall`-Deparse), Setup-/Spalten-/Pflichtargumentfehler
 (inklusive identischer serialisierter Bedingung), `progress = TRUE` und Paket-Default,
 nicht-ganzzahliges `n`, JIT-Wiederherstellung und Paket-Fallback bei Hüllenfehler,
-Umgebungs-Hooks sowie die Erreichbarkeit über `M3.R`/`Simulation.R`. Die acht
+Umgebungs-Hooks sowie die Erreichbarkeit über `M3.R`/`Simulation.R`: alle drei Skripte
+werden per geparstem AST auf einen echten `source`-Aufruf von `M3.R` geprüft (keine
+Kommentartreffer), und zwei frische R-Kindprozesse sourcen entweder nur `M3.R` oder `M3.R`
+gefolgt von `M8.R` und verlangen dort den lokalen, nicht den Paket-Wrapper. Die neun
 Can-fail-Mutanten in Scratch-Kopien werden alle erkannt: Setup-Sharing-Bypass (3 FAIL),
 Seed-Verschiebung (2), Attributverlust (28), entferntes Warnungs-Replay (7), falscher
-`conditionCall` (4), nicht wiederhergestelltes JIT (3), fehlender `series_function`-Reset (3)
-und entfernte Progress-Guard (4). Die fokussierte Datei läuft grün unter R 4.6.2/vctrs 0.7.3,
-R 4.3.3/vctrs 0.7.4 und R 4.3.3/dplyr 1.1.4/vctrs 0.6.5.
+`conditionCall` (4), nicht wiederhergestelltes JIT (3), fehlender `series_function`-Reset (3),
+entfernte Progress-Guard (4) und gelöschter `M3.R`-Source-Guard (2). Die fokussierte Datei
+läuft grün unter R 4.6.2/vctrs 0.7.3, R 4.3.3/vctrs 0.7.4 und R 4.3.3/dplyr 1.1.4/vctrs 0.6.5.
 
 **Messung vorher/nachher** (2026-12-18 UTC, R 4.6.2, `sicr` 1.1.1, Linux aarch64;
 `origin/main` `41dfef1` gegen Branch; absolute Zeiten maschinen- und laufzeitabhängig):
@@ -3244,14 +3247,16 @@ der Schnellpfade, Memo-Treffer und wirksame Schlüssel über `sicr_tail_scenario
 Wiederverwendung der Standard-`sicr_batch()`-Hülle samt Bitgleichheit zu `sicr(n = 1)` sowie
 den Erhalt eigener Hooks.
 `tests/methode/test-Series.R` prüft den lokalen `sicr_series()`-Wrapper aus Issue #63,
-Schritt 11, in sieben Blöcken (73 Erwartungen im Quelltext): Bitgleichheit zu
+Schritt 11, in sieben Blöcken (74 Erwartungen im Quelltext): Bitgleichheit zu
 `sicr::sicr_series()` per `identical()`/`serialize(version = 2L)` auf `minimal`/`full` mit
 `n = 1`/`n > 1`, Spaltenauswahl, allen 15 Ebenen, `drop_ibnr_claims` TRUE/FALSE, Dimnames,
 Attributen und RNG; Setup-Sharing-Cache/Reset und wiederholte Aufrufe; Warnungen (Attribut und
 `generate_annuity_probabilities()` mit `conditionCall`-Deparse), Setup-/Spalten-/
 Pflichtargumentfehler samt serialisierter Bedingung; `progress = TRUE`, Paket-Default und
 nicht-ganzzahliges `n`; JIT-Wiederherstellung und Paket-Fallback bei Hüllenfehler;
-Umgebungs-Hooks sowie die Erreichbarkeit über `M3.R`/`Simulation.R` in den Skriptpfaden.
+Umgebungs-Hooks sowie die Erreichbarkeit über `M3.R`/`Simulation.R` in den Skriptpfaden:
+AST-Prüfung der drei Skripte auf aktive `source`-Aufrufe von `M3.R` und zwei frische
+R-Kindprozesse, die nur `M3.R` bzw. `M3.R` + `M8.R` laden und den lokalen Wrapper prüfen.
 `tests/methode/test-M1b.R` prüft das Schaden-Resampling mit seinen Renten (Schadenjahre bleiben
 zusammen, neue eindeutige `Claim_id`s, Reproduzierbarkeit, unveränderte Sitzungs-Zufallsseed) und
 die optionale Kalenderjahr-Kohortenziehung (`unit = "calendar_year"`: alle Schäden eines

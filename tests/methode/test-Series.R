@@ -59,6 +59,49 @@ ser_compare <- function(a, args, label = NULL) {
    invisible(list(pkg = pkg, lok = lok))
 }
 
+ser_ast_has_call <- function(e, name) {
+   if (!is.call(e)) return(FALSE)
+   if (identical(e[[1L]], as.name(name))) return(TRUE)
+   any(vapply(as.list(e)[-1L], function(x) {
+      !is.null(x) && ser_ast_has_call(x, name)
+   }, logical(1L)))
+}
+
+ser_ast_has_string <- function(e, target) {
+   if (is.character(e) && length(e) == 1L && !is.na(e) &&
+       identical(e, target)) {
+      return(TRUE)
+   }
+   if (!is.call(e) && !is.pairlist(e) && !is.expression(e)) return(FALSE)
+   any(vapply(as.list(e), function(x) {
+      !is.null(x) && ser_ast_has_string(x, target)
+   }, logical(1L)))
+}
+
+ser_script_sources_m3 <- function(path) {
+   exprs <- parse(file = path, keep.source = FALSE)
+   any(vapply(as.list(exprs), function(e) {
+      ser_ast_has_call(e, "source") && ser_ast_has_string(e, "M3.R")
+   }, logical(1L)))
+}
+
+ser_child_rscript <- function(lines) {
+   script <- tempfile("series_child_", fileext = ".R")
+   on.exit(unlink(script), add = TRUE)
+   writeLines(lines, script, useBytes = TRUE)
+   rscript <- file.path(R.home("bin"), "Rscript")
+   root_abs <- normalizePath(root, mustWork = TRUE)
+   log <- suppressWarnings(system2(
+      rscript,
+      shQuote(script),
+      stdout = TRUE, stderr = TRUE,
+      env = paste0("AKTUAR_ROOT=", shQuote(root_abs))
+   ))
+   status <- attr(log, "status")
+   list(ok = is.null(status) || identical(status, 0L),
+        log = log, status = status)
+}
+
 test_that("Series: lokaler Wrapper entspricht Paket auf minimal und full", {
    faelle <- list(
       list(ds = "minimal", n = 1L,
@@ -399,13 +442,48 @@ test_that("Series: M3-/M8-Pfade erreichen den lokalen Wrapper", {
    expect_false(identical(sicr_series, sicr::sicr_series))
    expect_true(exists(".sicr_series_function", envir = .GlobalEnv,
                       mode = "function"))
+
+   # Echte Code-Pfade (geparster AST, keine Kommentartreffer) statt grep:
+   # alle drei Skripte sourcen methode/M3.R und erhalten so den Wrapper.
    for (skript in c("methode_m3.R", "methode_m8.R",
                     "methode_kalibrierung_casdatasets.R")) {
-      text <- paste(readLines(file.path(root, "skripte", skript),
-                              warn = FALSE), collapse = "\n")
-      expect_true(grepl("M3\\.R", text), info = skript)
+      expect_true(ser_script_sources_m3(
+         file.path(root, "skripte", skript)
+      ), info = skript)
    }
-   m3_text <- paste(readLines(file.path(root, "methode", "M3.R"),
-                              warn = FALSE), collapse = "\n")
-   expect_true(grepl("Simulation.R", m3_text, fixed = TRUE))
+
+   # Frischer R-Prozess: nur M3.R (nach library(sicr)) darf den lokalen
+   # Wrapper definieren; spaetere M2-/M5-Sources koennen ihn nicht maskieren.
+   child_m3 <- ser_child_rscript(c(
+      'suppressPackageStartupMessages(library(sicr))',
+      'root <- Sys.getenv("AKTUAR_ROOT")',
+      'stopifnot(nzchar(root))',
+      'source(file.path(root, "methode", "M3.R"))',
+      'stopifnot(exists("sicr_series", envir = .GlobalEnv, inherits = FALSE))',
+      'stopifnot(is.function(get("sicr_series", envir = .GlobalEnv)))',
+      'stopifnot(!identical(get("sicr_series", envir = .GlobalEnv),',
+      '                       sicr::sicr_series))',
+      'stopifnot(exists(".sicr_series_function", envir = .GlobalEnv,',
+      '                     inherits = FALSE))',
+      'cat("SERIES_WRAPPER_OK\\n")'
+   ))
+   expect_true(child_m3$ok, info = paste(child_m3$log, collapse = "\n"))
+
+   # Frischer R-Prozess fuer den M8-Pfad: M3.R und M8.R in Skriptreihenfolge,
+   # ohne spaetere Methode-Dateien, danach existiert der lokale Wrapper.
+   child_m8 <- ser_child_rscript(c(
+      'suppressPackageStartupMessages(library(sicr))',
+      'root <- Sys.getenv("AKTUAR_ROOT")',
+      'stopifnot(nzchar(root))',
+      'source(file.path(root, "methode", "M3.R"))',
+      'source(file.path(root, "methode", "M8.R"))',
+      'stopifnot(exists("sicr_series", envir = .GlobalEnv, inherits = FALSE))',
+      'stopifnot(is.function(get("sicr_series", envir = .GlobalEnv)))',
+      'stopifnot(!identical(get("sicr_series", envir = .GlobalEnv),',
+      '                       sicr::sicr_series))',
+      'stopifnot(exists("sicr_m3_cell_residuals", envir = .GlobalEnv,',
+      '                     inherits = FALSE))',
+      'cat("SERIES_WRAPPER_OK\\n")'
+   ))
+   expect_true(child_m8$ok, info = paste(child_m8$log, collapse = "\n"))
 })
