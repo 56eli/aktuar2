@@ -1704,7 +1704,7 @@ ABBA-Paare. Absolute Zeiten sind hostabhängig; maßgeblich sind die paarweisen 
   `Rprof()` (10 ms) `full` 33,00 → 8,38 s (−74,6 %), `minimal` 7,29 → 2,59 s (−64,5 %) gegen
   `66c84d3`; Defaults, `sicr`-Namespace und Ergebnis-CSVs unverändert.
 - **Ehrliche Einordnung:** Die Einzel-PR-Tabelle mit allen Messwerten und Rauschhinweisen
-  steht in [`README.md`](../README.md#gesamtbilanz-der-geschwindigkeits-prs-issue-5563);
+  steht in [`doku/ERGAENZUNGEN.md`](../doku/ERGAENZUNGEN.md#gesamtbilanz-der-geschwindigkeits-prs-issue-5563);
   PR #78 bleibt mit `full` Benutzer-CPU −4,6 % knapp unter seinem 5-%-Ziel (Wanduhr-Paar-Median
   −5,9 % unter Hostlast), lieferte aber den gemeinsamen `sicr()`-Setup-Kontext und 18,1×/24,4×
   schnellere nichtlineare Pool-Tails. Die vollständige deutsche Abschlusszusammenfassung
